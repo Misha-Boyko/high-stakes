@@ -123,39 +123,22 @@ function rouletteArt() {
 }
 
 function sameBrainArt() {
-  // Both reels land on the same thought.
-  const reel = `<g stroke-width="4">
-    <rect x="0" y="0" width="64" height="65" rx="6" fill="${cream}"/>
-    <path fill="#d9b797" stroke="none" d="M3 4H61V13Q32 8 3 13ZM3 54Q32 61 61 54V61H3Z"/>
-    <path d="M19 34Q35 29 38 13Q49 24 44 42" fill="none" stroke-width="3.6"/>
-    <path fill="#5adaa4" d="M36 17Q20 8 14 21Q29 27 36 17Z" stroke-width="3"/>
-    <circle cx="20" cy="39" r="11" fill="#ff5249"/>
-    <circle cx="44" cy="43" r="11" fill="#ff5249"/>
-    <path d="M14 38L17 35M38 42L41 39" fill="none" stroke="#fff6d8" stroke-width="3"/>
-  </g>`
-  return `<g transform="rotate(-6 132 103)" stroke-width="5.8">
-    <path fill="#ff89ac" d="M58 87Q34 61 62 44Q63 20 91 24Q111 1 133 20Q160 5 174 31C204 28 208 61 198 77Z"/>
-    <path fill="#d34772" stroke="none" d="M53 60Q71 72 83 55Q93 73 116 54Q133 64 155 58Q174 72 198 48L194 80H59Z"/>
-    <path d="M62 44Q78 39 84 54M91 24Q86 41 103 39Q118 38 115 55M133 20Q128 36 141 43Q147 48 143 55M174 31Q156 31 159 47M180 52Q195 48 200 60" fill="none" stroke-width="5"/>
-    <path d="M73 36L80 31M101 26Q110 17 119 22M144 26Q154 21 162 28" fill="none" stroke="#ffe3cd" stroke-width="5"/>
-    <path fill="#d89346" d="M208 112H231L245 62L257 65L243 135H208Z"/>
-    ${circle(251, 58, 17, '#ff564b')}
-    <path d="M241 56Q242 49 249 48" fill="none" stroke="${cream}" stroke-width="4"/>
-    <rect x="189" y="94" width="42" height="54" rx="12" fill="#efa849"/>
-    <path fill="#83284b" d="M54 61H196L218 75Q224 79 224 90V161Q224 178 208 178H58Z"/>
-    <path fill="#ee4b43" d="M54 61H188Q203 61 203 76V164Q203 178 189 178H54Q38 178 38 162V77Q38 61 54 61Z"/>
-    <path fill="#a32c46" stroke="none" d="M41 142L198 107V164Q198 175 187 175H54Q41 175 41 162Z"/>
-    <path d="M48 83V76Q48 69 56 69H82M94 69H99" fill="none" stroke="${cream}" stroke-width="4"/>
-    <rect x="50" y="75" width="141" height="81" rx="10" fill="#ffbf53" stroke-width="4"/>
-    <g transform="translate(56.5 83)">${reel}</g>
-    <g transform="translate(120.5 83)">${reel}</g>
-    <path d="M37 104L50 115L37 126ZM205 104L191 115L205 126Z" fill="#ffca55" stroke-width="3.5"/>
-    <path d="M85 168H155" stroke-width="7"/>
-    <path d="M86 173H153" stroke="#f7985b" stroke-width="2.6"/>
-    <g fill="#ffda8c" stroke="none"><circle cx="58" cy="166" r="3.8"/><circle cx="182" cy="166" r="3.8"/></g>
+  const lens = `<path fill="#262039" d="M-41 -23Q-6 -29 39 -21L34 6Q31 29 1 28H-10Q-35 28 -38 5Z"/>
+    <path fill="#514c75" stroke="none" d="M-37 -20Q-12 -24 8 -21L-26 20Q-33 15 -34 5Z"/>
+    <g transform="translate(0 1) scale(.93)"><path fill="#ffca55" stroke-width="3.6" d="M0 -22C-8 -14 -23 -6 -21 4C-19 14 -8 14 -4 9L-9 19H9L4 9C8 14 19 14 21 4C23 -6 8 -14 0 -22Z"/>
+    <path fill="none" stroke="#fff8dc" stroke-width="3" d="M-14 2Q-13 -2 -8 -5"/></g>`
+  return `<g transform="rotate(-4 140 100)" stroke-width="6">
+    <path fill="#ff8db0" d="M139 32C117 4 78 15 74 40C46 37 25 62 35 89C14 107 27 145 53 148C57 169 82 179 100 168C113 188 137 183 144 168C162 189 189 182 197 163C222 166 241 148 237 128C264 110 257 75 231 66C231 43 209 28 188 32C177 15 151 13 139 32Z"/>
+    <path stroke="none" fill="#d54c79" d="M34 100C38 127 54 129 65 129Q68 161 102 150C115 171 138 154 141 141Q171 170 190 143Q217 149 223 120L249 94Q255 114 233 127Q238 157 195 159Q179 195 144 164Q121 194 100 164Q64 181 56 144Q25 141 34 100Z"/>
+    <path fill="none" d="M139 32C129 46 145 58 138 75M74 40Q73 58 90 60Q110 62 108 81M35 89Q43 77 59 80M188 32Q199 47 188 60M231 66Q214 60 206 73M100 168Q95 160 100 152M144 168Q148 154 140 147M197 163Q200 155 193 148"/>
+    <path fill="none" stroke-width="5" d="M108 40Q120 45 116 56M165 46Q153 49 154 65M53 148L58 142M237 128L229 132"/>
+    <path fill="none" stroke="#ffe2d8" stroke-width="7" d="M91 35Q100 21 118 27M49 70Q51 59 61 55M153 34Q163 27 173 34M204 45L211 49"/>
+    <path fill="${ink}" d="M34 86Q73 75 128 84L152 84Q208 75 246 86V99L237 104C233 137 226 146 192 146Q149 147 146 112Q140 103 134 112Q130 147 89 146C55 146 47 135 43 104L34 99Z"/>
+    <g transform="translate(89 112)">${lens}</g>
+    <g transform="translate(191 112)">${lens}</g>
+    <path stroke="#b5b6df" stroke-width="4" fill="none" d="M47 91L55 90M225 90L233 91M134 94Q140 92 146 94"/>
     </g>
-    <path d="M21 61L10 52M33 48L26 30M203 14L211 5M214 27L229 19" stroke="${cream}" stroke-width="5" fill="none"/>
-    ${glint(24, 129, 1.2, '#ffbb47')}${glint(242, 168, 1.15)}${glint(52, 27, 0.78)}`
+    ${glint(32, 43, 1.14, '#ffbf51')}${glint(251, 153, 1.1)}${glint(229, 20, 0.65)}`
 }
 
 function art(g) {

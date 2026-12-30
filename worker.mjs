@@ -561,27 +561,23 @@ function move(r, i, a, x) {
     }
   }
   if (r.g == 3) {
-    let cost = { peek: 2, show: 1, rotate: 2, double: 3, swap: 4 }[a]
+    const cost = { peek: 2, show: 1, rotate: 2, double: 3, swap: 4 }[a]
     if (!Number.isInteger(cost) || cost > r.credit[i]) return
-    // Older clients send two seats for peek and reveal. A swap always needs two.
-    const targets = Array.isArray(x) ? x : []
+    const targets = x ?? []
+    const required = a === 'swap' ? 2 : a === 'peek' || a === 'show' ? 1 : 0
+    if (
+      !Array.isArray(targets) ||
+      targets.length !== required ||
+      targets.some((j) => !ids.includes(j)) ||
+      (required === 2 && targets[0] === targets[1])
+    )
+      return
     const [u, v] = targets
-    if (a === 'peek' || a === 'show' || a === 'swap') {
-      const pair =
-        targets.length === 2 && u !== v && ids.includes(u) && ids.includes(v)
-      const single = targets.length === 1 && ids.includes(u)
-      if (!pair && (a === 'swap' || !single)) return
-    }
     let line = name + ' · '
     if (a == 'peek' || a == 'show') {
-      for (const j of targets) {
-        if (a == 'peek') r.known[i][j] = r.b[j]
-        else r.public[j] = r.b[j]
-      }
-      line +=
-        a == 'peek'
-          ? 'Private peek'
-          : 'Revealed ' + targets.map((j) => r.p[j].name).join(' & ')
+      if (a === 'peek') r.known[i][u] = r.b[u]
+      else r.public[u] = r.b[u]
+      line += a === 'peek' ? 'Private peek' : 'Revealed ' + r.p[u].name
     } else {
       for (let row of [r.b, r.public, ...r.known]) {
         if (a == 'swap') [row[u], row[v]] = [row[v], row[u]]
@@ -1115,8 +1111,17 @@ export default {
           'pass',
         ].includes(a) &&
         r.g >= 0
-      )
+      ) {
+        // A delayed tap must not spend again if a full circuit has passed
+        // and this player is already up again (especially in solo games).
+        if (
+          r.g === 3 &&
+          input.moveIndex != null &&
+          input.moveIndex !== r.log.length
+        )
+          return Response.json(view(r, i))
         move(r, r.sharedWheel ? r.turn : i, a, x)
+      }
       if (r.practice && r.g === 3) playGuests(r)
       if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
     }

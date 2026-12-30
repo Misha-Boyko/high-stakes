@@ -185,7 +185,8 @@ for (let g of [0, 1, 2, 3, 4]) {
     if (g === 3) {
       let i = s.turn
       turns[i]++
-      s = await play(i, 'peek', [i, (i + 1) % 7])
+      s = await play(i, 'peek', [i])
+      assert.equal(typeof s.private[i], 'boolean')
       len++
       const { clients } = await check()
       assert(
@@ -203,7 +204,10 @@ for (let g of [0, 1, 2, 3, 4]) {
               : c >= 2 && k !== 3
                 ? 'rotate'
                 : 'show'
-        s = await play(i, a, [i, (i + 2) % 7])
+        const targets =
+          a === 'swap' ? [i, (i + 2) % 7] : a === 'show' ? [i] : []
+        s = await play(i, a, targets)
+        assert.equal(s.log.length, len + 1)
         len++
       }
     }

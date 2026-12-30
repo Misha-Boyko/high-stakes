@@ -17,12 +17,19 @@ let env = {
 }
 let code,
   keys = Array.from({ length: 7 }, () => crypto.randomUUID())
-async function send(a, x, i = 0) {
+async function send(a, x, i = 0, moveIndex) {
   let s = await (
     await worker.fetch(
       new Request('https://demo/', {
         method: 'POST',
-        body: JSON.stringify({ code, key: keys[i], name: 'test' + i, a, x }),
+        body: JSON.stringify({
+          code,
+          key: keys[i],
+          name: 'test' + i,
+          a,
+          x,
+          moveIndex,
+        }),
         headers: { 'content-type': 'application/json' },
       }),
       env,
@@ -56,7 +63,14 @@ for (const action of ['peek', 'show', 'swap']) {
   }
 }
 assert.deepEqual(await send('swap', [3]), initial)
+assert.deepEqual(await send('show', [1, 2]), initial)
+assert.deepEqual(await send('peek', [1, 2]), initial)
+assert.deepEqual(await send('pass'), initial)
+assert.deepEqual(await send('next'), initial)
+assert.deepEqual(await send('rotate', [0]), initial)
+assert.deepEqual(await send('double', [0, 2]), initial)
 const peeked = await send('peek', [0])
+assert.deepEqual(await send('rotate'), peeked)
 assert.equal(peeked.credit[0], 4)
 assert.equal(peeked.turn, 1)
 assert.equal(typeof peeked.private[0], 'boolean')
@@ -83,11 +97,24 @@ assert.deepEqual(swapped.private, hidden)
 const owner = await send('poll')
 assert.equal(owner.private[6], peeked.private[0])
 assert.equal(owner.private[0], null)
-const legacy = await send('show', [1, 2], 3)
-assert.equal(legacy.log[0], 'test3 · Revealed test1 & test2')
-assert(legacy.public.slice(1, 3).every((v) => typeof v === 'boolean'))
+const oneRight = await send('rotate', [], 3, 3)
+assert.equal(oneRight.credit[3], 4)
+assert.equal(oneRight.turn, 4)
+assert.equal(oneRight.public[1], shown.public[6])
+assert.equal((await send('poll')).private[0], peeked.private[0])
+const twoRight = await send('double', [], 4, 4)
+assert.equal(twoRight.credit[4], 3)
+assert.equal(twoRight.turn, 5)
+assert.equal(twoRight.public[3], shown.public[6])
+assert.equal((await send('poll')).private[2], peeked.private[0])
+await send('rotate', [], 5)
+await send('rotate', [], 6)
+const backToHost = await send('poll')
+assert.equal(backToHost.turn, 0)
+assert.equal(backToHost.log.length, 7)
+assert.deepEqual(await send('peek', [0], 0, 0), backToHost)
 console.log(
-  'Single-chamber peek, public reveal, invalid selections, swaps and privacy passed',
+  'Mandatory single moves, private peeks, public reveals, swaps, clockwise rotations and stale taps passed',
 )
 await send('chat', { to: [2, 4], body: 'abc' })
 assert.equal((await send('poll', null, 1)).messages.length, 0)
@@ -107,7 +134,7 @@ for (let g of [0, 1, 2, 3]) {
   }
   if (g == 2) for (let j = 0; j < 8; j++) s = await send('spin', null, s.turn)
   if (g == 3) {
-    s = await send('peek', [1, 2])
+    s = await send('peek', [1])
     assert.equal((await send('poll', null, 1)).private[1], null)
     while (!s.end) s = await send('rotate', [], s.turn)
   }

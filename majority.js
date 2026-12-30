@@ -126,36 +126,53 @@ function majorityFinish() {
   const last = r.round >= r.voteRounds
   const next =
     me === 0 ? primary(last ? 'Final tally' : 'Next round', act('next')) : ''
-  let action = ''
-  if (drinkTargets?.length)
-    action = btn(
-      sentDrinks?.length ? 'Send more' : 'Use points',
-      'pickDrink()',
-      'usePoints',
+  const available = !!drinkTargets?.length
+  const sent = !!sentDrinks?.length
+  const balance = r.score[me]
+  let drinks = ''
+  if (available || (!sent && balance < 1)) {
+    drinks = btn(
+      `${sent ? 'Send more' : 'Send sips'}<small>1 pt each</small>`,
+      'pickDrink(1)',
+      'sendSips',
+      !available,
     )
-  else if (!next)
-    action = last
-      ? '<small>Waiting for the final tally</small>'
-      : '<small>Waiting for the next round</small>'
-  return `<div class="finish">${action}${next}</div>${drinkOffer()}`
+    if (!sent)
+      drinks += btn(
+        'Send shot<small>5 pts</small>',
+        'pickDrink(5)',
+        'sendShot',
+        !available || balance < 5,
+      )
+  }
+  const waiting = next
+    ? ''
+    : `<small>${last ? 'Waiting for the final tally' : 'Waiting for the next round'}</small>`
+  return `<div class="finish roundActions">${drinks}${next || (!drinks ? waiting : '')}</div>${drinkOffer()}`
 }
 
-function pickDrink() {
+function pickDrink(cost) {
   const targets = r.drinkTargets
-  if (!targets?.length) return
+  const shot = cost === 5
+  if (
+    !targets?.length ||
+    r.score[r.me] < cost ||
+    (shot && r.sentDrinks?.length)
+  )
+    return
   const choices = targets
     .map(
       (i) =>
-        `<label><input type="checkbox" name="recipient" value="${i}" onchange="enableDrinks()"><span>${esc(r.names[i])}</span></label>`,
+        `<label><input type="${shot ? 'radio' : 'checkbox'}" name="recipient" value="${i}" onchange="enableDrinks()"><span>${esc(r.names[i])}</span></label>`,
     )
     .join('')
   panel(
-    'Use points',
-    `<div id="drinkPicker">
+    shot ? 'Send a shot' : 'Send sips',
+    `<div id="drinkPicker" data-cost="${cost}">
     <div class="pickerSummary">${majorityScore()}<b id="drinkBalance" aria-live="polite"></b></div>
     <div class="drinkTargets">${choices}</div>
-    <div class="drinkCosts">${btn('Sip · 1 pt', 'sendDrink(1)', 'giveSip', true)}${btn('Shot · 5 pts', 'sendDrink(5)', 'giveShot', true)}</div>
-    <small>One sip each, or pick one person for a shot.</small>
+    ${btn('', `sendDrink(${cost})`, shot ? 'giveShot' : 'giveSip', true)}
+    <small>${shot ? 'One shot for one person.' : 'One sip per person.'} Drinks are optional.</small>
   </div>`,
   )
   enableDrinks()
@@ -170,6 +187,7 @@ function drinkSelection() {
 
 function enableDrinks() {
   const balance = r.score[r.me]
+  const shot = $('#drinkPicker').dataset.cost === '5'
   const options = document.querySelectorAll('#drinkPicker input')
   // A friend can receive another player's offer while this picker is open.
   for (const option of options) {
@@ -179,20 +197,23 @@ function enableDrinks() {
   }
   const count = drinkSelection().length
   for (const option of options)
-    option.disabled = !option.checked && count >= balance
+    option.disabled = !shot && !option.checked && count >= balance
   $('#drinkBalance').textContent = r.drinkTargets?.length
     ? count
       ? count + ' selected'
-      : 'Pick friends'
+      : shot
+        ? 'Pick one friend'
+        : 'Pick friends'
     : 'Everyone has an offer'
-  $('.giveSip').disabled = !count || count > balance
-  $('.giveSip').textContent =
-    count > 1 ? `Send ${count} sips · ${pointCount(count)}` : 'Sip · 1 pt'
-  $('.giveShot').hidden = count > 1 || !!r.sentDrinks?.length
-  $('.giveShot').disabled = count !== 1 || balance < 5 || !!r.sentDrinks?.length
-  $('#drinkPicker small').textContent = r.sentDrinks?.length
-    ? 'Select a different friend for each sip.'
-    : 'One sip each, or pick one person for a shot.'
+  const confirm = $('#drinkPicker button')
+  confirm.disabled = shot
+    ? count !== 1 || balance < 5 || !!r.sentDrinks?.length
+    : !count || count > balance
+  confirm.textContent = shot
+    ? 'Send shot · 5 pts'
+    : count > 1
+      ? `Send ${count} sips · ${pointCount(count)}`
+      : 'Send sip · 1 pt'
 }
 
 function sendDrink(cost) {
