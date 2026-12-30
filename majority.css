@@ -385,3 +385,84 @@
     font-size: 14px;
   }
 }
+
+.mode-1 .lostVote {
+  color: var(--vote-red);
+}
+.game.mode-1:has(.finalTally) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-block: auto;
+  gap: clamp(10px, 2.2dvh, 22px);
+}
+.finalTally {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(6px, 1.4dvh, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.finalTally svg {
+  width: min(35vw, 18dvh, 145px);
+  filter: drop-shadow(0 5px var(--ink));
+}
+.finalTally h3 {
+  font-size: clamp(32px, 6dvh, 52px);
+  transform: skew(-4deg);
+}
+.finalTally p {
+  margin: 0;
+  font-size: 18px;
+}
+.drinkTotals {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: min(100%, 365px);
+  margin-block: 6px;
+}
+.drinkTotals > div {
+  display: grid;
+  gap: 4px;
+  padding: clamp(10px, 2dvh, 20px) 4px;
+  background: var(--vote-red);
+  color: var(--vote-ink);
+  box-shadow:
+    inset 0 2px #fff4,
+    0 4px #ae3742;
+  border-radius: 16px;
+  font-size: 18px;
+}
+.drinkTotals > div + div {
+  background: var(--vote-blue);
+  box-shadow:
+    inset 0 2px #fff4,
+    0 4px #285995;
+}
+.drinkTotals strong {
+  font-size: clamp(40px, 8dvh, 74px);
+}
+@media (max-height: 570px) {
+  .finalTally svg {
+    display: none;
+  }
+  .game.mode-1:has(.finalTally) {
+    gap: 8px;
+  }
+  .finalTally {
+    gap: 4px;
+  }
+  .drinkTotals > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding-block: 6px;
+  }
+}
+@media (max-height: 390px) {
+  .finalTally h3 {
+    display: none;
+  }
+}
