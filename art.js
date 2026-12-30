@@ -123,28 +123,39 @@ function rouletteArt() {
 }
 
 function sameBrainArt() {
-  // One illustration, reflected around the shared spark.
-  const twin = `<g transform="rotate(10 67 105)">
-    <path fill="#9c82b2" d="M14 91C5 73 16 59 39 55Q89 41 121 73L119 95Z"/>
-    <path fill="#ff87a7" d="M19 92Q4 84 12 62Q17 49 29 48C29 29 51 18 68 29C81 14 107 22 107 42Q133 47 124 74Q133 86 118 102Z"/>
-    <path fill="#db466f" stroke="none" d="M12 70Q20 83 38 71Q50 83 60 72Q73 81 85 72C110 77 121 62 118 53Q126 63 121 76L118 97L19 91Z"/>
-    <g fill="none">
-      <path d="M29 48Q27 61 41 62Q51 64 51 74M68 29Q80 37 74 48Q69 56 76 62M107 42Q94 39 91 50M48 47Q60 41 65 56M124 74Q115 62 105 69"/>
-      <path d="M40 41Q44 31 56 35M82 32Q90 27 98 35M20 66L22 62" stroke="#ffdfc7" stroke-width="5"/>
-    </g>
-    <path fill="${cream}" d="M9 80Q59 95 123 79Q131 93 122 120Q128 143 110 148L107 164Q100 174 65 169Q57 167 54 153Q29 154 28 135Q7 123 9 80Z"/>
-    <path fill="#ceafba" stroke="none" d="M12 86L26 90Q22 114 42 131Q34 148 61 147L65 162L104 161L101 165Q70 173 60 162L56 150Q33 152 31 133Q11 119 12 86Z"/>
-    <path d="M52 131Q32 125 39 105Q42 96 53 99L81 108Q80 135 52 131ZM98 107L117 95Q124 117 114 124Q101 130 98 107Z" fill="${ink}" stroke-width="4"/>
-    <path fill="${ink}" d="M93 125L101 139L92 137L84 141Z" stroke-width="3"/>
-    <path fill="none" d="M72 169L71 155M89 169L88 155M28 134L33 130" stroke-width="4"/>
-    <path fill="#ffcb52" stroke="none" d="M59 106L72 110L58 114L69 118L55 126L59 117L50 114ZM107 106L115 102L112 110L116 111L109 119L110 112L105 112Z"/>
-    <path d="M19 93L22 105M29 95L30 99" stroke="#fffdf3" stroke-width="4" fill="none"/>
+  // Both reels land on the same thought.
+  const reel = `<g stroke-width="4">
+    <rect x="0" y="0" width="64" height="65" rx="6" fill="${cream}"/>
+    <path fill="#d9b797" stroke="none" d="M3 4H61V13Q32 8 3 13ZM3 54Q32 61 61 54V61H3Z"/>
+    <path d="M19 34Q35 29 38 13Q49 24 44 42" fill="none" stroke-width="3.6"/>
+    <path fill="#5adaa4" d="M36 17Q20 8 14 21Q29 27 36 17Z" stroke-width="3"/>
+    <circle cx="20" cy="39" r="11" fill="#ff5249"/>
+    <circle cx="44" cy="43" r="11" fill="#ff5249"/>
+    <path d="M14 38L17 35M38 42L41 39" fill="none" stroke="#fff6d8" stroke-width="3"/>
   </g>`
-  return `${twin}<g transform="translate(280 0) scale(-1 1)">${twin}</g>
-    <path d="M140 21V7M120 23L113 14M160 23L167 14M129 170L123 181M149 173L153 183" fill="none" stroke="${cream}" stroke-width="5"/>
-    <path d="M157 34L111 95L134 94L125 148L171 76L148 78Z" fill="#ffb732" stroke-width="7"/>
-    <path fill="#fff5b4" stroke="none" d="M148 52L118 91L139 90L134 114L146 85L129 87Z"/>
-    ${glint(15, 32, 1.1)}${glint(262, 155, 1.06, '#ffbd50')}${glint(22, 161, 0.84, '#ffbd50')}`
+  return `<g transform="rotate(-6 132 103)" stroke-width="5.8">
+    <path fill="#ff89ac" d="M58 87Q34 61 62 44Q63 20 91 24Q111 1 133 20Q160 5 174 31C204 28 208 61 198 77Z"/>
+    <path fill="#d34772" stroke="none" d="M53 60Q71 72 83 55Q93 73 116 54Q133 64 155 58Q174 72 198 48L194 80H59Z"/>
+    <path d="M62 44Q78 39 84 54M91 24Q86 41 103 39Q118 38 115 55M133 20Q128 36 141 43Q147 48 143 55M174 31Q156 31 159 47M180 52Q195 48 200 60" fill="none" stroke-width="5"/>
+    <path d="M73 36L80 31M101 26Q110 17 119 22M144 26Q154 21 162 28" fill="none" stroke="#ffe3cd" stroke-width="5"/>
+    <path fill="#d89346" d="M208 112H231L245 62L257 65L243 135H208Z"/>
+    ${circle(251, 58, 17, '#ff564b')}
+    <path d="M241 56Q242 49 249 48" fill="none" stroke="${cream}" stroke-width="4"/>
+    <rect x="189" y="94" width="42" height="54" rx="12" fill="#efa849"/>
+    <path fill="#83284b" d="M54 61H196L218 75Q224 79 224 90V161Q224 178 208 178H58Z"/>
+    <path fill="#ee4b43" d="M54 61H188Q203 61 203 76V164Q203 178 189 178H54Q38 178 38 162V77Q38 61 54 61Z"/>
+    <path fill="#a32c46" stroke="none" d="M41 142L198 107V164Q198 175 187 175H54Q41 175 41 162Z"/>
+    <path d="M48 83V76Q48 69 56 69H82M94 69H99" fill="none" stroke="${cream}" stroke-width="4"/>
+    <rect x="50" y="75" width="141" height="81" rx="10" fill="#ffbf53" stroke-width="4"/>
+    <g transform="translate(56.5 83)">${reel}</g>
+    <g transform="translate(120.5 83)">${reel}</g>
+    <path d="M37 104L50 115L37 126ZM205 104L191 115L205 126Z" fill="#ffca55" stroke-width="3.5"/>
+    <path d="M85 168H155" stroke-width="7"/>
+    <path d="M86 173H153" stroke="#f7985b" stroke-width="2.6"/>
+    <g fill="#ffda8c" stroke="none"><circle cx="58" cy="166" r="3.8"/><circle cx="182" cy="166" r="3.8"/></g>
+    </g>
+    <path d="M21 61L10 52M33 48L26 30M203 14L211 5M214 27L229 19" stroke="${cream}" stroke-width="5" fill="none"/>
+    ${glint(24, 129, 1.2, '#ffbb47')}${glint(242, 168, 1.15)}${glint(52, 27, 0.78)}`
 }
 
 function art(g) {
