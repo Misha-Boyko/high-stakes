@@ -1,9 +1,9 @@
 {
   "name": "high-stakes",
   "version": "1.0.0",
-  "description": "A four-game browser party pack with live multiplayer, private chat, and solo practice.",
+  "description": "A five-game browser party pack with live multiplayer, private chat, and solo practice.",
   "scripts": {
-    "test": "node build.mjs && node test.mjs && node groups.mjs && node ui.mjs",
+    "test": "node build.mjs && node test.mjs && node groups.mjs && node brain-test.mjs && node ui.mjs",
     "dev": "node dev.mjs",
     "build": "node build.mjs"
   },

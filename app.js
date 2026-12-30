@@ -2,8 +2,14 @@ const $ = (s) => document.querySelector(s),
   app = $('#app'),
   modal = $('#modal'),
   messenger = $('#messenger')
-const names = ['Imposter', 'Majority Loses', 'The Wheel', 'Roulette'],
-  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf'],
+const names = [
+    'Imposter',
+    'Majority Loses',
+    'The Wheel',
+    'Roulette',
+    'Same Brain',
+  ],
+  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff'],
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
@@ -11,6 +17,7 @@ const modes = [
   'Beat the crowd',
   'Push your luck',
   'Dodge the hit',
+  'Match one mind',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -80,8 +87,8 @@ function grid() {
   return (
     '<div class="grid">' +
     (preferredGame < 0 || !r
-      ? [3, 0, 1, 2]
-      : [preferredGame, ...[3, 0, 1, 2].filter((g) => g !== preferredGame)]
+      ? [3, 0, 1, 2, 4]
+      : [preferredGame, ...[3, 0, 1, 2, 4].filter((g) => g !== preferredGame)]
     )
       .map((g) => {
         const needsThird =
@@ -118,7 +125,7 @@ function friends(game = -1) {
   panel(
     names[game] || 'Play with friends',
     (game === 2 || game < 0
-      ? primary('Two players · One phone', act('duo'))
+      ? primary('Two players · One phone', "editRules(2, 'duo')")
       : '') +
       btn(
         'Host a room',
@@ -137,7 +144,13 @@ function help(g, play = false) {
           tips[3][1],
           'The first player to reach $0 triggers the reveal. The clear chamber wins.',
         ]
-      : tips[g]
+      : g === 4 && r?.names.length === 2
+        ? [
+            tips[4][0],
+            'You are a team. Score when you both write the same word.',
+            'Three misses end the game. Try to beat your best streak.',
+          ]
+        : tips[g]
     )
       .map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`)
       .join('') +
@@ -152,7 +165,7 @@ function help(g, play = false) {
 function header() {
   if (r.practice)
     return `<header><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button><div class="title"><h2>${names[r.g]}</h2><small>Solo test · Round ${r.round}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
-  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + 'Round ' + r.round + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
+  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + 'Round ' + r.round + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
 }
 function roomMenu() {
   let playing = r.g >= 0,
@@ -167,7 +180,7 @@ function roomMenu() {
       ? btn('How to play', 'help(r.g)') +
         (r.g === 0 ? '' : btn('Scores & moves', 'historyView()'))
       : '') +
-      (host && !r.sharedWheel
+      (host || r.sharedWheel
         ? btn(
             'Party rules',
             r.g < 0
@@ -238,7 +251,7 @@ function scoreboard() {
     ids
       .map(
         (j) =>
-          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${[1, 2].includes(r.g) ? cash(r.score[j]) : r.score[j] + ' pts'}</b></div>`,
+          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${[1, 2].includes(r.g) || (r.g === 4 && !r.coop) ? cash(r.score[j]) : r.score[j] + ' pts'}</b></div>`,
       )
       .join('') +
     '</div>'
@@ -268,6 +281,10 @@ function myAction(state) {
       (!state.voteDeadline || gameNow() < state.voteDeadline)
       ? 'vote'
       : ''
+  if (state.g === 4)
+    return state.answered == null && gameNow() < state.voteDeadline
+      ? 'answer'
+      : ''
   if (state.g === 0) return ''
   if (state.g === 2 && landedSpin) return ''
   if (state.me !== state.turn) return ''
@@ -288,6 +305,7 @@ function updateTurn(old) {
   if (!changed) return
   const message = {
     vote: 'Time to vote',
+    answer: 'Write one word',
     spin: 'Your turn to spin',
     move: 'Your turn',
   }[action]
@@ -303,7 +321,7 @@ function render() {
     header() +
     (r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette][r.g]()}${r.end ? finish() : ''}</section>`)
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain][r.g]()}${r.end ? finish() : ''}</section>`)
   updateBadge()
   updateVoteClock()
   if (retryCode) connectionStatus(true)
@@ -315,7 +333,7 @@ function finish() {
       ? `<div class="finish">${primary('Deal again', act('next'))}${btn('Rules', "editRules(0,'next')")}</div>`
       : '<small>Waiting for the party leader</small>'
 
-  return `<div class="finish">${r.sharedWheel || r.me === 0 ? primary('Next round', act('next')) : '<small>Waiting for the next round</small>'}${r.g === 1 ? '' : btn('Scores', 'historyView()')}</div>`
+  return `<div class="finish">${r.sharedWheel || r.me === 0 ? primary(r.over ? 'Play again' : 'Next round', act('next')) : '<small>Waiting for the next round</small>'}${r.g === 1 ? '' : btn('Scores', 'historyView()')}</div>`
 }
 function pairEntry() {
   panel(
@@ -420,6 +438,11 @@ const tips = [
     'Tap a chamber to peek or reveal it. Swap trades two chambers. Rotate moves all of them clockwise.',
     'The round ends when three players have $0. Survive for one point. A completed contract earns one more.',
   ],
+  [
+    'Fill in the blank and tap Lock it in before time runs out. Chat opens after the reveal.',
+    'Match exactly one person and you each win $300. Match two or more and you each win $100. No match pays nothing.',
+    'Capitals, spaces and plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
+  ],
 ]
 
 let queue = Promise.resolve(),
@@ -484,6 +507,11 @@ function gameState(s) {
   let { messages, ...game } = s
   // A new vote must not replace a choice under someone's finger.
   if (myAction(s) === 'vote') delete game.total
+  // Likewise, a rival locking in must not remount a half-written word.
+  if (myAction(s) === 'answer') {
+    delete game.total
+    delete game.locked
+  }
   return JSON.stringify(game)
 }
 async function request(payload) {
@@ -542,6 +570,8 @@ async function request(payload) {
         old.code !== s.code,
       newRound = changed || old.round !== s.round
     let newUI = gameState(old) !== gameState(s)
+    // Chat is closed while everyone writes, so bring the cue back into view.
+    if (s.g === 4 && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.
     const liveWheel = s.g === 2 && !s.practice && !s.sharedWheel
     const watchSpin =
@@ -629,7 +659,12 @@ function tick() {
     if (Date.now() >= retryAt) send(display ? 'tv' : 'poll', null, retryCode)
     return
   }
-  if (r?.g === 1 && !r.end && r.voteDeadline && gameNow() >= r.voteDeadline) {
+  if (
+    [1, 4].includes(r?.g) &&
+    !r.end &&
+    r.voteDeadline &&
+    gameNow() >= r.voteDeadline
+  ) {
     send(display ? 'tv' : 'poll')
     return
   }
@@ -667,8 +702,8 @@ const url = new URLSearchParams(location.search),
   previewMascot = Object.hasOwn(titleArt, requestedMascot)
     ? requestedMascot
     : null,
-  target = ['imposter', 'majority', 'wheel', 'roulette'].indexOf(
-    url.get('play'),
+  target = ['imposter', 'majority', 'wheel', 'roulette', 'brain'].indexOf(
+    soloTest ? url.get('game') : url.get('play'),
   )
 home()
 if (url.has('tv')) {

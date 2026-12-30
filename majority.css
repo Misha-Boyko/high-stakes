@@ -18,35 +18,35 @@
 .mode-1 .turn {
   font-variant-numeric: tabular-nums;
 }
-.mode-1 .voteStatus {
+:is(.mode-1, .mode-4) .voteStatus {
   display: grid;
   align-items: center;
   width: min(100%, 314px);
   grid-template-columns: 1fr 108px;
   gap: 10px;
 }
-.mode-1 .voteState {
+:is(.mode-1, .mode-4) .voteState {
   font-size: clamp(14px, 4vw, 16px);
   white-space: nowrap;
 }
-.mode-1 .voteTimer {
+:is(.mode-1, .mode-4) .voteTimer {
   display: grid;
   gap: 4px;
   color: var(--soft);
   font-size: 14px;
 }
-.mode-1 .voteTimer b {
+:is(.mode-1, .mode-4) .voteTimer b {
   font-size: 17px;
   color: #ffbd50;
   line-height: 1.1;
 }
-.mode-1 .timeTrack {
+:is(.mode-1, .mode-4) .timeTrack {
   height: 5px;
   background: var(--line);
   overflow: hidden;
   border-radius: 5px;
 }
-.mode-1 .timeTrack i {
+:is(.mode-1, .mode-4) .timeTrack i {
   display: block;
   height: 100%;
   transform-origin: left;
@@ -181,7 +181,7 @@
   color: var(--vote-red);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mode-1 .timeTrack i {
+  :is(.mode-1, .mode-4) .timeTrack i {
     transition: transform 150ms linear;
   }
   .mode-1 .duel .localVote::after {

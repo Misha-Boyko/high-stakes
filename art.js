@@ -122,8 +122,28 @@ function rouletteArt() {
   ${glint(42, 39, 1.08)}${glint(163, 151, 0.74, '#ffbd50')}`
 }
 
+function sameBrainArt() {
+  return `<g transform="rotate(-8 100 100)">
+    <path fill="#ff8fad" d="M100 52C95 21 61 23 54 45Q24 45 25 79C7 88 7 113 23 124Q21 152 51 156C58 180 96 178 100 151C108 176 139 171 147 152Q179 151 176 123C194 113 192 86 175 78Q177 48 146 44C138 19 105 24 100 52Z"/>
+    <path fill="#eb4f83" stroke="none" d="M25 124Q39 132 50 122Q40 145 65 147Q79 158 96 138L108 130Q116 162 141 138Q164 136 160 113Q181 107 180 86Q199 113 174 122Q176 151 145 150Q120 183 100 150Q78 191 52 154Q23 151 25 124Z"/>
+    <path d="M54 45Q51 58 61 63M25 79Q39 70 49 83M23 124Q38 133 48 119M51 156Q47 143 59 136M100 52L100 151M147 152Q150 138 141 133M176 123Q164 130 152 121M175 78Q159 70 151 85M146 44Q149 58 139 62" fill="none"/>
+    <path d="M37 104Q54 109 60 95Q62 86 75 86M61 63Q77 58 79 70M56 110Q66 111 67 124M127 77Q124 61 139 62M137 98Q145 94 151 102Q157 109 166 105M145 113Q127 108 127 126" fill="none" stroke-width="4.5"/>
+    <path d="M35 65Q37 56 46 55M65 45Q70 35 81 40M114 46Q121 34 133 41M25 93L22 100" stroke="#ffdaca" stroke-width="5" fill="none"/>
+    <path d="M115 41L69 110L95 108L85 161L134 88L108 90Z" fill="#ffbc32" stroke-width="6"/>
+    <path d="M108 60L76 106L99 104L98 112L105 99L87 100Z" fill="#fff8b7" stroke="none"/>
+  </g>
+  <path d="M90 21L85 9M102 20L104 11M79 24L72 18M107 179L110 191M96 180L93 189" fill="none" stroke="${cream}" stroke-width="4"/>
+  ${glint(25, 39, 0.93)}${glint(168, 158, 1.12, '#ffc44c')}${glint(174, 32, 0.65, '#ffbd50')}`
+}
+
 function art(g) {
-  const illustration = [imposterArt, majorityArt, wheelArt, rouletteArt][g]()
+  const illustration = [
+    imposterArt,
+    majorityArt,
+    wheelArt,
+    rouletteArt,
+    sameBrainArt,
+  ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,
   )

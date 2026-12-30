@@ -116,30 +116,39 @@ await send('create')
 await send('join', null, 1)
 await send('join', null, 2)
 const challenges = new Set(
-  readFileSync('challenges', 'utf8').trim().split('\n'),
+  readFileSync('challenges', 'utf8').trim().split(/\r?\n/),
 )
-let s = await send('start', { g: 2 })
+let s = await send('start', { g: 2, settings: { spice: 0 } })
 const kinds = s.wheelKinds
 assert.deepEqual(kinds.filter(Boolean).sort(), ['dare', 'forfeit', 'wild'])
 for (const effect of [
-  '+$200', '−$100', 'Extra pass', 'Jackpot +$400', 'Swap scores with the next player',
-]) assert.equal(kinds[s.wheel.indexOf(effect)], null)
+  '+$200',
+  '−$100',
+  'Extra pass',
+  'Jackpot +$400',
+  'Swap scores with the next player',
+])
+  assert.equal(kinds[s.wheel.indexOf(effect)], null)
 const seen = new Set(s.wheel.filter((t) => challenges.has(t)))
 assert.equal(seen.size, 2)
 async function spinAt(k) {
   const before = s.wheel
+  const kinds = s.wheelKinds
   const player = s.turn
   const random = Math.random
   try {
     Math.random = () => (k + 0.5) / 8
-    s = await send('spin', null, s.turn)
+    s = await send('spin', null, s.sharedWheel ? 0 : player)
   } finally {
     Math.random = random
   }
   assert.equal(s.spin.k, k)
   assert.equal(s.spin.player, player)
   assert(s.spin.at > 0 && s.spin.at <= s.serverTime)
-  assert.equal(s.spin.cashedIn, s.spin.s === 'Extra pass' && s.spinsLeft < s.names.length)
+  assert.equal(
+    s.spin.cashedIn,
+    s.spin.s === 'Extra pass' && s.spinsLeft < s.names.length,
+  )
   assert.deepEqual(s.spin.before, before)
   assert.equal(s.spin.s, before[k])
   assert.deepEqual(s.wheelKinds, kinds)
@@ -159,7 +168,8 @@ for (let lap = 0; lap < 20; lap++) {
   await spinAt(kinds.indexOf('forfeit'))
   await spinAt(kinds.indexOf('forfeit'))
   await spinAt(s.wheel.indexOf('+$200'))
-  const who = s.turn, score = s.score[who]
+  const who = s.turn,
+    score = s.score[who]
   await spinAt(s.wheel.indexOf('Extra pass'))
   assert.equal(s.score[who], score + 100)
   assert.equal(s.spinsLeft, 0)
@@ -171,12 +181,17 @@ for (let lap = 0; lap < 20; lap++) {
 }
 assert.equal(seen.size, 40)
 // Restore a partially used wheel from the old shrinking layout.
-const saved = JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
+const saved = JSON.parse(
+  db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
+)
 delete saved.wheelKinds
 delete saved.spinsLeft
 delete saved.lastPass
 saved.wheel = [s.wheel[kinds.indexOf('dare')], '+$200']
-db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(saved), code)
+db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+  JSON.stringify(saved),
+  code,
+)
 s = await send('poll')
 assert.equal(s.passCost, 50)
 assert.equal(s.spinsLeft, 2)
@@ -190,10 +205,15 @@ assert.equal((await send('next')).spinsLeft, 8)
 // One player cannot cover the fee. The next can spend exactly their balance.
 await send('lobby')
 s = await send('start', { g: 2 })
-const poor = JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
+const poor = JSON.parse(
+  db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
+)
 poor.score = [49, 50, 500]
 poor.passes = [1, 1, 0]
-db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(poor), code)
+db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+  JSON.stringify(poor),
+  code,
+)
 s = await send('pass', { cost: 0 })
 assert.equal(s.turn, 0)
 assert.equal(s.score[0], 49)
@@ -219,17 +239,202 @@ assert.equal(s.log[0], 'test1 passed · −$50')
 // A duplicate from the previous player and a pass without a token are both ignored.
 for (const player of [1, 2]) {
   const blocked = await send('pass', null, player)
-  for (const field of ['turn', 'score', 'passes', 'lastPass', 'log', 'spin', 'spinsLeft'])
+  for (const field of [
+    'turn',
+    'score',
+    'passes',
+    'lastPass',
+    'log',
+    'spin',
+    'spinsLeft',
+  ])
     assert.deepEqual(blocked[field], s[field])
 }
 assert.equal((await send('spin', null, 2)).lastPass, null)
 console.log('Paid passes enforce the fee, remaining passes, and turn ownership')
-let dilemmas = readFileSync('questions', 'utf8').trim().split('\n')
-assert.equal(new Set(dilemmas).size, 120)
+let dilemmas = readFileSync('questions', 'utf8').trim().split(/\r?\n/)
+assert.equal(new Set(dilemmas).size, dilemmas.length)
+const dirty = readFileSync('questions-spicy', 'utf8').trim().split(/\r?\n/)
+assert.equal(new Set([...dilemmas, ...dirty]).size, 187)
 assert(
-  dilemmas.every(
+  [...dilemmas, ...dirty].every(
     (q) =>
       q.split('|').length === 2 && q.split('|').every((x) => x.trim().length),
   ),
 )
-console.log('40 unique challenges over twenty wheels and 120 dilemmas passed')
+console.log('40 unique challenges over twenty wheels and 187 dilemmas passed')
+// The Humor setting applies to Majority Loses and The Wheel from the next round.
+{
+  const load = () =>
+    JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
+  const spicyDares = new Set(
+    readFileSync('challenges-spicy', 'utf8').trim().split(/\r?\n/),
+  )
+  await send('lobby')
+  for (const [spice, pack] of [
+    [0, dilemmas],
+    [2, dirty],
+  ]) {
+    s = await send('start', { g: 1, settings: { spice } })
+    const drawn = new Set()
+    for (let k = 0; k < pack.length; k++) {
+      if (k) s = await send('next')
+      assert(pack.includes(s.q.join('|')))
+      drawn.add(s.q.join('|'))
+      for (let j = 0; j < 3; j++) await send('vote', 0, j)
+    }
+    assert.equal(drawn.size, pack.length, 'No repeats before a pack runs out')
+    await send('lobby')
+  }
+  const dares = () =>
+    s.wheel.filter((_, k) => ['dare', 'wild'].includes(s.wheelKinds[k]))
+  const lap = async () => {
+    while (!s.end) s = await send('spin', null, s.turn)
+  }
+  // Each four-card cycle stays intact even when the host changes humor.
+  const penalties = new Map([
+    ['SIP TAX', 'Sip Tax'],
+    ['PRAISE', 'Compliment Circle'],
+    ['MIRROR', 'Mirror'],
+    ['DOUBLE', 'Double Trouble'],
+  ])
+  s = await send('start', { g: 2, settings: { spice: 0 } })
+  const slot = s.wheelKinds.indexOf('forfeit')
+  for (const [current, next] of [
+    [0, 2],
+    [2, 0],
+    [0, 1],
+    [1, 0],
+  ]) {
+    assert.equal(s.rules.spice, current)
+    const drawn = new Set()
+    for (let j = 0; j < penalties.size; j++) {
+      const card = s.penalty
+      drawn.add(card.label)
+      assert.equal(card.title, penalties.get(card.label))
+      assert.equal(card.text, s.wheel[slot])
+      await spinAt(slot)
+      const rival = await send('poll', null, s.turn)
+      for (const view of [s, rival, await send('tv')]) {
+        assert.deepEqual(view.spin.penalty, card)
+        assert.equal(view.spin.s, card.text)
+        assert.deepEqual(view.penalty, s.penalty)
+        assert.notEqual(view.penalty.label, card.label)
+        assert(!('penaltyDeck' in view))
+      }
+    }
+    assert.deepEqual(drawn, new Set(penalties.keys()))
+    const unplayed = s.penalty
+    // The host setting changes now, but replacement prompts still come
+    // from the pack selected at the beginning of this round.
+    s = await send('rules', { spice: next })
+    for (const kind of ['dare', 'wild', 'dare', 'wild']) {
+      await spinAt(s.wheelKinds.indexOf(kind))
+      if (current === 0) assert(dares().every((t) => challenges.has(t)))
+      if (current === 2) assert(dares().every((t) => spicyDares.has(t)))
+    }
+    assert(s.end)
+    s = await send('next')
+    assert.deepEqual(s.penalty, unplayed)
+    if (next === 0) assert(dares().every((t) => challenges.has(t)))
+    if (next === 2) assert(dares().every((t) => spicyDares.has(t)))
+  }
+  await send('lobby')
+  console.log('Four rotating penalties and next-round humor changes passed')
+  s = await send('start', { g: 2, settings: { spice: 2 } })
+  assert(dares().every((t) => spicyDares.has(t)))
+  await lap()
+  await send('rules', { spice: 0 })
+  s = await send('next')
+  assert(
+    dares().every((t) => challenges.has(t)),
+    'Dirty dares leave a clean board',
+  )
+  assert.equal(new Set(s.wheel).size, 8)
+  for (let k = 0; k < 30; k++) {
+    await lap()
+    if (k === 0) await send('rules', { spice: 1 })
+    s = await send('next')
+    assert.equal(new Set(s.wheel).size, 8)
+    assert(dares().every((t) => challenges.has(t) || spicyDares.has(t)))
+  }
+  assert(JSON.stringify(load().deck).length < 1000)
+  // A room saved before the packs changed holds text in its deck.
+  await send('lobby')
+  const old = { ...load(), deck: ['Old|Card'] }
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+    JSON.stringify(old),
+    code,
+  )
+  s = await send('start', { g: 1 })
+  assert.equal(s.q.length, 2)
+}
+console.log('Clean, mixed and dirty humor passed')
+// Requests the app never sends get an error status and leave rooms alone.
+async function post(body) {
+  const res = await worker.fetch(
+    new Request('https://demo/', {
+      method: 'POST',
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+    }),
+    env,
+  )
+  return { status: res.status, ...(await res.json()) }
+}
+for (const bad of ['', '{', 'null', '[]', '7', '"poll"'])
+  assert.equal((await post(bad)).status, 400, bad)
+assert.equal((await post({ a: 'poll', x: 'x'.repeat(20000) })).status, 413)
+const revision = () =>
+  db.prepare('SELECT rev FROM rooms WHERE code=?').get(code).rev
+const rev = revision()
+for (const a of ['zzz', undefined, null, {}, 'toString'])
+  assert.equal((await post({ a, code, key: keys[0] })).status, 400)
+assert.equal(revision(), rev)
+const missing = await post({ a: 'poll', code: 'NOPE1', key: keys[0] })
+assert.equal(missing.status, 200)
+assert.match(missing.error, /expired/)
+// A taken room code is drawn again and the first room is left untouched.
+{
+  const random = Math.random
+  const draws = [...Array(10).fill(0.1), ...Array(5).fill(0.9)]
+  try {
+    Math.random = () => draws.shift() ?? 0.1
+    const first = await post({ a: 'create', key: keys[0], name: 'first' })
+    const second = await post({ a: 'create', key: keys[1], name: 'second' })
+    assert.notEqual(first.code, second.code)
+    const kept = await post({ a: 'poll', code: first.code, key: keys[0] })
+    assert.deepEqual(kept.names, ['first'])
+    // Every draw is taken now, so give up politely.
+    const full = await post({ a: 'create', key: keys[2], name: 'third' })
+    assert.equal(full.status, 200)
+    assert.match(full.error, /Try again/)
+  } finally {
+    Math.random = random
+  }
+}
+console.log(
+  'Malformed requests, unknown actions and room code collisions passed',
+)
+// Two players on one phone can opt into another pack while keeping the
+// quiet penalty slice. Both seats take turns through the same player key.
+s = await send('duo')
+assert.equal(s.rules.spice, 0)
+const quietSlot = s.wheelKinds.indexOf('forfeit')
+await spinAt(quietSlot)
+assert.equal(s.penalty, null)
+assert.equal(s.spin.penalty, null)
+s = await send('rules', { spice: 2 })
+while (!s.end) await spinAt(s.wheel.indexOf('+$200'))
+const quietBoard = s.wheel
+s = await send('next')
+assert.equal(s.rules.spice, 2)
+assert.equal(s.wheel[quietSlot], quietBoard[quietSlot])
+for (const kind of ['dare', 'wild']) {
+  const k = s.wheelKinds.indexOf(kind)
+  assert.notEqual(s.wheel[k], quietBoard[k])
+}
+await spinAt(quietSlot)
+assert.equal(s.penalty, null)
+assert.equal(s.spin.penalty, null)
+console.log('Shared Wheel clean default and quiet penalties passed')

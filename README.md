@@ -4,7 +4,7 @@
 
 # High Stakes
 
-Four browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
+Five browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,6 +12,7 @@ Four browser party games for up to seven people. Host a room, share the QR code 
 | Roulette       | 2–7     | Peek, reveal, swap or rotate the chambers. Keep your seat clear when the money runs out.                                                  |
 | Majority Loses | 3–7     | Make deals in chat, then choose in secret. The smaller side splits the pot.                                                               |
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
+| Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
 
 ## Run locally
 
@@ -22,7 +23,9 @@ npm ci
 npm run dev
 ```
 
-Open [the lobby](http://127.0.0.1:5173/) or [try all four games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+Open [the lobby](http://127.0.0.1:5173/) or [try all five games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+
+[Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. Drafts stay on your phone. After the reveal, the host can tap two answers to count them as a match or undo the merges.
 
 The development server listens on the local machine. It keeps rooms and messages in memory, so a restart clears them. For separate phones, deploy the server over HTTPS.
 
@@ -39,7 +42,10 @@ The tests exercise game rules, multiplayer sessions, private messages, voting de
 
 ## Customize a game
 
+- The Humor setting picks Clean, Mixed or Dirty prompts for Same Brain, Majority Loses and the Wheel’s Dare and Wild slices. A change during play takes effect next round. Shared-phone and quick invite Wheel games start on Clean. The four named group penalties and the quiet two-player penalties keep their own separate pools.
+- Adult prompts live in `questions-spicy`, `challenges-spicy` and `cues-spicy`, in the same formats as the clean files. Imposter uses its own category selection.
 - Edit `questions` for Majority Loses. Each line contains two choices separated by `|`.
+- Edit `cues` for Same Brain. Each line is a phrase with `_` for the blank, then `|` and five likely answers for solo practice guests. Adult cues go in `cues-spicy`.
 - Edit `words.json` for Imposter categories and words.
 - Edit `challenges` for group Wheel challenges. Two-player silent prompts and game rules live in `worker.mjs`.
 

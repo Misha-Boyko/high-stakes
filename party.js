@@ -2,8 +2,18 @@ const allCategories = '__CATEGORY_LIST__'
 let openRole = false,
   handoff = ''
 function optionRow(label, id, values, current) {
-  const money = id === 'credits' || id === 'stake'
+  const money = ['credits', 'stake', 'goal'].includes(id)
   return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${money ? cash(n) : n}</option>`).join('')}</select></label>`
+}
+// One setting covers every game with written prompts.
+function spiceRow(current = 1) {
+  const choices = ['Clean', 'Mixed', 'Dirty']
+    .map(
+      (label, n) =>
+        `<option value="${n}" ${n === current ? 'selected' : ''}>${label}</option>`,
+    )
+    .join('')
+  return `<label class="bar rule">Humor<select id="spice">${choices}</select></label>`
 }
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 function imposterEntry() {
@@ -94,7 +104,7 @@ function pickGame(g) {
   return launch(g)
 }
 function editRules(g, task = 'save') {
-  if (r && r.me !== 0) return
+  if (r && r.me !== 0 && !r.sharedWheel) return
   const options = r?.rules ?? {}
   let content = ''
   if (g === 0) {
@@ -112,11 +122,29 @@ function editRules(g, task = 'save') {
     content =
       '<small>Vote in secret. The smaller group splits the pot. Miss the timer and your balance stays the same.</small>' +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
-      optionRow('At stake', 'stake', [50, 100, 200], options.stake ?? 100)
+      optionRow('At stake', 'stake', [50, 100, 200], options.stake ?? 100) +
+      spiceRow(options.spice)
   } else if (g === 2) {
     content =
-      '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Challenges change when hit.</small>' +
-      optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1)
+      '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Humor changes Dare and Wild.</small>' +
+      optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1) +
+      spiceRow(task === 'duo' ? 0 : options.spice)
+  } else if (g === 4) {
+    const pair = r.names.length === 2
+    content =
+      (pair
+        ? '<small>Play as a team. Write the same word as your partner. Three misses end the game.</small>'
+        : '<small>Match exactly one person for $300 each. Bigger groups earn $100 each.</small>') +
+      `<label class="bar rule">Writing time<select id="writeSeconds">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 30) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
+      spiceRow(options.spice) +
+      (pair
+        ? ''
+        : optionRow(
+            'First to',
+            'goal',
+            [1000, 1500, 2500],
+            options.goal ?? 1500,
+          ))
   } else {
     content =
       (r.names.length === 2
@@ -184,6 +212,7 @@ function applyRules(g, task) {
   }
   if (g === 0) values.categories = categoryPool()
   closeM()
+  if (task === 'duo') return send('duo', { settings: values })
   if (task === 'save') return send('rules', values)
   if (task === 'next') return send('next', { settings: values })
   if (g === 0 && task === 'play' && !values.passPlay && r.humans < 3)

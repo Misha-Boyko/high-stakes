@@ -165,7 +165,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 4)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 5)
 // Each phone owns a different session and uses the real worker and room.
 const host = { w, $, wait }
 const alex = makePhone()
@@ -823,8 +823,31 @@ await testPairLink(2)
 console.log(
   'Two-player invites opened Roulette and The Wheel with two-way private chat, unread badges, no keyboard focus, and no third seat',
 )
+// On one phone both seats can change the next round. The direct link is clean.
+const setup = makePhone()
+setup.$('.tile-2').click()
+setup.$('#modal .primary').click()
+assert.equal(setup.$('#spice').value, '0')
+setup.$('#spice').value = '2'
+setup.$('#applyRules').click()
+await setup.wait()
+assert(setup.w.eval('r.sharedWheel && r.rules.spice === 2'))
+setup.$('.wheelPass').click()
+await setup.wait()
+assert.equal(setup.w.eval('r.me'), 1)
+setup.$('[aria-label="Game menu"]').click()
+Array.from(setup.w.document.querySelectorAll('#modal button'))
+  .find((b) => b.textContent === 'Party rules')
+  .click()
+assert.equal(setup.$('#spice').value, '2')
+setup.$('#spice').value = '0'
+setup.$('#applyRules').click()
+await setup.wait()
+assert.equal(setup.w.eval('r.rules.spice'), 0)
+setup.w.close()
 const shared = makePhone('?play=duo')
 await shared.wait()
+assert.equal(shared.w.eval('r.rules.spice'), 0)
 assert(shared.w.eval('r.sharedWheel'))
 assert(!shared.w.eval('r.practice'))
 assert.equal(shared.w.eval('r.names.length'), 2)
@@ -1035,8 +1058,8 @@ async function testPracticeLauncher() {
     await wait()
   }
   try {
-    for (const game of [0, 1, 2, 3]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 4)
+    for (const game of [0, 1, 2, 3, 4]) {
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 5)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)
@@ -1073,6 +1096,30 @@ async function testPracticeLauncher() {
             assert.deepEqual(labels, new Set(Object.keys(penalties)))
           await repeatWheel(phone, design)
           continue
+        } else if (game === 4) {
+          const word = $('#brainWord')
+          assert.notEqual(w.document.activeElement, word)
+          word.focus()
+          w.visualViewport.height = 265
+          w.visualViewport.offsetTop = 21
+          w.visualViewport.dispatchEvent(new w.Event('resize'))
+          assert($('.compactWord'))
+          assert.equal(
+            $('.mode-4').style.getPropertyValue('--writing-height'),
+            '265px',
+          )
+          assert.equal(
+            $('.mode-4').style.getPropertyValue('--writing-offset'),
+            '21px',
+          )
+          w.visualViewport.height = 400
+          w.visualViewport.dispatchEvent(new w.Event('resize'))
+          assert(!$('.compactWord'))
+          word.value = 'ball'
+          word.dispatchEvent(new w.Event('input'))
+          await tap('.brainForm button')
+          assert.equal(w.eval('r.answered'), 'ball')
+          assert($('.brainRows') && $('.outcome'))
         } else {
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))

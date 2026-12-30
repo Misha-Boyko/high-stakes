@@ -17,12 +17,21 @@ function voteHeader() {
 
 // Reuse the room tick. Changing the clock must never remount a choice.
 function updateVoteClock() {
-  if (r?.g !== 1 || r.end || r.voteDeadline == null || !r.voteSeconds) return
-  const timer = $('.mode-1 .voteTimer')
+  if (
+    ![1, 4].includes(r?.g) ||
+    r.end ||
+    r.voteDeadline == null ||
+    !r.voteSeconds
+  )
+    return
+  const timer = $('.game .voteTimer')
   if (!timer) return
   const remaining = r.voteDeadline - gameNow()
   if (remaining <= 0) {
-    $('.mode-1 .turn').textContent = 'Voting closed'
+    $('.game .turn').textContent = r.g === 4 ? 'Time’s up' : 'Voting closed'
+    document.querySelectorAll('.brainForm > *').forEach((field) => {
+      field.disabled = true
+    })
     const help = $('.mode-1 .voteHelp')
     if (help) help.textContent = 'Waiting for results…'
     document.querySelectorAll('.mode-1 .duel button').forEach((card) => {

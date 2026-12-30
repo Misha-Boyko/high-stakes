@@ -54,7 +54,56 @@ const silentChallenges = [
   'Mime losing a fight to a mosquito.',
   'Do a ten-second mirror game.',
 ]
+const silentSpicyChallenges = [
+  'Do ten seconds of your sexiest dance.',
+  'Show your rival the face. You know the one.',
+  'Mime putting on a condom in a hurry.',
+  'Act out the worst hookup of your life.',
+  'Do a striptease with one sock. Only the sock.',
+  'Seduce the nearest chair without a word.',
+  'Mime getting caught with your pants down.',
+  'Eat an invisible banana far too slowly.',
+  'Act out sneaking out after a one-night stand.',
+  'Mime unhooking a bra. Fail twice.',
+  'Do your walk of shame across the room.',
+  'Give a lap dance to an empty chair.',
+  'Mime a massage that gets out of hand.',
+  'Twerk for five seconds.',
+  'Undress your rival with your eyes.',
+  'Mime sending a nude to the wrong person.',
+]
 const quietWheel = (r) => r.p.length === 2 && !r.practice
+// The host picks 0 for clean, 1 for a mix or 2 for dirty. A mix flips a coin,
+// so the larger clean packs never take over.
+function drawSpicy(spice) {
+  return spice === 1 ? rand(2) === 1 : spice === 2
+}
+// Decks hold positions, not text, to keep the room small. Each pack refills
+// by itself. Every card is [text, spicy, ...].
+function drawCard(r, name, cards) {
+  const deck = Array.isArray(r[name]) ? r[name] : indices(cards)
+  r[name] = deck.filter((k) => Number.isInteger(k) && k < cards.length)
+  const spicy = drawSpicy(r.rules.spice)
+  const inPack = (k) => cards[k][1] === spicy
+  if (!r[name].some(inPack)) r[name].push(...indices(cards).filter(inPack))
+  const drawn = pick(r[name].filter(inPack))
+  r[name].splice(r[name].indexOf(drawn), 1)
+  return cards[drawn]
+}
+// Humor changes the Dare and Wild prompts. The penalty slice has its own
+// rotation in group games, and stays silent for two players.
+function wheelPool(r, spicy) {
+  if (quietWheel(r)) return spicy ? silentSpicyChallenges : silentChallenges
+  return spicy ? spicyChallenges : challenges
+}
+function refreshWheel(r) {
+  if (r.wheelSpice === 1) return
+  const allowed = wheelPool(r, r.wheelSpice === 2)
+  r.wheelKinds.forEach((kind, k) => {
+    if ((kind === 'dare' || kind === 'wild') && !allowed.includes(r.wheel[k]))
+      r.wheel[k] = drawPrompt(r, kind)
+  })
+}
 function drawPrompt(r, kind, ordered = false) {
   const available = (text) => !r.wheel.includes(text)
   if (kind === 'forfeit') {
@@ -70,11 +119,16 @@ function drawPrompt(r, kind, ordered = false) {
     r.penaltyDeck.splice(r.penaltyDeck.indexOf(prompt), 1)
     return prompt
   }
-  const pool = quietWheel(r) ? silentChallenges : challenges
+  const pool = wheelPool(r, !ordered && drawSpicy(r.wheelSpice))
   // The two cards on display must stay distinct even across a deck refill.
-  if (!r.challengeDeck?.some(available) || !pool.includes(r.challengeDeck[0]))
-    r.challengeDeck = pool.slice()
-  const fresh = r.challengeDeck.filter(available)
+  const usable = (text) => pool.includes(text) && available(text)
+  r.challengeDeck ??= []
+  if (!r.challengeDeck.some(usable))
+    r.challengeDeck = [
+      ...r.challengeDeck.filter((text) => !pool.includes(text)),
+      ...pool,
+    ]
+  const fresh = r.challengeDeck.filter(usable)
   const text = ordered ? fresh[0] : pick(fresh)
   r.challengeDeck.splice(r.challengeDeck.indexOf(text), 1)
   return text
@@ -102,6 +156,92 @@ function setupWheel(r, migrating = false) {
     return kind
   })
 }
+// Compare what people meant: capitals, accents, spaces, punctuation and simple
+// plurals never matter. Someone who writes the whole phrase still matches.
+const flat = (text) =>
+  text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+function answerKey(text, cue) {
+  let word = flat(text)
+  const given = flat(cue)
+  if (word.length > given.length + 1) {
+    if (cue.startsWith('_')) {
+      if (word.endsWith(given)) word = word.slice(0, -given.length)
+    } else if (word.startsWith(given)) word = word.slice(given.length)
+  }
+  if (/(ss|sh|ch|x|zz)es$/.test(word)) word = word.slice(0, -2)
+  else if (word.length > 3 && /[^sui]s$/.test(word)) word = word.slice(0, -1)
+  // Berry and berries, cookie and cookies.
+  return word.replace(/ie$/, 'y')
+}
+function groupAnswers(r) {
+  const groups = new Map()
+  for (const [j, text] of Object.entries(r.answers)) {
+    const id = answerKey(text, r.cue)
+    if (!groups.has(id)) groups.set(id, { seats: [], words: [] })
+    const group = groups.get(id)
+    group.seats.push(Number(j))
+    if (!group.words.some((w) => flat(w) === flat(text))) group.words.push(text)
+  }
+  r.result = {
+    groups: [...groups.values()],
+    missed: indices(r.p).filter((j) => r.answers[j] == null),
+    merged: false,
+  }
+}
+// Always pay from the balances before this round. The leader can then merge
+// answers, or undo a merge, without paying anyone twice.
+function payAnswers(r) {
+  const { groups } = r.result
+  for (const g of groups)
+    g.pay = g.seats.length === 2 ? 300 : g.seats.length > 2 ? 100 : 0
+  groups.sort((a, b) => b.pay - a.pay || b.seats.length - a.seats.length)
+  r.over = false
+  r.winner = null
+  if (r.coop) {
+    const matched = groups.some((g) => g.seats.length === 2)
+    const { matches, streak, misses } = r.base.coop
+    r.coop = {
+      matches: matches + +matched,
+      streak: matched ? streak + 1 : 0,
+      misses: misses + +!matched,
+    }
+    r.brainBest = Math.max(r.base.best, r.coop.streak)
+    r.score = r.p.map(() => r.coop.matches)
+    r.over = r.coop.misses >= 3
+    return
+  }
+  r.score = r.base.score.slice()
+  for (const g of groups) for (const j of g.seats) r.score[j] += g.pay
+  const high = Math.max(...r.score)
+  if (high >= r.goal && r.score.filter((v) => v === high).length === 1) {
+    r.over = true
+    r.winner = r.score.indexOf(high)
+  }
+}
+function settleAnswers(r) {
+  if (r.end) return
+  if (r.practice)
+    for (const j of indices(r.p).slice(1))
+      r.answers[j] =
+        r.guesses[Math.floor(Math.random() ** 1.6 * r.guesses.length)]
+  groupAnswers(r)
+  payAnswers(r)
+  r.end = true
+}
+function mergeAnswers(r, x) {
+  if (r.g !== 4 || !r.end || !Array.isArray(x) || x.length !== 2) return
+  const { groups } = r.result
+  const [a, b] = x.map((seat) => groups.find((g) => g.seats.includes(seat)))
+  if (!a || !b || a === b) return
+  a.seats = [...a.seats, ...b.seats].sort((i, j) => i - j)
+  a.words.push(...b.words)
+  groups.splice(groups.indexOf(b), 1)
+  r.result.merged = true
+  payAnswers(r)
+}
 const categoryNames = Object.keys(words)
 const connected = (r) => r.p.filter((t) => !!t.key && !t.bot)
 function practiceSeats(owner, count = 7) {
@@ -118,6 +258,8 @@ function lobbyState(r, imposterLobby) {
     used: r.used,
     deck: r.deck,
     challengeDeck: r.challengeDeck,
+    cueDeck: r.cueDeck,
+    brainBest: r.brainBest,
     rules: r.rules,
     g: -1,
     imposterLobby,
@@ -163,6 +305,15 @@ function rulesFor(r, input = {}) {
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
     contracts: v.contracts === true,
+    writeSeconds: [20, 30, 45, 60].includes(v.writeSeconds)
+      ? v.writeSeconds
+      : 30,
+    spice: [0, 1, 2].includes(v.spice)
+      ? v.spice
+      : r.sharedWheel || r.quickPair
+        ? 0
+        : 1,
+    goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
   }
 }
 function deal(r) {
@@ -208,10 +359,9 @@ function start(r, g, settings = {}) {
   r.msg = []
 
   if (g === 1) r.score.fill(1000)
-  if (g === 2) {
-    setupWheel(r)
-    r.score.fill(500)
-  }
+  // Two people cannot compete to match each other, so they play as a team.
+  if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
+  if (g === 2) r.score.fill(500)
   next(r)
 }
 function next(r) {
@@ -234,13 +384,33 @@ function next(r) {
     r.stake = r.rules.stake
     r.voteSeconds = r.rules.voteSeconds
     r.voteDeadline = r.voteSeconds ? Date.now() + r.voteSeconds * 1000 : null
-    if (!r.deck?.length) r.deck = qs.slice()
-    r.q = r.deck.splice(rand(r.deck.length), 1)[0].split('|')
+    r.q = drawCard(r, 'deck', qs)[0].split('|')
+  }
+  if (r.g === 4) {
+    if (r.over) {
+      r.score.fill(0)
+      if (r.coop) r.coop = { matches: 0, streak: 0, misses: 0 }
+    }
+    r.over = false
+    r.winner = null
+    r.brainBest ??= 0
+    r.base = { score: r.score.slice(), coop: r.coop, best: r.brainBest }
+    r.goal = r.rules.goal
+    r.voteSeconds = r.rules.writeSeconds
+    r.voteDeadline = Date.now() + r.voteSeconds * 1000
+    r.answers = {}
+    const [cue, , guesses] = drawCard(r, 'cueDeck', cues)
+    r.cue = cue
+    if (r.practice) r.guesses = guesses
   }
   if (r.g == 2) {
     r.spin = null
     r.lastPass = null
     r.spinsLeft = 8
+    // A rule change must not affect replacement prompts mid-spin.
+    r.wheelSpice = r.rules.spice
+    if (r.round === 1) setupWheel(r)
+    else refreshWheel(r)
     r.passes = ids.map(() => r.rules.passes)
   }
   if (r.g == 3) {
@@ -285,6 +455,14 @@ function move(r, i, a, x) {
   if (a === 'vote' && r.g === 1 && r.votes[i] == null && [0, 1].includes(x)) {
     r.votes[i] = x
     if (r.practice || Object.keys(r.votes).length === n) settleVote(r)
+    return
+  }
+  if (r.g === 4) {
+    if (a !== 'answer' || r.answers[i] != null || typeof x !== 'string') return
+    const word = [...x.trim().replace(/\s+/g, ' ')].slice(0, 20).join('')
+    if (!flat(word)) return
+    r.answers[i] = word
+    if (r.practice || Object.keys(r.answers).length === n) settleAnswers(r)
     return
   }
   if (i !== r.turn) return
@@ -443,6 +621,11 @@ function view(r, i) {
     deck,
     challengeDeck,
     penaltyDeck,
+    wheelSpice,
+    cueDeck,
+    answers,
+    guesses,
+    base,
     used,
     pending,
     solo,
@@ -470,7 +653,7 @@ function view(r, i) {
       if (r.contracts) s.target = curse[i]
     }
   }
-  if (r.g === 1 || r.g === 2) s.serverTime = Date.now()
+  if ([1, 2, 4].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -482,9 +665,45 @@ function view(r, i) {
     s.score = r.score.map((v, j) => (j === i ? v : null))
   }
   s.total = Object.keys(votes || {}).length
+  if (r.g === 4) {
+    // Show who has finished, never what they wrote, until the reveal.
+    s.locked = Object.keys(answers).map(Number)
+    s.total = s.locked.length
+    if (i >= 0) s.answered = answers[i] ?? null
+  }
   return s
 }
-const fail = (m) => Response.json({ error: m })
+// Game errors stay 200 because phones read the message from the body. Only
+// requests the app never sends get an error status.
+const fail = (m, status = 200) => Response.json({ error: m }, { status })
+const maxBody = 16384
+const actions = new Set([
+  'pair',
+  'create',
+  'duo',
+  'practice',
+  'tv',
+  'join',
+  'poll',
+  'chat',
+  'start',
+  'rules',
+  'passCard',
+  'reveal',
+  'next',
+  'lobby',
+  'vote',
+  'answer',
+  'merge',
+  'unmerge',
+  'peek',
+  'show',
+  'rotate',
+  'double',
+  'swap',
+  'spin',
+  'pass',
+])
 async function saveRoom(db, r, rev) {
   const res = await db
     .prepare(
@@ -507,8 +726,20 @@ export default {
       req.method != 'POST' ||
       !req.headers.get('content-type')?.startsWith('application/json')
     )
-      return fail('Invalid request')
-    let { a, x, code, key, name, session, round } = await req.json(),
+      return fail('Invalid request', 400)
+    if (Number(req.headers.get('content-length')) > maxBody)
+      return fail('Request too large', 413)
+    const text = await req.text()
+    if (text.length > maxBody) return fail('Request too large', 413)
+    let input
+    try {
+      input = JSON.parse(text)
+    } catch {
+      return fail('Invalid request', 400)
+    }
+    if (!input || typeof input !== 'object' || Array.isArray(input))
+      return fail('Invalid request', 400)
+    let { a, x, code, key, name, session, round } = input,
       db = env.DB
     if (typeof key != 'string' || key.length < 24)
       return fail('Reload to reconnect')
@@ -518,6 +749,7 @@ export default {
         .slice(0, 15) || 'Guest'
     if (['solo', 'bot', 'add', 'remove'].includes(a))
       return fail('Practice rooms are no longer available.')
+    if (!actions.has(a)) return fail('Unknown action', 400)
     // Opening a shared link does not claim a seat. Joining with a name does.
     if (a === 'pair') {
       if (typeof code !== 'string' || !/^p[a-f0-9]{32}$/.test(code))
@@ -541,11 +773,8 @@ export default {
       ])
     }
     if (a === 'create' || a === 'duo' || a === 'practice') {
-      code = Array.from({ length: 5 }, () =>
-        pick([...'ABCDEFGHJKLMNPQRSTUVWXYZ23456789']),
-      ).join('')
       let r = {
-        code,
+        code: '',
         p: [{ name, key }],
         imposterLobby: a === 'create' && x?.imposter === true,
         g: -1,
@@ -553,7 +782,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3].includes(x?.g)) return fail('Pick a game first.')
+        if (![0, 1, 2, 3, 4].includes(x?.g)) return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
@@ -566,15 +795,22 @@ export default {
         ]
         start(r, 2, x?.settings)
       }
-      await db.batch([
-        db
-          .prepare('DELETE FROM rooms WHERE touched < ?')
-          .bind(Date.now() - 86400000),
-        db
-          .prepare('INSERT INTO rooms VALUES(?,?,?,?)')
-          .bind(code, 0, JSON.stringify(r), Date.now()),
-      ])
-      return Response.json(view(r, 0))
+      await db
+        .prepare('DELETE FROM rooms WHERE touched < ?')
+        .bind(Date.now() - 86400000)
+        .run()
+      // Another room may already have this code. Draw again, never overwrite.
+      for (let tries = 0; tries < 5; tries++) {
+        r.code = Array.from({ length: 5 }, () =>
+          pick([...'ABCDEFGHJKLMNPQRSTUVWXYZ23456789']),
+        ).join('')
+        const res = await db
+          .prepare('INSERT OR IGNORE INTO rooms VALUES(?,?,?,?)')
+          .bind(r.code, 0, JSON.stringify(r), Date.now())
+          .run()
+        if (res.meta.changes) return Response.json(view(r, 0))
+      }
+      return fail('Could not open a room. Try again.')
     }
     for (let tries = 0; tries < 12; tries++) {
       let row = await db
@@ -624,15 +860,16 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        r.g === 1 &&
+        (r.g === 1 || r.g === 4) &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
-        settleVote(r)
+        if (r.g === 4) settleAnswers(r)
+        else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
-        if (a === 'poll' || a === 'tv' || a === 'vote')
+        if (['poll', 'tv', 'vote', 'answer'].includes(a))
           return Response.json(view(r, a === 'tv' ? -1 : i))
         row.rev++
       }
@@ -669,12 +906,26 @@ export default {
       if (round && r.round !== round && a !== 'poll' && a !== 'chat')
         return Response.json(view(r, i))
       if (
-        ['start', 'rules', 'passCard', 'reveal', 'next', 'lobby'].includes(a) &&
+        [
+          'start',
+          'rules',
+          'passCard',
+          'reveal',
+          'next',
+          'lobby',
+          'merge',
+          'unmerge',
+        ].includes(a) &&
         i !== 0
       )
         return fail('Only the party leader can do that.')
       if (i == 0) {
         if (a === 'rules') r.rules = rulesFor(r, x)
+        if (a === 'merge') mergeAnswers(r, x)
+        if (a === 'unmerge' && r.g === 4 && r.end) {
+          groupAnswers(r)
+          payAnswers(r)
+        }
         if (
           a === 'passCard' &&
           r.passPlay &&
@@ -697,7 +948,7 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (a === 'start' && r.g === -1 && [0, 1, 2, 3].includes(x?.g)) {
+        if (a === 'start' && r.g === -1 && [0, 1, 2, 3, 4].includes(x?.g)) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -742,6 +993,7 @@ export default {
         let to = indices(r.p).filter((j) => i === j || x.to.includes(j))
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
+        if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')
         let body = x.body.trim().slice(0, 220)
@@ -750,6 +1002,7 @@ export default {
       if (
         [
           'vote',
+          'answer',
           'peek',
           'show',
           'rotate',
