@@ -64,7 +64,9 @@ function makePhone(query = '') {
   return { w, $, wait }
 }
 const { w, $, wait } = makePhone()
-assert.equal($('h1').textContent.trim(), 'High Stakes')
+assert.equal($('h1').textContent.trim(), 'High Steaks')
+assert.equal(w.document.title, 'High Steaks')
+assert.equal($('.mark #steaksLetters').children.length, 6)
 assert.equal($('.mark svg').getAttribute('viewBox'), '-22 -2 928 222')
 assert($('.mark .cow .smokeTrail'))
 assert($('.mark .cow .cowEyes'))

@@ -83,9 +83,6 @@
 }
 .cardDust::after {
   transform: scaleX(-1);
-  background:
-    radial-gradient(#bea3ff 1px, transparent 1.4px) 0 0 / 7px 7px,
-    repeating-linear-gradient(45deg, #bea3ff 0 1px, transparent 1px 10px);
 }
 .rubbing .cardDust {
   /* Touch coordinates start at the outer edge of the card's 3px border. */

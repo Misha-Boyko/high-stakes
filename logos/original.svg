@@ -7,12 +7,12 @@
       <path transform="translate(134 48) rotate(-5 41 56)" d="M81 23Q71 -4 42 -2C12 -1 -2 22 0 61C1 100 17 119 48 116Q72 113 82 100L82 48 41 48 41 71 55 70 54 86Q35 99 32 66C29 28 41 16 55 37Z"/>
       <path transform="translate(221 45) rotate(3 38 53)" d="M1 -2L32 0 30 37 47 39 48 2 78 1 74 111 43 114 45 68 28 66 29 109 0 111Z"/>
     </g>
-    <g id="stakesLetters">
+    <g id="steaksLetters">
       <path transform="translate(444 43) rotate(-5 36 56)" d="M70 15Q56 -4 30 0Q0 4 1 35Q1 52 25 65Q48 76 42 86Q36 94 16 76L-2 99Q12 118 40 115C70 111 82 80 62 59Q55 51 37 42Q25 35 33 28Q40 22 55 36Z"/>
       <path transform="translate(518 46) rotate(4 37 53)" d="M-3 0Q31 -4 74 1L73 31 52 28 49 107 16 110 20 29 -1 32Z"/>
-      <path transform="translate(580 54) rotate(-3 39 55)" fill-rule="evenodd" d="M0 109L24 -2 62 2 82 112 51 115 48 94 33 93 30 113Z M34 72L48 72 42 33Z"/>
-      <path transform="translate(665 54) rotate(3 37 56)" d="M-1 3L30 -2 30 40 49 0 79 8 53 59 77 109 45 116 29 75 29 112 0 110Z"/>
-      <path transform="translate(742 66) rotate(7 30 52)" d="M0 1L61 -2 60 24 30 24 31 40 55 38 56 63 31 64 31 79 63 77 62 105 2 106Z"/>
+      <path transform="translate(586 51) rotate(-2 30 52)" d="M0 1L61 -2 60 24 30 24 31 40 55 38 56 63 31 64 31 79 63 77 62 105 2 106Z"/>
+      <path transform="translate(650 54) rotate(2 39 55)" fill-rule="evenodd" d="M0 109L24 -2 62 2 82 112 51 115 48 94 33 93 30 113Z M34 72L48 72 42 33Z"/>
+      <path transform="translate(732 62) rotate(6 37 56)" d="M-1 3L30 -2 30 40 49 0 79 8 53 59 77 109 45 116 29 75 29 112 0 110Z"/>
       <path transform="translate(812 72) rotate(9 35 56)" d="M68 13Q49 -5 27 0Q-2 6 1 36Q3 54 26 65Q47 75 39 84Q30 91 14 74L-3 98Q15 116 39 113C67 110 81 82 63 59Q57 51 38 41Q27 36 31 29Q37 20 54 35Z"/>
     </g>
   </defs>
@@ -22,11 +22,11 @@
       <use xlink:href="#highLetters" transform="translate(0 9)" stroke-width="4" stroke="#9563e0" fill="#9563e0"/>
       <use xlink:href="#highLetters" stroke-width="7" fill="#fff6de"/>
     </g>
-    <g class="stakesWord">
-      <use xlink:href="#stakesLetters" transform="translate(1 11)" stroke-width="12" fill="#89a832"/>
-      <use xlink:href="#stakesLetters" transform="translate(0 9)" stroke-width="4" stroke="#77a234" fill="#77a234"/>
-      <path d="M610 136L623 78L632 136Z" fill="#0d0b18"/>
-      <use xlink:href="#stakesLetters" stroke-width="7" fill="#d4ff61"/>
+    <g class="steaksWord">
+      <use xlink:href="#steaksLetters" transform="translate(1 11)" stroke-width="12" fill="#89a832"/>
+      <use xlink:href="#steaksLetters" transform="translate(0 9)" stroke-width="4" stroke="#77a234" fill="#77a234"/>
+      <path d="M679 138L693 78L702 138Z" fill="#0d0b18"/>
+      <use xlink:href="#steaksLetters" stroke-width="7" fill="#d4ff61"/>
     </g>
   </g>
 
