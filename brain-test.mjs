@@ -305,12 +305,17 @@ assert.equal(ana.$('#brainWord'), field)
 assert.equal(field.value, 'gre')
 await ana.lock('<i>gray')
 assert.match(ana.$('.myWord').textContent, /<i>gray/)
-// Ben typed but forgot to press the button.
-ben.type('Gray')
+// The last second still belongs to the player. Nothing is sent until submit.
+ben.type('Gra')
 const now = ben.w.Date.now
 ben.w.Date.now = () => ben.w.eval('r.voteDeadline - serverOffset') - 400
 ben.w.tick()
 await ben.wait()
+assert.equal(ben.$('.voteTimer b').textContent, '0:01 left')
+assert.equal(ben.$('#brainWord').value, 'Gra')
+assert.equal(ben.w.eval('r.answered'), null)
+assert.equal(load().answers[2], undefined)
+await ben.lock('Gray')
 ben.w.Date.now = now
 assert(ben.w.eval('r.end'))
 assert.equal(ben.w.eval('r.answered'), 'Gray')
@@ -336,10 +341,17 @@ await host.wait()
 await ana.sync()
 assert(!ana.$('#messenger').open)
 assert.equal(ana.$('#brainWord').value, '')
+ana.type('unfinished')
+patch({ voteDeadline: Date.now() - 5 })
+await ana.sync()
+assert(ana.w.eval('r.end'))
+assert.equal(ana.w.eval('r.answered'), null)
+assert.equal(load().answers[1], undefined)
+assert(!ana.$('.brainRows').textContent.includes('unfinished'))
 
-const solo = phone('?play=solo')
-solo.$('.tile-4').click()
+const solo = phone('?play=solo&game=brain')
 await solo.wait()
+assert(solo.w.eval('r.practice && r.g === 4'))
 for (let k = 1; k <= 6; k++) {
   assert.equal(solo.w.eval('r.round'), k)
   assert(!solo.w.eval('r.guesses'))
@@ -350,4 +362,6 @@ for (let k = 1; k <= 6; k++) {
   await solo.wait()
 }
 for (const p of [...party, tv, solo]) p.w.close()
-console.log('Same Brain phones kept drafts, rescued a late word and merged')
+console.log(
+  'Same Brain kept drafts private, accepted a last-second edit, skipped unfinished words and merged matches',
+)

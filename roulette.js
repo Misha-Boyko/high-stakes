@@ -1,8 +1,14 @@
 // Keep the board and header mounted while choosing. Replace only the fixed action strip.
 function choose(j) {
   if (actionLock || myAction(r) !== 'move') return
-  if (moveMode === 'swap' && j !== selected[0]) {
-    selected = [selected[0], j]
+  if (moveMode === 'show' || moveMode === 'peek') {
+    selected = [j]
+    return send(moveMode, selected)
+  }
+  if (moveMode === 'swap') {
+    if (!selected.length) selected = [j]
+    else if (j === selected[0]) selected = []
+    else selected = [selected[0], j]
   } else {
     moveMode = ''
     selected = selected[0] === j ? [] : [j]
@@ -40,47 +46,87 @@ function refreshMoves(tapped) {
 function chamberName(j) {
   return j === r.me ? 'You' : esc(r.names[j])
 }
+
+// Use the same silhouette on the board, halfway through a flip and in Help.
+const cartridge = `<svg class="cartridge" aria-hidden="true" viewBox="0 0 48 48">
+  <circle cx="24" cy="24" r="22.75" fill="#4b1e2b" stroke="#ff806b" stroke-width="2.5"/>
+  <path d="M5 23A19 19 0 0 1 31 6L6 31Q5 27 5 23Z" fill="#782e39"/>
+  <g transform="rotate(32 24 24)" stroke="#170f1c" stroke-width="2.3" stroke-linejoin="round">
+    <path d="M17 21V17Q17 9 24 4Q31 9 31 17V21Z" fill="#ff7144"/>
+    <path d="M16 18H32V36H16Z" fill="#ffbf4a"/>
+    <path d="M28 20H31V35H28Z" stroke="none" fill="#cf702c"/>
+    <path d="M20 16Q20 13 23 10M20 22V31" stroke="#fff7cf" stroke-linecap="round" fill="none"/>
+    <rect x="15" y="35" width="18" height="5" rx="1.5" fill="#ffdc78"/>
+  </g>
+</svg>`
+
+function chamberMark(value) {
+  return value == null ? '?' : value ? cartridge : '✓'
+}
+
 function rouletteActions() {
   const budget = r.credit[r.me]
   const price = (a, text, cost, note, action = act(a, selected)) =>
     cost > budget
       ? ''
       : btn(
-          `${text} ${cash(cost)}${note ? '<small>' + note + '</small>' : ''}`,
+          `${text} <span class="moveCost">${pointCount(cost)}</span>${note ? '<small>' + note + '</small>' : ''}`,
           action,
           'move-' + a,
         )
-  const arrow = '<span class="toBoard" aria-hidden="true">↑</span>'
+  const arrow = '<span class="toBoard" aria-hidden="true">↓</span>'
   let prompt, buttons
   const cancel = iconBtn('Cancel selection', closeIcon, 'startMove()')
-  if (moveMode === 'rotate') {
-    prompt = 'Rotate clockwise'
+  if (moveMode === 'show' || moveMode === 'peek') {
+    const reveal = moveMode === 'show'
+    prompt = reveal ? 'Public reveal · 1 pt' : 'Private peek · 2 pts'
+    buttons =
+      (reveal
+        ? 'Tap a chamber to show everyone'
+        : 'Tap a chamber. Only you’ll see it') +
+      ' ' +
+      arrow
+  } else if (moveMode === 'rotate') {
+    prompt = 'Rotate right ↻'
     buttons = price('rotate', '1 step', 2) + price('double', '2 steps', 3)
   } else if (moveMode === 'swap') {
-    const ready = selected.length === 2
-    prompt = ready
-      ? selected.map(chamberName).join(' ↔ ')
-      : 'Tap the second chamber ' + arrow
-    buttons = ready
-      ? price('swap', 'Confirm swap', 4)
-      : '<small class="swapSource">Swap · ' +
-        chamberName(selected[0]) +
-        ' · $4</small>'
+    if (selected.length === 2) {
+      prompt = selected.map(chamberName).join(' ↔ ')
+      buttons = price('swap', 'Confirm swap', 4)
+    } else {
+      prompt = 'Swap · 4 pts'
+      buttons =
+        (selected.length ? 'Tap a second chamber' : 'Tap the first chamber') +
+        ' ' +
+        arrow
+    }
   } else if (selected.length) {
+    const j = selected[0]
+    const known = r.public[j] ?? r.private?.[j]
     prompt =
-      selected[0] === r.me
-        ? 'Choose your move'
-        : 'Choose a move for ' + chamberName(selected[0])
+      known != null
+        ? (known ? 'Loaded' : 'Clear') + ' · ' + chamberName(j)
+        : j === r.me
+          ? 'Your chamber'
+          : chamberName(j) + '’s chamber'
     buttons =
-      price('peek', 'Peek', 2, 'Only you') +
       price('show', 'Reveal', 1, 'Everyone') +
+      price('peek', 'Peek', 2, 'Only you') +
       price('swap', 'Swap', 4, 'Pick another', "startMove('swap')")
   } else {
-    prompt = 'Tap a chamber ' + arrow
+    prompt = 'Choose one move'
+    const option = (mode, label, cost, note) =>
+      btn(
+        `${label}<small>${note || pointCount(cost)}</small>`,
+        `startMove('${mode}')`,
+        'move-' + mode,
+        cost > budget,
+      )
     buttons =
-      budget >= 2
-        ? primary('Rotate ↻', "startMove('rotate')")
-        : '<small>Reveal for $1</small>'
+      option('show', 'Reveal', 1, 'Public · 1 pt') +
+      option('peek', 'Peek', 2, 'Private · 2 pts') +
+      option('swap', 'Swap', 4) +
+      option('rotate', 'Rotate ↻', 2, '2–3 pts')
   }
   const choosing = selected.length || moveMode
   return `<div class="movePrompt${choosing ? '' : ' moveStart'}"><p role="status">${prompt}</p>${choosing ? cancel : ''}</div><div class="row">${buttons}</div>`
@@ -98,6 +144,10 @@ function roulette() {
       const personal = !r.end && r.public[j] == null && r.private?.[j] != null
       const cls = [
         'seat',
+        Math.cos(angle) > 0.01 && 'above',
+        n === 7 && j === 2 && 'rightFlank',
+        n === 7 && j === 5 && 'leftFlank',
+        !r.end && !r.credit[j] && 'emptySeat',
         personal && 'personal',
         j === r.turn && !r.end && 'current',
         j === r.me && 'mineSeat',
@@ -114,10 +164,10 @@ function roulette() {
         ' · ' +
         state +
         (personal ? ' · Private' : '') +
-        (r.end ? '' : ' · ' + cash(r.credit[j]))
-      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
-      <b>${value == null ? '?' : value ? '✹' : '✓'}</b>
-      <span><em>${name}</em>${r.end ? '' : '<i class="' + (r.credit[j] < 2 ? 'low' : '') + '">' + cash(r.credit[j]) + '</i>'}</span>
+        (r.end ? '' : ' · ' + pointCount(r.credit[j]))
+      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" title="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
+      <b>${chamberMark(value)}</b>
+      <span><em>${name}</em>${r.end ? '' : '<i>' + r.credit[j] + '</i>'}</span>
     </${tag}>`
     })
     .join('')
@@ -127,36 +177,24 @@ function roulette() {
   const remaining = r.credit[r.me]
   const active = r.end
     ? 'Hit · ' + hits
-    : (remaining === 0 ? '$0 left · ' : '') +
+    : (remaining === 0 ? 'Out of points · ' : '') +
       esc(r.names[r.turn]) +
       ' is choosing'
-  const title = turnLabel('Your turn · ' + cash(remaining ?? 0), active)
+  const title = turnLabel('Your turn · ' + pointCount(remaining ?? 0), active)
   const target =
     r.target == null
       ? ''
-      : `<div class="fact target"><small>Secret target</small><b>${esc(r.names[r.target])}</b></div>`
-  const own = r.public[r.me] ?? r.private?.[r.me]
-  const facts =
-    display || r.end
-      ? target
-      : `<div class="fact ${own == null ? '' : own ? 'danger' : 'clear'}"><small>Your chamber</small><b>${own == null ? '? Unknown' : own ? '✹ Loaded' : '✓ Clear'}</b></div>${target}`
+      : `<small class="target">Secret target · ${esc(r.names[r.target])}</small>`
   const threshold = n === 2 ? 1 : 3
-  const center = r.end
-    ? '<b>BANG</b>'
-    : '<b class="lamps" aria-hidden="true">' +
-      many(
-        threshold,
-        (i) => '<i class="' + (i < zero ? 'lit' : '') + '"></i>',
-      ) +
-      '</b><small aria-label="' +
-      zero +
-      ' of ' +
-      threshold +
-      ' players are broke">broke</small>'
-  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div><div class="hub">${center}</div>${seats}</div>${display ? '<div class="legend"><span>? Hidden</span><span>✓ Clear</span><span>✹ Loaded</span></div>' : ''}`
+  const progress = `${zero} of ${threshold} players out of action points`
+  const center = `<div class="hub" role="progressbar" aria-label="Players out of action points" aria-valuenow="${zero}" aria-valuemin="0" aria-valuemax="${threshold}" title="${progress}">
+    <b>${zero}/${threshold}</b>
+    <div class="ticks">${many(threshold, (i) => `<i class="${i < zero ? 'filled' : ''}"></i>`)}</div>
+  </div>`
+  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div>${center}${seats}</div>`
   const warning =
     zero === threshold - 1 && mine && remaining <= 4
-      ? 'Spending your last dollar ends the round.'
+      ? 'Spend your last point to end the round.'
       : ''
   const log = r.log.length
     ? r.ownMove
@@ -167,9 +205,7 @@ function roulette() {
             ? ' · Loaded'
             : ' · Clear')
       : esc(r.log[0])
-    : n === 2
-      ? 'One is loaded. The first player at $0 ends the round.'
-      : 'Two are loaded. The round ends when three players hit $0.'
+    : ''
   const stage = r.end
     ? '<h3>' +
       (display
@@ -184,40 +220,109 @@ function roulette() {
     : mine
       ? `<div class="moves">${rouletteActions()}</div>`
       : `<p class="status">${log}</p>`
-  const note = mine ? `<p class="status">${warning || log}</p>` : ''
-  return `${title}${board}<div class="facts">${facts}</div><div class="moveStage">${stage}</div>${note}`
+  const note =
+    mine && (warning || log) ? `<p class="status">${warning || log}</p>` : ''
+  const own = r.public[r.me] ?? r.private?.[r.me]
+  const mineNow = display
+    ? ''
+    : `<small class="ownChamber ${own == null ? '' : own ? 'danger' : 'clear'}">Your chamber · ${own == null ? 'Unknown' : own ? 'Loaded' : 'Clear'}</small>`
+  const info = r.end
+    ? ''
+    : `<div class="roundInfo">${mineNow}${target}${note}</div>`
+  return `${title}<div class="moveStage">${stage}</div>${board}${info}`
 }
 
-// A flat, inked cylinder to match the rest of the artwork. Player names never rotate.
+// The flutes, bevels and extractor follow the cylinder. Player names never rotate.
 function revolverFace(n) {
-  const flutes = many(n, (j) =>
-    rot(
-      (360 * (j + 0.5)) / n,
-      '<path d="M84 2Q86 27 100 27Q114 27 116 2Z" fill="' +
-        ink +
-        '"/><path d="M91 9Q93 20 100 20Q107 20 109 9" fill="none" stroke="#7d70ad" stroke-width="2" stroke-linecap="round"/>',
-    ),
-  )
+  // Paired stops give the metal hard, illustrated streaks of reflected light.
+  const finish = (id, stops) =>
+    `<linearGradient id="${id}" x1="0" y1="0" x2="0.78" y2="1">` +
+    stops
+      .map(
+        ([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`,
+      )
+      .join('') +
+    '</linearGradient>'
+  const defs =
+    '<defs>' +
+    finish('blued', [
+      [0, '#8495b6'],
+      [0.25, '#47526e'],
+      [0.25, '#37415b'],
+      [0.45, '#4b5771'],
+      [0.45, '#667897'],
+      [0.55, '#495872'],
+      [0.55, '#323b55'],
+      [0.78, '#24253c'],
+      [0.78, '#41455f'],
+      [1, '#59617a'],
+    ]) +
+    finish('trim', [
+      [0, '#f8fcff'],
+      [0.33, '#8398b3'],
+      [0.33, '#35374f'],
+      [0.58, '#566080'],
+      [0.58, '#daeaff'],
+      [0.85, '#7f94b2'],
+      [0.85, '#d7e4f3'],
+    ]) +
+    finish('brass', [
+      [0, cream],
+      [0.32, '#ffbd50'],
+      [0.32, '#bb6430'],
+      [0.65, '#ffbd50'],
+      [0.65, cream],
+      [1, '#e39040'],
+    ]) +
+    finish('groove', [
+      [0, ink],
+      [0.6, '#232338'],
+      [1, '#525c7c'],
+    ]) +
+    '<mask id="fluted"><rect width="200" height="200" fill="white"/>' +
+    many(n, (j) => rot((360 * (j + 0.5)) / n, circle(100, -4, 13, 'black'))) +
+    '</mask></defs>'
+  const bevel =
+    circle(100, 100, 96.5, ink) +
+    circle(100, 100, 95, 'url(#trim)') +
+    circle(100, 100, 93.5, ink) +
+    circle(100, 100, 92, 'url(#blued)') +
+    '<path d="M22 55A90 90 0 0 1 34 39M38 35L42 31" stroke="#d2e0f5" stroke-width="1.5" stroke-linecap="round" fill="none"/>' +
+    many(n, (j) =>
+      rot(
+        (360 * (j + 0.5)) / n,
+        '<path d="M87 4Q100 24 113 4M95 12L97 32Q100 36 103 32L105 12" stroke="#a1b3d3" stroke-opacity=".58" stroke-width=".9" fill="url(#groove)"/>' +
+          `<path d="M97.5 13L99 31" stroke="${ink}" stroke-width="2"/>` +
+          circle(100, 51, 3.2, 'url(#trim)') +
+          circle(100, 51, 2.6, ink) +
+          '<path d="M98 52L102 50" stroke="#8291af" stroke-width="1.4"/>',
+      ),
+    )
   const slots = many(n, (j) =>
     rot(
       (j * 360) / n,
       circle(100, 38, 23, ink) +
-        circle(100, 38, 20.5, '#fff1ce') +
-        circle(100, 38, 17.5, ink),
+        circle(100, 38, 21.6, 'url(#trim)') +
+        circle(100, 38, 20.2, ink) +
+        circle(100, 38, 19.5, 'url(#groove)') +
+        circle(100, 38, 17.2, '#0b0a15') +
+        '<path d="M87 50A17.5 17.5 0 0 0 113 50" stroke="#b4c9e9" stroke-width="1" opacity=".65" fill="none"/>',
     ),
   )
-  return svg(
-    circle(100, 100, 98, ink) +
-      circle(100, 100, 95.5, '#fff1ce') +
-      circle(100, 100, 90, ink) +
-      circle(100, 100, 87.5, '#5a4f86') +
-      '<path d="M22 73A83 83 0 0 1 127 22" fill="none" stroke="#8f81c4" stroke-width="4" stroke-linecap="round"/>' +
-      flutes +
-      slots +
-      circle(100, 100, 32, ink) +
-      circle(100, 100, 29.5, '#ffcf64') +
-      circle(100, 100, 25, ink),
-  )
+  const center =
+    many(n, (j) =>
+      rot(
+        (360 * (j + 0.5)) / n,
+        `<path fill="url(#brass)" stroke="${ink}" stroke-width="1.5" d="M87 74L97 60H103L113 74L114 85H86Z"/>`,
+      ),
+    ) +
+    circle(100, 100, 32, ink) +
+    circle(100, 100, 30.7, 'url(#brass)') +
+    circle(100, 100, 29, ink) +
+    circle(100, 100, 27.5, 'url(#groove)') +
+    circle(100, 100, 24.5, ink) +
+    many(n, (j) => rot((j * 360) / n, circle(100, 73.2, 1.1, '#ffbd50')))
+  return svg(defs + '<g mask="url(#fluted)">' + bevel + '</g>' + slots + center)
 }
 
 async function animateRoulette(old, s) {
@@ -271,7 +376,7 @@ async function animateRoulette(old, s) {
     await Promise.all(animations)
     seats[j].classList.remove('sel', 'hiddenChamber')
     seats[j].classList.add(loaded ? 'hot' : 'safe')
-    symbol.textContent = loaded ? '✹' : '✓'
+    symbol.innerHTML = chamberMark(loaded)
     tone(loaded ? 175 : 580, 0.12, 0.04)
     run(
       symbol,

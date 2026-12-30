@@ -42,13 +42,19 @@ function moment(before, after) {
 }
 const vote = (counts, winner, voted) => ({
   g: 1,
-  stake: 100,
   voted,
-  result: { counts, w: winner },
+  result: {
+    counts,
+    w: winner,
+    award: winner < 0 ? 0 : 2,
+    loss: winner < 0 ? 0 : 1,
+  },
 })
-assert.equal(moment({}, vote([1, 2], 0, 0)), '+$200Solo win')
-assert.equal(moment({}, vote([2, 3], 0, 0)), '+$150')
-assert.equal(moment({}, vote([1, 2], 0, 1)), '−$100')
+assert.equal(moment({}, vote([1, 2], 0, 0)), '+2 ptsSolo win')
+assert.equal(moment({}, vote([2, 3], 0, 0)), '+2 pts')
+assert.equal(moment({}, vote([1, 2], 0, 1)), '−1 pt')
+// Finishing early shows a tally, not a vote.
+assert.equal(moment({}, { g: 1, over: true, result: null }), '')
 assert.equal(moment({}, vote([1, 1], -1, 0)), 'Dead even!')
 assert.equal(moment({}, vote([1, 2], 0, null)), 'A wins!')
 const hit = (hits) => ({ g: 3, result: { hits } })

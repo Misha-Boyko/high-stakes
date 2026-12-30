@@ -10,15 +10,24 @@ const wheelEffects = [
   'Jackpot +$400',
 ]
 const forfeits = [
-  'Take a ginger shot or a sip of water.',
-  'Do a snow jump in place. Stick the landing.',
-  'Make a toast with any drink.',
-  'Sip like a villain celebrating a master plan.',
-  'Invent a handshake with your neighbor.',
-  'Pose for a terrible album cover.',
-  'Give your drink a five-word review.',
-  'Take a water break like a halftime MVP.',
+  { label: 'SIP TAX', title: 'Sip Tax', text: 'Take three sips.' },
+  {
+    label: 'PRAISE',
+    title: 'Compliment Circle',
+    text: 'Compliment every guy without laughing or take two sips.',
+  },
+  {
+    label: 'MIRROR',
+    title: 'Mirror',
+    text: 'Pick a guy. Until your next turn, if either of you drinks, both sip.',
+  },
+  {
+    label: 'DOUBLE',
+    title: 'Double Trouble',
+    text: 'Take two sips. Pick someone to take two with you.',
+  },
 ]
+const penaltyFor = (text) => forfeits.find((card) => card.text === text) ?? null
 const silentForfeits = [
   'Raise a silent toast with any drink.',
   'Take a sip of water in slow motion.',
@@ -45,24 +54,6 @@ const silentChallenges = [
   'Mime losing a fight to a mosquito.',
   'Do a ten-second mirror game.',
 ]
-const spicyForfeits = [
-  'Take a sip and make it weirdly sexual.',
-  'Blow a kiss to the person you’d call at 2 a.m.',
-  'Bite your lip and hold eye contact for five seconds.',
-  'Toast your worst hookup with any drink.',
-  'Pose for the cover of a trashy romance novel.',
-  'Do three hip thrusts. Make them count.',
-  'Whisper your drink order like a dirty secret.',
-  'Give yourself a spank. You’ve been bad.',
-]
-const silentSpicyForfeits = [
-  'Take a sip and make it weirdly sexual.',
-  'Bite your lip and hold eye contact for five seconds.',
-  'Pose for the cover of a trashy romance novel.',
-  'Do three slow hip thrusts.',
-  'Blow your rival a filthy kiss.',
-  'Give yourself a spank. You’ve been bad.',
-]
 const silentSpicyChallenges = [
   'Do ten seconds of your sexiest dance.',
   'Show your rival the face. You know the one.',
@@ -84,8 +75,7 @@ const silentSpicyChallenges = [
 const quietWheel = (r) => r.p.length === 2 && !r.practice
 // The host picks 0 for clean, 1 for a mix or 2 for dirty. A mix flips a coin,
 // so the larger clean packs never take over.
-function drawSpicy(r) {
-  const spice = r.rules?.spice ?? 1
+function drawSpicy(spice) {
   return spice === 1 ? rand(2) === 1 : spice === 2
 }
 // Decks hold positions, not text, to keep the room small. Each pack refills
@@ -93,47 +83,43 @@ function drawSpicy(r) {
 function drawCard(r, name, cards) {
   const deck = Array.isArray(r[name]) ? r[name] : indices(cards)
   r[name] = deck.filter((k) => Number.isInteger(k) && k < cards.length)
-  const spicy = drawSpicy(r)
+  const spicy = drawSpicy(r.rules.spice)
   const inPack = (k) => cards[k][1] === spicy
   if (!r[name].some(inPack)) r[name].push(...indices(cards).filter(inPack))
   const drawn = pick(r[name].filter(inPack))
   r[name].splice(r[name].indexOf(drawn), 1)
   return cards[drawn]
 }
-function wheelPool(r, kind, spicy) {
-  const quiet = quietWheel(r)
-  if (kind === 'forfeit')
-    return spicy
-      ? quiet
-        ? silentSpicyForfeits
-        : spicyForfeits
-      : quiet
-        ? silentForfeits
-        : forfeits
-  return spicy
-    ? quiet
-      ? silentSpicyChallenges
-      : spicyChallenges
-    : quiet
-      ? silentChallenges
-      : challenges
+// Humor changes the Dare and Wild prompts. The penalty slice has its own
+// rotation in group games, and stays silent for two players.
+function wheelPool(r, spicy) {
+  if (quietWheel(r)) return spicy ? silentSpicyChallenges : silentChallenges
+  return spicy ? spicyChallenges : challenges
 }
-// The board stays put between rounds. Replace only prompts the host ruled out.
 function refreshWheel(r) {
-  const spice = r.rules.spice
-  if (spice === 1) return
+  if (r.wheelSpice === 1) return
+  const allowed = wheelPool(r, r.wheelSpice === 2)
   r.wheelKinds.forEach((kind, k) => {
-    if (kind && !wheelPool(r, kind, spice === 2).includes(r.wheel[k]))
+    if ((kind === 'dare' || kind === 'wild') && !allowed.includes(r.wheel[k]))
       r.wheel[k] = drawPrompt(r, kind)
   })
 }
 function drawPrompt(r, kind, ordered = false) {
   const available = (text) => !r.wheel.includes(text)
-  const pool = wheelPool(r, kind, !ordered && drawSpicy(r))
   if (kind === 'forfeit') {
-    const fresh = pool.filter(available)
-    return ordered ? fresh[0] : pick(fresh)
+    if (quietWheel(r)) {
+      const pool = silentForfeits.filter(available)
+      return ordered ? pool[0] : pick(pool)
+    }
+    // Deal all four before refilling. A refill can't repeat the last card.
+    if (!r.penaltyDeck?.length)
+      r.penaltyDeck = forfeits.map((card) => card.text)
+    const pool = r.penaltyDeck.filter(available)
+    const prompt = ordered ? pool[0] : pick(pool)
+    r.penaltyDeck.splice(r.penaltyDeck.indexOf(prompt), 1)
+    return prompt
   }
+  const pool = wheelPool(r, !ordered && drawSpicy(r.wheelSpice))
   // The two cards on display must stay distinct even across a deck refill.
   const usable = (text) => pool.includes(text) && available(text)
   r.challengeDeck ??= []
@@ -239,7 +225,8 @@ function settleAnswers(r) {
   if (r.end) return
   if (r.practice)
     for (const j of indices(r.p).slice(1))
-      r.answers[j] = r.guesses[Math.floor(Math.random() ** 1.6 * r.guesses.length)]
+      r.answers[j] =
+        r.guesses[Math.floor(Math.random() ** 1.6 * r.guesses.length)]
   groupAnswers(r)
   payAnswers(r)
   r.end = true
@@ -313,15 +300,19 @@ function rulesFor(r, input = {}) {
           ),
         )
       : 1,
-    stake: [50, 100, 200].includes(v.stake) ? v.stake : 100,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
+    voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
     contracts: v.contracts === true,
     writeSeconds: [20, 30, 45, 60].includes(v.writeSeconds)
       ? v.writeSeconds
       : 30,
-    spice: [0, 1, 2].includes(v.spice) ? v.spice : 1,
+    spice: [0, 1, 2].includes(v.spice)
+      ? v.spice
+      : r.sharedWheel || r.quickPair
+        ? 0
+        : 1,
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
   }
 }
@@ -368,14 +359,13 @@ function start(r, g, settings = {}) {
   r.score = ids.map(() => 0)
   r.msg = []
 
-  if (g === 1) r.score.fill(1000)
-  // Two people cannot compete to match each other, so they play as a team.
-  if (g === 4 && ids.length === 2)
-    r.coop = { matches: 0, streak: 0, misses: 0 }
-  if (g === 2) {
-    setupWheel(r)
-    r.score.fill(500)
+  if (g === 1) {
+    r.drinks = {}
+    r.over = false
   }
+  // Two people cannot compete to match each other, so they play as a team.
+  if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
+  if (g === 2) r.score.fill(500)
   next(r)
 }
 function next(r) {
@@ -395,7 +385,11 @@ function next(r) {
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
   if (r.g == 1) {
-    r.stake = r.rules.stake
+    // Unseen offers survive a fast host. Cleared offers block a second
+    // assignment until the next round, then leave the room state.
+    for (const [seat, offer] of Object.entries(r.drinks))
+      if (offer.cleared || r.practice) delete r.drinks[seat]
+    r.voteRounds = r.rules.voteRounds
     r.voteSeconds = r.rules.voteSeconds
     r.voteDeadline = r.voteSeconds ? Date.now() + r.voteSeconds * 1000 : null
     r.q = drawCard(r, 'deck', qs)[0].split('|')
@@ -421,7 +415,10 @@ function next(r) {
     r.spin = null
     r.lastPass = null
     r.spinsLeft = 8
-    refreshWheel(r)
+    // A rule change must not affect replacement prompts mid-spin.
+    r.wheelSpice = r.rules.spice
+    if (r.round === 1) setupWheel(r)
+    else refreshWheel(r)
     r.passes = ids.map(() => r.rules.passes)
   }
   if (r.g == 3) {
@@ -452,11 +449,50 @@ function settleVote(r) {
   const w = minority && red !== blue ? Number(blue < red) : -1
   r.result = { counts: [red, blue], w, missed: r.p.length - n }
   r.end = true
-  if (w < 0) return
-  const stake = r.stake ?? 100
-  const payout = Math.floor((stake * (n - minority)) / minority)
+  payMinority(r)
+}
+function payMinority(r) {
+  const { w } = r.result
+  r.result.award = w < 0 ? 0 : 2
+  r.result.loss = w < 0 ? 0 : 1
   for (const [j, v] of Object.entries(r.votes))
-    r.score[j] += v === w ? payout : -stake
+    r.score[j] += v === w ? r.result.award : -r.result.loss
+}
+function finishMajority(r) {
+  // If the leader stops between questions, count only completed votes.
+  r.completedRounds = r.end ? r.round : r.round - 1
+  r.end = r.over = true
+  r.voteDeadline = null
+}
+function sentDrinks(r, i) {
+  const sent = []
+  for (const [to, offer] of Object.entries(r.drinks))
+    if (offer.round === r.round && offer.from === i)
+      sent.push({ to: Number(to), cost: offer.cost })
+  return sent
+}
+function giveDrink(r, i, x) {
+  if (r.over) return 'The final tally is in.'
+  if (!r.end) return 'Wait for the results.'
+  const { to, cost } = x ?? {}
+  const seats = Array.isArray(to) ? to : [to]
+  if (
+    !seats.length ||
+    seats.length >= r.p.length ||
+    new Set(seats).size !== seats.length ||
+    seats.some((j) => !Number.isInteger(j) || !r.p[j] || j === i)
+  )
+    return 'Choose different friends.'
+  if (![1, 5].includes(cost) || r.score[i] < cost * seats.length)
+    return 'Check your points.'
+  const sent = sentDrinks(r, i)
+  if (sent[0]?.cost === 5 || (cost === 5 && (sent.length || seats.length > 1)))
+    return 'Choose sips or one shot per round.'
+  // Recheck the whole selection on each room revision before spending.
+  if (seats.some((j) => r.drinks[j]))
+    return 'Someone was already picked. No points spent.'
+  r.score[i] -= cost * seats.length
+  for (const j of seats) r.drinks[j] = { from: i, cost, round: r.round }
 }
 function move(r, i, a, x) {
   let ids = indices(r.p),
@@ -503,7 +539,8 @@ function move(r, i, a, x) {
       }
       r.spinsLeft--
       const kind = r.wheelKinds[k]
-      let result = s
+      const penalty = kind === 'forfeit' && penaltyFor(s)
+      let result = penalty ? penalty.title + ' · Optional · ' + s : s
       if (kind) r.wheel[k] = drawPrompt(r, kind)
       else if (s === 'Swap scores with the next player')
         [r.score[i], r.score[j]] = [r.score[j], r.score[i]]
@@ -526,27 +563,23 @@ function move(r, i, a, x) {
     }
   }
   if (r.g == 3) {
-    let cost = { peek: 2, show: 1, rotate: 2, double: 3, swap: 4 }[a]
+    const cost = { peek: 2, show: 1, rotate: 2, double: 3, swap: 4 }[a]
     if (!Number.isInteger(cost) || cost > r.credit[i]) return
-    // Older clients send two seats for peek and reveal. A swap always needs two.
-    const targets = Array.isArray(x) ? x : []
+    const targets = x ?? []
+    const required = a === 'swap' ? 2 : a === 'peek' || a === 'show' ? 1 : 0
+    if (
+      !Array.isArray(targets) ||
+      targets.length !== required ||
+      targets.some((j) => !ids.includes(j)) ||
+      (required === 2 && targets[0] === targets[1])
+    )
+      return
     const [u, v] = targets
-    if (a === 'peek' || a === 'show' || a === 'swap') {
-      const pair =
-        targets.length === 2 && u !== v && ids.includes(u) && ids.includes(v)
-      const single = targets.length === 1 && ids.includes(u)
-      if (!pair && (a === 'swap' || !single)) return
-    }
     let line = name + ' · '
     if (a == 'peek' || a == 'show') {
-      for (const j of targets) {
-        if (a == 'peek') r.known[i][j] = r.b[j]
-        else r.public[j] = r.b[j]
-      }
-      line +=
-        a == 'peek'
-          ? 'Private peek'
-          : 'Revealed ' + targets.map((j) => r.p[j].name).join(' & ')
+      if (a === 'peek') r.known[i][u] = r.b[u]
+      else r.public[u] = r.b[u]
+      line += a === 'peek' ? 'Private peek' : 'Revealed ' + r.p[u].name
     } else {
       for (let row of [r.b, r.public, ...r.known]) {
         if (a == 'swap') [row[u], row[v]] = [row[v], row[u]]
@@ -614,14 +647,14 @@ function playGuests(r) {
 // Ranks before and after this round. Majority Loses keeps balances private and
 // holds back the order until the votes are in.
 function standings(r) {
-  if (r.g < 1 || r.coop || r.sharedWheel) return null
+  // Majority Loses keeps every tally private, even the order.
+  if (r.g < 2 || r.coop || r.sharedWheel) return null
   const before = r.before ?? r.score
-  const live = r.g === 1 && !r.end ? before : r.score
   const rank = (list, j) => 1 + list.filter((v) => v > list[j]).length
   return r.p.map((_, j) => ({
-    rank: rank(live, j),
+    rank: rank(r.score, j),
     was: rank(before, j),
-    score: r.g === 1 ? null : live[j],
+    score: r.score[j],
   }))
 }
 function message(r, to, i, body) {
@@ -644,8 +677,11 @@ function view(r, i) {
     votes,
     deck,
     challengeDeck,
+    penaltyDeck,
+    wheelSpice,
     cueDeck,
     answers,
+    drinks,
     guesses,
     base,
     before,
@@ -679,9 +715,32 @@ function view(r, i) {
     }
   }
   if ([1, 2, 4].includes(r.g)) s.serverTime = Date.now()
-  if (r.g === 2) s.passCost = passCost
+  if (r.g === 2) {
+    s.passCost = passCost
+    s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
+    // The wheel has already drawn a replacement when viewers get the spin.
+    // Keep the card that actually landed attached to that spin.
+    if (r.spin) s.spin = { ...r.spin, penalty: penaltyFor(r.spin.s) }
+  }
   if (r.g === 1) {
     s.score = r.score.map((v, j) => (j === i ? v : null))
+    if (i >= 0) {
+      const offer = drinks[i]
+      if (offer && !offer.cleared) s.incomingDrink = offer
+      if (r.over) {
+        // Double the size of a deficit once, then use the same conversion.
+        const points = r.score[i] < 0 ? -2 * r.score[i] : r.score[i]
+        s.tally = {
+          shots: Math.floor(points / 10),
+          sips: Math.floor((points % 10) / 2),
+        }
+      } else if (r.end) {
+        s.sentDrinks = sentDrinks(r, i)
+        s.sentDrink = s.sentDrinks[0] ?? null // Older clients show one receipt.
+        if (s.sentDrink?.cost !== 5 && r.score[i] > 0)
+          s.drinkTargets = indices(p).filter((j) => j !== i && !drinks[j])
+      }
+    }
   }
   s.total = Object.keys(votes || {}).length
   if (r.g === 4) {
@@ -710,8 +769,12 @@ const actions = new Set([
   'passCard',
   'reveal',
   'next',
+  'finishMajority',
+  'replayMajority',
   'lobby',
   'vote',
+  'giveDrink',
+  'clearDrink',
   'answer',
   'wish',
   'react',
@@ -860,7 +923,21 @@ export default {
         r = lobbyState({ ...r, p: connected(r) }, false)
         i = r.p.findIndex((t) => t.key === key)
       }
+      // A pre-points room can still be in progress. Keep the question
+      // and votes, without treating old dollar balances as drink points.
+      if (r.g === 1 && !r.drinks) {
+        delete r.stake
+        r.drinks = {}
+        r.score.fill(0)
+        if (r.end) payMinority(r)
+      }
+      if (r.g === 1) r.voteRounds ??= rulesFor(r).voteRounds
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
+      if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
+        // Older rooms keep the same positions, balances and turns.
+        const slot = r.wheelKinds.indexOf('forfeit')
+        if (slot >= 0) r.wheel[slot] = drawPrompt(r, 'forfeit', true)
+      }
       if (r.quickPair && (a === 'tv' || (i < 0 && a !== 'pair')))
         return fail('Use the two-player link to join.')
       if (r.quickPair && a === 'pair') {
@@ -921,6 +998,18 @@ export default {
         return fail('Game changed. Reopen the room.')
       if (round && r.round !== round && !['poll', 'chat', 'react'].includes(a))
         return Response.json(view(r, i))
+      if (a === 'giveDrink' || a === 'clearDrink') {
+        if (r.g !== 1 || session !== r.session || round !== r.round)
+          return fail('This round has ended.')
+        if (a === 'giveDrink') {
+          const error = giveDrink(r, i, x)
+          if (error) return fail(error)
+        } else if (r.drinks[i]?.round === x && Number.isInteger(x)) {
+          // Acknowledgement leaves the seat reserved until the next round.
+          if (x === r.round) r.drinks[i].cleared = true
+          else delete r.drinks[i]
+        }
+      }
       if (
         [
           'start',
@@ -928,6 +1017,8 @@ export default {
           'passCard',
           'reveal',
           'next',
+          'finishMajority',
+          'replayMajority',
           'lobby',
           'merge',
           'unmerge',
@@ -936,6 +1027,16 @@ export default {
       )
         return fail('Only the party leader can do that.')
       if (i == 0) {
+        if (a === 'finishMajority' || a === 'replayMajority') {
+          if (r.g !== 1 || session !== r.session || round !== r.round)
+            return fail('This game has changed.')
+          if (a === 'finishMajority' && !r.over && (r.end || r.round > 1))
+            finishMajority(r)
+          if (a === 'replayMajority' && r.over) {
+            delete r.completedRounds
+            start(r, 1)
+          }
+        }
         if (a === 'rules') r.rules = rulesFor(r, x)
         if (a === 'merge') mergeAnswers(r, x)
         if (a === 'unmerge' && r.g === 4 && r.end) {
@@ -988,8 +1089,10 @@ export default {
             start(r, x.g, settings)
           }
         }
-        if (a === 'next' && r.end) {
-          if (r.g === 0) {
+        if (a === 'next' && r.end && !(r.g === 1 && r.over)) {
+          if (r.g === 1 && r.round >= r.voteRounds) {
+            finishMajority(r)
+          } else if (r.g === 0) {
             r.rules = rulesFor(r, imposterSettings(x))
             if (!r.practice && !r.rules.passPlay && connected(r).length < 3)
               r = lobbyState(r, true)
@@ -1030,8 +1133,7 @@ export default {
         let to = indices(r.p).filter((j) => i === j || x.to.includes(j))
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
-        if (r.g === 4 && !r.end)
-          return fail('Chat opens after the reveal.')
+        if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')
         let body = x.body.trim().slice(0, 220)
@@ -1050,8 +1152,17 @@ export default {
           'pass',
         ].includes(a) &&
         r.g >= 0
-      )
+      ) {
+        // A delayed tap must not spend again if a full circuit has passed
+        // and this player is already up again (especially in solo games).
+        if (
+          r.g === 3 &&
+          input.moveIndex != null &&
+          input.moveIndex !== r.log.length
+        )
+          return Response.json(view(r, i))
         move(r, r.sharedWheel ? r.turn : i, a, x)
+      }
       if (r.practice && r.g === 3) playGuests(r)
       if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
     }

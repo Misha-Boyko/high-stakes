@@ -70,6 +70,10 @@ async function check() {
     'known',
     'private',
     'participants',
+    'answers',
+    'answered',
+    'guesses',
+    'cueDeck',
     'votes',
     'voted',
   ])
@@ -87,7 +91,7 @@ async function check() {
 let s = await play(0, 'create')
 code = s.code
 for (let i = 1; i < 7; i++) await play(i, 'join')
-for (let g of [0, 1, 2, 3]) {
+for (let g of [0, 1, 2, 3, 4]) {
   if (g === 0) {
     assert((await play(1, 'rules', { imposters: 3, negativeTest: true })).error)
     await play(0, 'rules', {
@@ -129,6 +133,36 @@ for (let g of [0, 1, 2, 3]) {
       )
       scores.add(after.result.word)
       assert.equal(scores.size, k)
+    } else if (g === 4) {
+      scores.add(s.cue)
+      assert.equal(scores.size, k)
+      assert(
+        (await play(1, 'chat', { to: [0], body: 'no', negativeTest: true }))
+          .error,
+      )
+      await play(0, 'answer', 'moon')
+      const { clients, tv } = await check()
+      assert.equal(tv.total, 1)
+      assert.equal(tv.result, null)
+      assert(
+        clients
+          .slice(1)
+          .every((c) => !c.answers && c.answered == null && c.result == null),
+      )
+      const words = ['moon', 'moon', 'sky', 'sky', 'sky', 'cloud', 'star']
+      for (const i of seats.slice(1)) await play(i, 'answer', words[i])
+      const after = await check()
+      assert.deepEqual(after.tv.score, [
+        300 * k,
+        300 * k,
+        100 * k,
+        100 * k,
+        100 * k,
+        0,
+        0,
+      ])
+      assert(after.clients.every((c) => c.end && c.answered === words[c.me]))
+      await play(1, 'chat', { to: [0], body: 'Close one!', session })
     } else {
       await play(1, 'chat', { to: [0, 4], body: 'group ' + k, session })
       await play(6, 'chat', { to: [5], body: 'hey ' + k, session })
@@ -151,7 +185,8 @@ for (let g of [0, 1, 2, 3]) {
     if (g === 3) {
       let i = s.turn
       turns[i]++
-      s = await play(i, 'peek', [i, (i + 1) % 7])
+      s = await play(i, 'peek', [i])
+      assert.equal(typeof s.private[i], 'boolean')
       len++
       const { clients } = await check()
       assert(
@@ -169,7 +204,10 @@ for (let g of [0, 1, 2, 3]) {
               : c >= 2 && k !== 3
                 ? 'rotate'
                 : 'show'
-        s = await play(i, a, [i, (i + 2) % 7])
+        const targets =
+          a === 'swap' ? [i, (i + 2) % 7] : a === 'show' ? [i] : []
+        s = await play(i, a, targets)
+        assert.equal(s.log.length, len + 1)
         len++
       }
     }
@@ -371,7 +409,10 @@ for (const shared of [true, false]) {
       assert.equal(s.spin.player, prev)
       assert.equal(s.lastPass, null)
       if (!shared && lap === 1) {
-        for (const viewer of [await play(7, 'tv'), await play(s.turn, 'poll')]) {
+        for (const viewer of [
+          await play(7, 'tv'),
+          await play(s.turn, 'poll'),
+        ]) {
           assert.deepEqual(viewer.spin, s.spin)
           assert.equal(viewer.passCost, 50)
           assert(viewer.serverTime >= viewer.spin.at)
@@ -444,7 +485,7 @@ assert.deepEqual(s.messages, [])
 assert.equal(errors, 0)
 console.log('Legacy practice retirement passed')
 
-for (let g = 0; g < 4; g++) {
+for (let g = 0; g < 5; g++) {
   session = round = undefined
   s = await play(0, 'practice', { g, settings: { contracts: true } })
   code = s.code
@@ -514,9 +555,15 @@ for (let g = 0; g < 4; g++) {
       assert.equal(s.result.hits.length, 2)
       assert.equal(s.result.contracts.length, 7)
     }
+    if (g === 4) {
+      assert(s.cue && !s.guesses)
+      s = await play(0, 'answer', 'moon')
+      assert.equal(s.total, 7)
+      assert.deepEqual(s.result.missed, [])
+    }
     assert(s.end)
     s = await play(0, 'next')
   }
 }
 assert.equal(errors, 0)
-console.log('All four private test games passed', requests)
+console.log('All five private test games passed', requests)

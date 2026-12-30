@@ -2,6 +2,9 @@
    the vote count, question length or room status changes. */
 .game.mode-1 {
   --card-height: min(42dvh, 335px);
+  --vote-ink: #100f1a;
+  --vote-red: #ff7365;
+  --vote-blue: #65afff;
   display: grid;
   margin-block: max(0px, (100dvh - 700px) / 2) auto;
   padding: 0;
@@ -14,6 +17,61 @@
 }
 .mode-1 .turn {
   font-variant-numeric: tabular-nums;
+}
+.mode-1 .turn:has(.majorityScore),
+.pickerSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 4vw, 20px);
+}
+.majorityScore {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 13px;
+  height: 42px;
+  color: var(--paper);
+  background: #362a24;
+  box-shadow:
+    inset 0 0 0 1px #ffbd5066,
+    0 2px var(--ink);
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.majorityScore strong {
+  color: var(--signal);
+  min-width: 1.12em;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.mode-1 .majorityScore + .voteStatus {
+  display: flex;
+  width: auto;
+  justify-content: flex-end;
+}
+.mode-1 .majorityScore + .voteStatus .voteTimer {
+  width: clamp(98px, 28vw, 132px);
+}
+.mode-1 .majorityScore + .voteSplit {
+  flex: 1;
+  min-width: 0;
+  max-width: 300px;
+  gap: clamp(5px, 1.9vw, 10px);
+  font-size: clamp(14px, 3.6vw, 16px);
+}
+.mode-1 .voteSplit > small:only-child {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.15;
+}
+.mode-1 .voteSplit span ~ small {
+  position: absolute;
+  top: calc(100% - 1px);
+  line-height: 1;
+  font-size: 12px;
 }
 :is(.mode-1, .mode-4) .voteStatus {
   display: grid;
@@ -34,7 +92,7 @@
 }
 :is(.mode-1, .mode-4) .voteTimer b {
   font-size: 17px;
-  color: #ffda77;
+  color: #ffbd50;
   line-height: 1.1;
 }
 :is(.mode-1, .mode-4) .timeTrack {
@@ -47,7 +105,7 @@
   display: block;
   height: 100%;
   transform-origin: left;
-  background: #ffcf64;
+  background: #ffbd50;
 }
 .mode-1 .voteClock,
 .mode-1 .voteSplit {
@@ -60,17 +118,18 @@
   color: var(--paper);
 }
 .mode-1 .voteSplit {
+  position: relative;
   width: min(100%, 384px);
   font-size: 16px;
   white-space: nowrap;
-  color: #ff938d;
+  color: var(--vote-red);
 }
 .mode-1 .voteSplit span:last-of-type {
-  color: #9bccff;
+  color: var(--vote-blue);
 }
 .mode-1 .voteBar {
   flex: 1;
-  background: #8ac3ff;
+  background: var(--vote-blue);
   height: 8px;
   border-radius: 8px;
   overflow: hidden;
@@ -78,24 +137,62 @@
 .mode-1 .voteBar i {
   transform-origin: left;
   display: block;
-  background: #ff8781;
+  background: var(--vote-red);
   height: 100%;
 }
 .game.mode-1 .duel {
   grid-template-rows: minmax(0, 1fr);
 }
 .game.mode-1 .duel button {
+  --face: var(--vote-red);
+  --edge: #b43840;
   min-height: 0;
   height: 100%;
   position: relative;
   align-content: stretch;
   grid-template-rows: 36% 1fr;
   row-gap: clamp(6px, 1.7dvh, 15px);
+  color: var(--vote-ink);
+  background:
+    linear-gradient(155deg, transparent, var(--face) 38%),
+    radial-gradient(#100f1a3d 0.9px, transparent 1.1px) 0 0 / 5px 5px,
+    var(--face);
+  box-shadow:
+    inset 0 0 0 2px var(--vote-ink),
+    inset 0 0 0 3px #fff1cf66,
+    0 3px var(--edge),
+    0 5px var(--vote-ink);
+}
+.game.mode-1 .duel button + button {
+  --face: var(--vote-blue);
+  --edge: #2e5eac;
+}
+/* Match the two suits on the game tile. The top right stays free for the vote. */
+.mode-1 .duel button::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  top: 7%;
+  width: clamp(13px, 4vw, 20px);
+  aspect-ratio: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23100f1a' d='M10 18C8 15 1 11 1 6Q1 -2 10 4Q19 -2 19 6C19 11 13 15 10 18Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+.mode-1 .duel button + button::before {
+  background: var(--vote-ink);
+  clip-path: polygon(50% 0, 92% 48%, 50% 100%, 8% 54%);
 }
 .mode-1 .duel strong {
   margin: 0;
   align-self: end;
   line-height: 1;
+  transform: rotate(-5deg);
+  text-shadow: 2px 2px #fff1cf;
+}
+.mode-1 .duel button + button strong {
+  transform: rotate(4deg);
 }
 .mode-1 .duel button span {
   align-self: start;
@@ -110,7 +207,7 @@
   top: 9px;
   right: 9px;
   border-radius: 50%;
-  background: #191822;
+  background: var(--vote-ink);
   color: var(--paper);
   width: 24px;
   font: bold 16px/24px sans-serif;
@@ -119,7 +216,22 @@
   padding-top: 4px;
   display: grid;
   align-content: center;
-  gap: 3px;
+  gap: 7px;
+}
+.voteRules {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  line-height: 1.1;
+}
+.voteRules span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 15px;
+}
+.voteRules b {
+  padding-left: 3px;
+  font-size: 16px;
 }
 .mode-1 .outcome {
   display: flex;
@@ -134,10 +246,130 @@
   font-variant-numeric: tabular-nums;
 }
 .mode-1 .wonVote {
-  color: var(--lime);
+  color: #64e4bf;
 }
-.mode-1 .lostVote {
-  color: #ff938d;
+.mode-1 .roundActions {
+  gap: clamp(5px, 1.8vw, 9px);
+}
+.mode-1 .finish.roundActions button {
+  flex: 1 1 0;
+  max-width: 175px;
+  padding: 3px 2px;
+  font-size: clamp(13px, 3.7vw, 16px);
+  line-height: 1.15;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mode-1 .roundActions .primary {
+  flex-grow: 1.18;
+}
+.roundActions .sendSips {
+  color: #b6dbff;
+  background: #23385a;
+}
+.roundActions .sendShot {
+  color: #ffcb9a;
+  background: #4b3027;
+}
+.roundActions button small {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+.roundActions button:disabled {
+  opacity: 0.65;
+  background: var(--panel);
+  color: var(--soft);
+}
+.drinkOffer span {
+  min-width: 0;
+  flex: 1;
+}
+.drinkOffer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  background: var(--panel);
+  border-radius: 15px;
+  text-align: left;
+  font-size: 15px;
+}
+.drinkOffer b,
+.drinkOffer small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drinkOffer button {
+  min-height: 42px;
+  padding: 7px 12px;
+  white-space: nowrap;
+  color: var(--signal);
+}
+#drinkPicker {
+  display: grid;
+  gap: 14px;
+}
+.drinkTargets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.drinkTargets label {
+  position: relative;
+  cursor: pointer;
+}
+.drinkTargets input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+}
+.drinkTargets span {
+  display: block;
+  border-radius: 12px;
+  background: #393347;
+  padding: 14px 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.drinkTargets input:focus-visible + span {
+  outline: 2px solid var(--paper);
+}
+.drinkTargets input:checked + span {
+  color: var(--ink);
+  background: var(--signal);
+  font-weight: bold;
+}
+.drinkTargets input:checked + span::before {
+  content: '✓ ';
+}
+.drinkTargets input:disabled + span {
+  opacity: 0.45;
+  cursor: default;
+}
+#drinkPicker button {
+  color: var(--ink);
+  padding-inline: 4px;
+  background: #65afff;
+  font-weight: 700;
+}
+#drinkPicker .giveShot {
+  background: #ff8173;
+}
+.game.mode-1.ended:has(.drinkOffer) {
+  --card-height: min(
+    42dvh,
+    335px,
+    100dvh - 382px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
+  );
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.mode-1, .mode-4) .timeTrack i {
@@ -178,6 +410,19 @@
   }
 }
 @media (max-width: 360px), (max-height: 590px) {
+  .mode-1 .voteClock {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .majorityScore {
+    font-size: 13px;
+    height: 34px;
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  .majorityScore strong {
+    font-size: 27px;
+  }
   .game.mode-1 .duel button {
     font-size: 15px;
     padding: 8px;
@@ -185,6 +430,9 @@
   }
 }
 @media (max-height: 540px) {
+  .game.mode-1.ended:has(.drinkOffer) {
+    --card-height: min(42dvh, 100dvh - 276px - env(safe-area-inset-bottom));
+  }
   .game.mode-1 {
     --card-height: min(
       42dvh,
@@ -210,6 +458,17 @@
   }
 }
 @media (max-height: 440px) and (orientation: landscape) {
+  .game.mode-1.ended:has(.drinkOffer) {
+    --card-height: min(44dvh, 100dvh - 180px - env(safe-area-inset-bottom));
+    grid-template-columns: 1fr 1fr;
+  }
+  .mode-1.ended:has(.drinkOffer) :is(.duel, .turn, .outcome) {
+    grid-column: 1 / -1;
+  }
+  .drinkOffer button {
+    padding-inline: 6px;
+    min-height: 36px;
+  }
   .mode-1 .voteHelp {
     display: flex;
     gap: 10px;
@@ -235,85 +494,83 @@
   }
 }
 
-/* Big questions while voting. Big counts once the votes are in. */
-.game.mode-1 .duel button {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 14px 12px;
-  border-radius: 22px;
-  box-shadow: inset 0 -6px #16132229;
+.mode-1 .lostVote {
+  color: var(--vote-red);
+}
+.game.mode-1:has(.finalTally) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-block: auto;
+  gap: clamp(10px, 2.2dvh, 22px);
+}
+.finalTally {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(6px, 1.4dvh, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.finalTally svg {
+  width: min(35vw, 18dvh, 145px);
+  filter: drop-shadow(0 5px var(--ink));
+}
+.finalTally h3 {
+  font-size: clamp(32px, 6dvh, 52px);
+  transform: skew(-4deg);
+}
+.finalTally p {
+  margin: 0;
   font-size: 18px;
-  line-height: 1.25;
 }
-.game.mode-1 .duel.roomy button {
-  font-size: 21px;
+.drinkTotals {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: min(100%, 365px);
+  margin-block: 6px;
 }
-.game.mode-1 .duel.dense button {
-  font-size: 16px;
-}
-.mode-1 .duel button span {
-  align-self: center;
-  text-wrap: balance;
-}
-.mode-1 .duel em {
-  font:
-    64px/0.9 Big,
-    sans-serif;
-}
-.mode-1 .duel em small {
-  display: block;
-  margin-top: 4px;
-  color: inherit;
-  font:
-    bold 14px/1 DM,
-    sans-serif;
-}
-.game.mode-1.ended .duel button {
-  font-size: 16px;
-}
-.game.mode-1.ended .duel .won {
-  opacity: 1;
+.drinkTotals > div {
+  display: grid;
+  gap: 4px;
+  padding: clamp(10px, 2dvh, 20px) 4px;
+  background: var(--vote-red);
+  color: var(--vote-ink);
   box-shadow:
-    inset 0 -6px #16132229,
-    0 0 34px color-mix(in srgb, var(--paper) 38%, transparent);
+    inset 0 2px #fff4,
+    0 4px #ae3742;
+  border-radius: 16px;
+  font-size: 18px;
 }
-@media (max-width: 370px), (max-height: 680px) {
-  .game.mode-1 .duel button,
-  .game.mode-1.ended .duel button {
-    padding: 10px 8px 12px;
-    font-size: 15px;
-  }
-  .game.mode-1 .duel.roomy button {
-    font-size: 18px;
-  }
-  .game.mode-1.ended .duel.roomy button {
-    font-size: 16px;
-  }
-  .game.mode-1 .duel.dense button {
-    font-size: 14px;
-  }
-  .mode-1 .duel em {
-    font-size: 40px;
-  }
+.drinkTotals > div + div {
+  background: var(--vote-blue);
+  box-shadow:
+    inset 0 2px #fff4,
+    0 4px #285995;
 }
-@media (max-height: 540px) {
-  .game.mode-1 .duel button,
-  .game.mode-1 .duel.roomy button,
-  .game.mode-1.ended .duel.roomy button {
-    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
-    column-gap: 10px;
-    padding-inline: 16px;
-    font-size: 15px;
+.drinkTotals strong {
+  font-size: clamp(40px, 8dvh, 74px);
+}
+@media (max-height: 570px) {
+  .finalTally svg {
+    display: none;
   }
-  .mode-1 .duel strong {
-    align-self: center;
+  .game.mode-1:has(.finalTally) {
+    gap: 8px;
+  }
+  .finalTally {
+    gap: 4px;
+  }
+  .drinkTotals > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding-block: 6px;
   }
 }
-.tv .game.mode-1 .duel em {
-  font-size: 13vh;
-}
-.tv .game.mode-1 .duel em small {
-  font-size: 2.6vh;
-}
-.tv .game.mode-1.ended .duel button {
-  font-size: 3.6vh;
+@media (max-height: 390px) {
+  .finalTally h3 {
+    display: none;
+  }
 }

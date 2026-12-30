@@ -58,13 +58,12 @@ function standingRows(rows) {
         ? `<em class="${climb > 0 ? 'up' : 'down'}">${climb > 0 ? '▲' : '▼'}${Math.abs(climb)}</em>`
         : ''
       const total =
-        score == null ? '' : `<i>${r.g === 3 ? points(score) : cash(score)}</i>`
+        score == null
+          ? ''
+          : `<i>${r.g === 3 ? pointCount(score) : cash(score)}</i>`
       return `<li class="${j === r.me ? 'own' : ''}"><b style="--av:${playerColor(j)}">${rank}</b><span>${esc(r.names[j])}</span>${total}${move}</li>`
     })
     .join('')
-}
-function points(n) {
-  return n + (n === 1 ? ' pt' : ' pts')
 }
 function rankStrip() {
   // The Wheel keeps its totals on show, so waiting players can follow the race.
@@ -127,9 +126,9 @@ function showReactions(s, opened) {
 
 const goals = [
   'Blend in. Spot who doesn’t know the word.',
-  'Pick what fewer people will pick. The smaller side takes the money.',
+  'Pick what fewer people will pick. The smaller side scores.',
   'Highest balance after eight spins wins.',
-  'Don’t be on a loaded chamber when the money runs out.',
+  'Don’t be on a loaded chamber when the points run out.',
   'Write what exactly one other person will write.',
 ]
 let briefTimer

@@ -1,6 +1,6 @@
 /* A compact reader that follows the visual viewport, including iOS keyboard pan. */
 #messenger[open] {
-  --chat-base: #242330;
+  --chat-base: var(--panel);
   --chat-space: var(--visible, 100dvh);
   background: var(--chat-base);
   padding: 9px max(14px, env(safe-area-inset-right))
@@ -84,7 +84,7 @@
 }
 #messenger #bubbles {
   height: min(26dvh, 212px);
-  background: #1d1c27;
+  background: #191723;
   border-radius: 16px;
   padding: 10px;
   gap: 6px;
@@ -138,7 +138,7 @@
   background: #ffffff08;
 }
 #messenger .recipientList .threadRow:has(input:checked) {
-  color: var(--lime);
+  color: var(--signal);
 }
 #messenger #composer {
   display: grid;
@@ -154,7 +154,7 @@
   box-sizing: border-box;
 }
 #messenger #composer input:focus {
-  outline: 1px solid #d4ff6188;
+  outline: 1px solid #ffbd5088;
   outline-offset: -1px;
 }
 #messenger .liveTurn {

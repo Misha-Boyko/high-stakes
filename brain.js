@@ -7,22 +7,29 @@ const hasWord = (text) => /[\p{L}\p{N}]/u.test(text)
 const isCoop = () => r.g === 4 && !!r.coop
 
 function lockWord() {
-  const word = brainDraft.trim()
+  if (myAction(r) !== 'answer') return
+  const word = $('#brainWord').value.trim()
   if (!hasWord(word)) return notice('Write a word first.')
   return send('answer', word)
 }
-// Send a finished word that was never locked just before time runs out.
-function rescueWord() {
-  if (pending || actionLock || !r?.voteDeadline || myAction(r) !== 'answer')
-    return
-  if (r.voteDeadline - gameNow() < 900 && hasWord(brainDraft)) lockWord()
+
+// Safari can pan the page without resizing its layout for the keyboard.
+// Only the writing screen follows that smaller viewport.
+function fitBrainForm() {
+  const field = document.activeElement
+  if (field?.id !== 'brainWord' || !window.visualViewport) return
+  const { height, offsetTop } = window.visualViewport
+  const game = field.closest('.mode-4')
+  game.style.setProperty('--writing-height', height + 'px')
+  game.style.setProperty('--writing-offset', offsetTop + 'px')
+  game.classList.toggle('compactWord', height < 320)
 }
+window.visualViewport?.addEventListener('resize', fitBrainForm)
+window.visualViewport?.addEventListener('scroll', fitBrainForm)
+
 function cueCard() {
   const [before, after] = r.cue.split('_').map((s) => esc(s.trim()))
-  const face = r.end
-    ? ''
-    : `<div class="cueArt" aria-hidden="true">${art(4)}</div>`
-  return `${face}<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
+  return `<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
 }
 function brainHeader() {
   if (r.end) return ''
@@ -37,9 +44,9 @@ function brainHeader() {
 function brainWriting() {
   if (!display && r.answered == null)
     return `<form class="brainForm" onsubmit="event.preventDefault();lockWord()">
-      <input id="brainWord" aria-label="Your word" placeholder="Your word" maxlength="20" autocomplete="off" autocapitalize="off" enterkeyhint="send" value="${esc(brainDraft)}" oninput="brainDraft=this.value">
+      <input id="brainWord" aria-label="Your word" aria-describedby="wordHint" placeholder="Your word" maxlength="20" autocomplete="off" autocapitalize="off" enterkeyhint="send" value="${esc(brainDraft)}" oninput="brainDraft=this.value" onfocus="fitBrainForm()">
       <button class="primary">Lock it in</button>
-    </form><p class="brainTip">${isCoop() ? 'Write what your partner will write.' : 'Match exactly one person for $300. Match more for $100.'}</p>`
+    </form><p class="brainTip" id="wordHint">Lock in before time runs out.<small>${isCoop() ? 'Try to match your partner’s word.' : 'Match one person for $300 each, or more for $100 each.'}</small></p>`
   const seats = r.names
     .map((name, j) => {
       const done = r.locked.includes(j)

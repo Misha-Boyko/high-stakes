@@ -17,16 +17,29 @@
     </g>
   </defs>
   <g stroke="#0d0b18">
+    <g fill="#ffc75e" stroke-width="4">
+      <path d="M52 13L56 35L75 39L57 45L53 63L47 45L29 41L47 35Z"/>
+      <path d="M179 185L182 194L193 197L182 201L179 213L175 201L165 198L175 194Z"/>
+      <path d="M798 10L803 29L821 33L803 38L798 58L793 38L777 34L793 29Z"/>
+      <path d="M666 172L670 184L685 188L670 192L667 205L662 191L650 188L662 184Z"/>
+    </g>
+    <g stroke="none" fill="#ec7760">
+      <path d="M99 47L64 9L85 6ZM112 40L105 4L122 10Z"/>
+      <path d="M836 54L855 13L871 18ZM855 61L884 37L889 47Z"/>
+    </g>
     <g class="highWord">
-      <use xlink:href="#highLetters" transform="translate(1 11)" stroke-width="12" fill="#9267d3"/>
-      <use xlink:href="#highLetters" transform="translate(0 9)" stroke-width="4" stroke="#9563e0" fill="#9563e0"/>
+      <use xlink:href="#highLetters" transform="translate(1 11)" stroke-width="12" fill="#86393d"/>
+      <use xlink:href="#highLetters" transform="translate(0 9)" stroke-width="4" stroke="#dd5646" fill="#dd5646"/>
       <use xlink:href="#highLetters" stroke-width="7" fill="#fff6de"/>
     </g>
     <g class="stakesWord">
-      <use xlink:href="#stakesLetters" transform="translate(1 11)" stroke-width="12" fill="#89a832"/>
-      <use xlink:href="#stakesLetters" transform="translate(0 9)" stroke-width="4" stroke="#77a234" fill="#77a234"/>
+      <use xlink:href="#stakesLetters" transform="translate(1 11)" stroke-width="12" fill="#8a3030"/>
+      <use xlink:href="#stakesLetters" transform="translate(0 9)" stroke-width="4" stroke="#d74132" fill="#d74132"/>
       <path d="M610 136L623 78L632 136Z" fill="#0d0b18"/>
-      <use xlink:href="#stakesLetters" stroke-width="7" fill="#d4ff61"/>
+      <use xlink:href="#stakesLetters" stroke-width="7" fill="#ffbc50"/>
+    </g>
+    <g fill="none" stroke="#fff7cd" stroke-width="5">
+      <path d="M463 58Q473 47 493 46M530 51L553 52M680 62L686 62M756 76L779 79M833 82Q841 75 856 82"/>
     </g>
   </g>
 

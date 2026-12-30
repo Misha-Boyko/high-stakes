@@ -2,7 +2,7 @@ const allCategories = '__CATEGORY_LIST__'
 let openRole = false,
   handoff = ''
 function optionRow(label, id, values, current) {
-  const money = ['credits', 'stake', 'goal'].includes(id)
+  const money = id === 'goal'
   return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${money ? cash(n) : n}</option>`).join('')}</select></label>`
 }
 // One setting covers every game with written prompts.
@@ -104,7 +104,7 @@ function pickGame(g) {
   return launch(g)
 }
 function editRules(g, task = 'save') {
-  if (r && r.me !== 0) return
+  if (r && r.me !== 0 && !r.sharedWheel) return
   const options = r?.rules ?? {}
   let content = ''
   if (g === 0) {
@@ -120,15 +120,20 @@ function editRules(g, task = 'save') {
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`
   } else if (g === 1) {
     content =
-      '<small>Vote in secret. The smaller group splits the pot. Miss the timer and your balance stays the same.</small>' +
+      '<small>Minority +2 · Majority −1<br>Final tally · 10 points per shot, then 2 per sip. Below zero counts double. Drinks are optional.</small>' +
+      optionRow(
+        'Rounds',
+        'voteRounds',
+        [5, 10, 15, 20],
+        options.voteRounds ?? 10,
+      ) +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
-      optionRow('At stake', 'stake', [50, 100, 200], options.stake ?? 100) +
       spiceRow(options.spice)
   } else if (g === 2) {
     content =
-      '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Challenges change when hit.</small>' +
+      '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Humor changes Dare and Wild.</small>' +
       optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1) +
-      spiceRow(options.spice)
+      spiceRow(task === 'duo' ? 0 : options.spice)
   } else if (g === 4) {
     const pair = r.names.length === 2
     content =
@@ -148,10 +153,10 @@ function editRules(g, task = 'save') {
   } else {
     content =
       (r.names.length === 2
-        ? '<small>One chamber is loaded. The first player to hit $0 triggers the reveal.</small>'
-        : '<small>Avoid the two loaded chambers. When three players hit $0, the round ends.</small>') +
+        ? '<small>One chamber is loaded. The first player out of points triggers the reveal.</small>'
+        : '<small>Two chambers are loaded. The round ends when three players run out of points.</small>') +
       optionRow(
-        'Starting play money',
+        'Action points per round',
         'credits',
         [6, 10, 14],
         options.credits ?? 6,
@@ -212,6 +217,7 @@ function applyRules(g, task) {
   }
   if (g === 0) values.categories = categoryPool()
   closeM()
+  if (task === 'duo') return send('duo', { settings: values })
   if (task === 'save') return send('rules', values)
   if (task === 'next') return send('next', { settings: values })
   if (g === 0 && task === 'play' && !values.passPlay && r.humans < 3)

@@ -299,6 +299,8 @@ function rouletteImpact(old, s) {
   burst(seat(found), { count: 26, colors: blood, speed: 520 })
 }
 function majorityImpact(s) {
+  // Finishing early ends the game without counting a vote.
+  if (s.over || !s.result) return
   const { counts, w } = s.result
   if (w < 0)
     return impact('thud', counts.includes(0) ? 'No split!' : 'Dead even!')
@@ -306,9 +308,13 @@ function majorityImpact(s) {
   const solo = counts[w] === 1
   if (display || s.voted == null)
     return impact('cash', (w ? 'B' : 'A') + ' wins!', '', at)
-  const gain = Math.floor((counts[1 - w] * (s.stake ?? 100)) / counts[w])
-  if (s.voted !== w) return impact('lose', '−' + cash(s.stake ?? 100))
-  impact(solo ? 'jackpot' : 'win', '+' + cash(gain), solo ? 'Solo win' : '', at)
+  if (s.voted !== w) return impact('lose', pointCount(-s.result.loss))
+  impact(
+    solo ? 'jackpot' : 'win',
+    '+' + pointCount(s.result.award),
+    solo ? 'Solo win' : '',
+    at,
+  )
 }
 function brainImpact(s) {
   if (s.coop) {

@@ -121,7 +121,7 @@ assert.equal(all(maya.w, '.tile-3 .wishes i').length, 1)
 await maya.w.send('wish', 9)
 assert.equal(all(maya.w, '.wishes i').length, 1)
 
-// Majority Loses shares the order, never the balances.
+// Majority Loses never shares a tally, or even the order.
 const party = [host, maya, jake]
 await host.w.send('start', { g: 1, settings: { spice: 0 } })
 await Promise.all([maya.sync(), jake.sync(), tv.sync()])
@@ -130,19 +130,15 @@ assert(!tv.$('#brief'))
 await host.w.send('vote', 0)
 for (const p of [host, tv]) {
   await p.sync()
-  assert(p.w.eval('r.standings.every((s) => s.rank === 1 && s.score === null)'))
+  assert.equal(p.w.eval('r.standings'), null)
 }
 assert(!host.$('.ranks'))
 await maya.w.send('vote', 1)
 await jake.w.send('vote', 1)
 await Promise.all([host.sync(), maya.sync(), tv.sync()])
-assert.deepEqual(
-  Array.from(host.w.eval('r.standings.map((s) => s.rank)')),
-  [1, 2, 2],
-)
-assert.match(host.$('.ranks li').textContent, /Eric/)
-assert(!host.$('.ranks').textContent.includes('$'))
-assert(tv.$('.board') && !tv.$('.board').textContent.includes('$'))
+assert.equal(host.w.eval('r.standings'), null)
+assert(!host.$('.ranks') && !tv.$('.board'))
+assert.equal(host.w.eval('r.score[0]'), 2)
 assert(!tv.$('.finish button'))
 await host.w.send('next')
 host.w.closeBrief()
@@ -154,7 +150,6 @@ await jake.w.send('poll')
 await jake.w.send('vote', 1)
 await host.sync()
 assert(host.w.eval('r.before === undefined'))
-assert.match(host.$('.ranks').textContent, /[▲▼]/)
 
 // Reactions reach other phones once, with a limit, and never redraw the game.
 await maya.sync()
@@ -180,6 +175,28 @@ host.button('Leave room').click()
 assert.match(host.$('#modal').textContent, /Nobody else can start/)
 host.button('Stay').click()
 host.w.roomMenu()
+assert(host.button('Finish game'), 'A started vote offers the final tally')
+await host.w.send('lobby')
+await host.w.send('start', { g: 4, settings: { spice: 0 } })
+await Promise.all([maya.sync(), jake.sync(), tv.sync()])
+await host.w.send('answer', 'same')
+await maya.w.send('answer', 'same')
+await jake.w.send('answer', 'other')
+await Promise.all([host.sync(), tv.sync()])
+assert.deepEqual(
+  Array.from(host.w.eval('r.standings.map((s) => s.rank)')),
+  [1, 1, 3],
+)
+assert(!/[▲▼]/.test(host.$('.ranks').textContent), 'Nothing to compare yet')
+assert.equal(all(tv.w, '.board li').length, 3)
+await host.w.send('next')
+await Promise.all([maya.sync(), jake.sync()])
+await host.w.send('answer', 'alone')
+await maya.w.send('answer', 'pair')
+await jake.w.send('answer', 'pair')
+await host.sync()
+assert.match(host.$('.ranks').textContent, /Maya\$600.*Eric\$300▼1.*Jake\$300▲1/)
+host.w.roomMenu()
 host.button('End game').click()
 assert.match(host.$('#modal').textContent, /scores are cleared/)
 host.button('End game').click()
@@ -191,7 +208,7 @@ host.w.eval(
   `r = { ...r, g: 3, names: ['A', 'A · B'], log: ['A · Rotated +1', 'A · B · Private peek', 'A · Rotated +1'] }`,
 )
 assert.match(host.w.moveLog(), /<b>A<\/b> Rotated \+1 ×2/)
-assert.equal(host.w.points(1), '1 pt')
+assert.equal(host.w.eval('pointCount(1)'), '1 pt')
 host.w
   .eval(`r = { g: 2, session: 'q', end: false, names: ['A', 'B'], standings: [{ rank: 1, was: 1, score: 500 }, { rank: 1, was: 1, score: 500 }] }; landedSpin = null; standings()
 r = { ...r, standings: [{ rank: 2, was: 1, score: 500 }, { rank: 1, was: 1, score: 900 }] }; landedSpin = {}`)

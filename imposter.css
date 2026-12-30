@@ -1,10 +1,55 @@
-/* The speckles are decoration. The hidden card contains no role text. */
+/* The patterned back contains no role text. Only the print rubs off. */
 .mode-0 .roleCard {
+  --corner-ink: #bea3ff;
   overflow: hidden;
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  border-color: #100f1a;
+  border-radius: 18px;
+  background: #372458;
+  color: #fff1cf;
+  box-shadow:
+    inset 0 0 0 2px #bea3ff,
+    0 4px #7755ae,
+    0 6px #100f1a;
+}
+.mode-0 .roleCard.faceUp {
+  --corner-ink: #372458;
+  background: #fff1cf;
+  color: #100f1a;
+  border-color: #100f1a;
+  box-shadow:
+    inset 0 0 0 2px #c89f68,
+    0 4px #c89f68,
+    0 6px #100f1a;
+}
+.mode-0 .roleCard::before,
+.mode-0 .roleCard::after {
+  content: '';
+  width: 21px;
+  height: 16px;
+  pointer-events: none;
+  background: var(--corner-ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M1 11Q11 -2 23 11Q13 22 1 11Z M12 4V1M6 5L4 2M18 5L20 2' fill='none' stroke='black' stroke-width='2'/%3E%3Ccircle cx='12' cy='11' r='3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.mode-0 .roleCard::after {
+  transform: rotate(180deg);
+}
+.mode-0 .roleCard strong {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.mode-0 .roleCard:not(.faceUp) strong {
+  text-shadow: 2px 2px #100f1a;
+}
+.mode-0 .roleCard:not(.faceUp) .roleIcon {
+  filter: drop-shadow(0 3px 0 #100f1a);
+}
+.mode-0 .roleCard:not(.faceUp) > span:last-child {
+  color: #e1d3ff;
 }
 .mode-0 .roleCard:not(.faceUp) {
   touch-action: pinch-zoom;
@@ -19,36 +64,35 @@
   border-radius: inherit;
 }
 .cardDust {
+  --print-inset: 6px;
   z-index: -1;
-  background: radial-gradient(
-    ellipse at center,
-    transparent 22%,
-    #8650cd59 100%
-  );
+  inset: var(--print-inset);
+  border-radius: 11px;
+  background: radial-gradient(ellipse at center, transparent 27%, #160d30 100%);
 }
 .cardDust::before,
 .cardDust::after {
   content: '';
-  background:
-    radial-gradient(circle at 28% 76%, #fffefa 1px, transparent 1.4px) 0 0 /
-      16px 14px,
-    radial-gradient(circle at 66% 20%, #7747c5 0.8px, transparent 1.2px) 0 0 /
-      11px 15px,
-    radial-gradient(circle at 43% 46%, #fff6d9 1.4px, transparent 2px) 0 0 /
-      36px 31px;
-  opacity: 0.6;
-  mask-image: radial-gradient(ellipse at center, transparent 25%, #000 92%);
+  background: repeating-linear-gradient(
+    45deg,
+    #bea3ff 0 1px,
+    transparent 1px 10px
+  );
+  opacity: 0.26;
+  mask-image: radial-gradient(ellipse at center, transparent 34%, #000 91%);
 }
 .cardDust::after {
-  transform: rotate(180deg);
-  background-size:
-    15px 11px,
-    21px 16px,
-    31px 38px;
+  transform: scaleX(-1);
+  background:
+    radial-gradient(#bea3ff 1px, transparent 1.4px) 0 0 / 7px 7px,
+    repeating-linear-gradient(45deg, #bea3ff 0 1px, transparent 1px 10px);
 }
 .rubbing .cardDust {
+  /* Touch coordinates start at the outer edge of the card's 3px border. */
+  --print-offset: calc(var(--print-inset) + 3px);
   mask-image: radial-gradient(
-    circle at var(--dust-x) var(--dust-y),
+    circle at calc(var(--dust-x) - var(--print-offset))
+      calc(var(--dust-y) - var(--print-offset)),
     transparent var(--dust-radius),
     #000 calc(var(--dust-radius) + 35px)
   );
@@ -127,7 +171,7 @@
   height: 23px;
 }
 #passPlay:checked {
-  background: var(--lime);
+  background: var(--signal);
 }
 #passPlay:checked::before {
   background: var(--bg);

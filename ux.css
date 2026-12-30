@@ -1,26 +1,3 @@
-/* Six equal tiles: two columns on a phone, three on anything wider. */
-.home .grid,
-.lobby .grid {
-  grid-auto-rows: 1fr;
-}
-.grid .tile {
-  height: clamp(84px, 17.5dvh, 160px);
-}
-.tile-4 {
-  --tilt: 4deg;
-}
-.tile-5 {
-  --tilt: -7deg;
-}
-.tile .tileText small {
-  font-size: 12px;
-}
-.lobby .tile .tileText small {
-  display: none;
-}
-.lobby .tile {
-  height: clamp(74px, 13.5dvh, 130px);
-}
 .tile.wished {
   outline: 4px solid var(--paper);
   outline-offset: -4px;
@@ -40,30 +17,6 @@
   color: #191822;
   font: 700 12px/21px DM;
 }
-@media (min-width: 650px) {
-  .home .grid,
-  .lobby .grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .grid .tile {
-    padding-left: 16px;
-  }
-  .grid .tile strong {
-    font-size: 31px;
-  }
-}
-@media (max-height: 440px) and (orientation: landscape) {
-  .home .grid .tile {
-    height: 28dvh;
-  }
-  .lobby .grid .tile {
-    height: 56px;
-  }
-  .grid .tile strong {
-    font-size: 22px;
-  }
-}
-
 #toast {
   top: calc(8px + env(safe-area-inset-top));
   z-index: 60;
@@ -168,14 +121,6 @@ button.danger {
   gap: 8px;
   width: min(100%, 510px);
   margin: 6px auto 0;
-}
-.dock .finish {
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-}
-.game.mode-1 {
-  grid-template-rows: 40px var(--card-height) 70px;
 }
 .ranks {
   position: relative;
@@ -285,27 +230,6 @@ button.danger {
 .voteTimer.hurry .timeTrack i {
   background: #ff5f56 !important;
 }
-/* Short names keep their money beside them. Long ones get a second line. */
-.cylinder .seat > span {
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: 5px;
-  border-radius: 11px;
-  max-width: 128%;
-  line-height: 1.15;
-}
-.seat span em {
-  max-width: 100%;
-  overflow: hidden;
-  font-style: normal;
-  text-overflow: ellipsis;
-}
-.seat span i {
-  font-style: normal;
-}
-.mode-3.ended .legend {
-  display: none;
-}
 .brainRow strong span {
   opacity: 0.5;
 }
@@ -331,17 +255,6 @@ button.danger {
     }
   }
 }
-@media (orientation: portrait), (min-height: 571px) {
-  .game.mode-2:has(.spinWheel) {
-    --wheel-size: min(100%, 390px, 47dvh, calc(100dvh - 398px));
-  }
-  .mode-3 .chamber {
-    width: min(100%, 405px, 44dvh);
-  }
-  .mode-3.ended .chamber {
-    width: min(100%, 405px, 41dvh);
-  }
-}
 @media (max-height: 700px) {
   .ended + .dock .reactions {
     display: none;
@@ -365,27 +278,10 @@ button.danger {
     display: none;
   }
 }
-@media (max-height: 540px) {
-  .game.mode-1 {
-    grid-template-rows: 32px var(--card-height) 54px;
-  }
-}
-@media (max-height: 440px) and (orientation: landscape) {
-  .game.mode-1 {
-    --card-height: min(40dvh, calc(100dvh - 206px));
-    grid-template-rows: 30px var(--card-height) 28px;
-  }
-  .mode-3.ended .chamber {
-    width: min(100%, 66dvh);
-  }
-}
 @media (max-height: 570px) and (orientation: landscape) {
   .reactions,
   .ranks {
     display: none;
-  }
-  .dock .finish {
-    min-height: 44px;
   }
   .lobby .player small,
   .lobby h3 {
@@ -622,31 +518,20 @@ button.danger {
   font-size: 3vh;
 }
 
-body:has(.game) header {
-  background: none;
-}
-/* Each game lights the room in its own colour. The gradient is sized by the
-   root element, which has no height of its own because body is fixed. */
-html {
-  height: 100%;
-}
-body:has(.game) {
-  background:
-    radial-gradient(
-      120% 62% at 50% 0,
-      color-mix(in srgb, var(--glow) 24%, transparent),
-      transparent
-    ),
-    radial-gradient(#ffffff0b 1px, transparent 1.3px) 0 0/15px 15px,
-    var(--bg);
-}
 @media (max-height: 740px) {
-  .dock:not(:has(.finish)) .ranks {
+  .dock .ranks {
     display: none;
   }
 }
+.roundInfo .ownChamber.clear {
+  color: #64e4bf;
+}
+.roundInfo .ownChamber.danger {
+  color: #ff8173;
+}
+/* Leave room for the live standings under The Wheel. */
 @media (min-height: 741px) {
-  .game.mode-2:has(.spinWheel) {
+  body:not(.tv) .game.mode-2:has(.spinWheel) {
     --wheel-size: min(100%, 390px, 47dvh, calc(100dvh - 460px));
   }
 }

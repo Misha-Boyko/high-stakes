@@ -44,6 +44,8 @@ function wheelOutcome(state, spin) {
   const seat = spin.player ?? state.names.indexOf(spin.name)
   const actor = seat === state.me && !state.sharedWheel ? 'You' : spin.name
   const kind = state.wheelKinds[spin.k]
+  if (spin.penalty)
+    return wheelCopy(actor + ' · ' + spin.penalty.title + ' · Optional', spin.s)
   const challenge = { dare: 'Dare', wild: 'Wild', forfeit: 'Penalty' }[kind]
   if (challenge)
     return wheelCopy(actor + ' landed on ' + challenge + ' · Optional', spin.s)
@@ -72,6 +74,13 @@ function wheelOutcome(state, spin) {
 function previewWedge(index) {
   if (r?.g !== 2 || landedSpin || r.end || actionLock || !r.wheel[index]) return
   $('.wheelInfo').classList.remove('outcomeCopy')
+  if (r.wheelKinds[index] === 'forfeit' && r.penalty) {
+    $('.wheelInfo').innerHTML = wheelCopy(
+      r.penalty.title + ' · Optional',
+      r.penalty.text,
+    )
+    return
+  }
   $('.wheelInfo').innerHTML = wheelCopy(
     wheelLabels(r.wheel, r.wheelKinds)[index] + ' · If you land here',
     wheelMessage(r.wheel[index], r.spinsLeft <= r.names.length),
@@ -185,7 +194,13 @@ function wheel() {
   const items = landedSpin?.before ?? r.wheel
   return (
     top +
-    disc(items, landedSpin?.k, r.wheelKinds, r.spin?.k) +
+    disc(
+      items,
+      landedSpin?.k,
+      r.wheelKinds,
+      r.spin?.k,
+      landedSpin?.penalty ?? r.penalty,
+    ) +
     `<div class="wheelInfo${landedSpin || latest ? ' outcomeCopy' : ''}" role="status">${info}</div><div class="row wheelActions">${controls}</div>`
   )
 }

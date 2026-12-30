@@ -131,7 +131,7 @@ dialog.zachScene[open] {
   visibility: hidden;
 }
 .snack:focus-visible {
-  outline-color: var(--lime);
+  outline-color: var(--signal);
 }
 .snack:active {
   cursor: grabbing;
@@ -153,7 +153,7 @@ dialog.zachScene[open] {
   opacity: 0;
 }
 .zachScene.fed #feedHint {
-  color: var(--lime);
+  color: var(--signal);
 }
 @media (max-height: 480px) {
   dialog.zachScene[open] {
