@@ -1,12 +1,12 @@
 // The sector labels remain fixed to their centers, independent of disc rotation.
-function wheelLabels(items, kinds = []) {
+function wheelLabels(items, kinds = [], penalty = null) {
   const titles = {
     '+$200': '+$200',
     '−$100': '−$100',
     'Swap scores with the next player': 'SWAP',
     'Extra pass': '+1 PASS',
     'Jackpot +$400': '$400',
-    forfeit: 'PENALTY',
+    forfeit: penalty?.label ?? 'PENALTY',
     dare: 'DARE',
     wild: 'WILD',
   }
@@ -20,7 +20,13 @@ function wheelGlyph(name) {
     return '<rect x="-8" y="-5" width="16" height="10" rx="2" fill="#fff9ec"/><circle r="2.8" fill="currentColor"/><path d="M-5.4 0h.2M5.4 0h-.2"/>'
   if (name === 'SWAP')
     return '<path d="M-7 -2.8H7L3 -6.5M7 2.8H-7L-3 6.5" stroke-width="2.6"/>'
-  if (name === 'PENALTY')
+  if (name === 'PRAISE')
+    return '<path d="M0 6C-2 4-8 0-8-4C-8-8-3-9 0-5C3-9 8-8 8-4C8 0 2 4 0 6Z" fill="#ff958a"/>'
+  if (name === 'MIRROR')
+    return '<ellipse cy="-2.5" rx="5.4" ry="5.8" fill="#fff9ec"/><path d="M-2 -2l2 -2M0 3.5V7" stroke-width="2.1"/>'
+  if (name === 'DOUBLE')
+    return '<path d="M-9-5L-2-4L-4 5L-9 4ZM9-5L2-4L4 5L9 4Z" fill="#fff9ec"/><path d="M-8 0L-3 1M8 0L3 1M0-7V-5"/>'
+  if (name === 'SIP TAX' || name === 'PENALTY')
     return '<path d="M-5 -3H5L4 6H-4Z" fill="#fff9ec"/><path d="M-6 -3H6M0 -3L2 -7H5M-3 1H3"/>'
   if (name.includes('PASS'))
     return '<path d="M-7 -5L0 0L-7 5ZM0 -5L7 0L0 5Z" fill="currentColor"/>'
@@ -29,10 +35,10 @@ function wheelGlyph(name) {
   return '<path d="M0 -7L2 -2L7 0L2 2L0 7L-2 2L-7 0L-2 -2Z" fill="#fff9ec"/><path d="M6 -6V-3M4.5 -4.5H7.5"/>'
 }
 
-function disc(items, landed = -1, kinds, resting = 0) {
+function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
   const n = items.length
   if (!n) return ''
-  const labels = wheelLabels(items, kinds)
+  const labels = wheelLabels(items, kinds, penalty)
   const step = 360 / n
   const size = n <= 3 ? 1.26 : n <= 6 ? 1.1 : n <= 8 ? 1 : 0.7
   const polar = (degrees, radius) => [
@@ -55,7 +61,7 @@ function disc(items, landed = -1, kinds, resting = 0) {
     '−$100': 1,
     SWAP: 2,
     '+1 PASS': 3,
-    PENALTY: 4,
+    forfeit: 4,
     DARE: 5,
     WILD: 6,
     $400: 7,
@@ -63,7 +69,7 @@ function disc(items, landed = -1, kinds, resting = 0) {
   const wedges = labels
     .map((name, j) => {
       const angle = (j - start) * step
-      const color = palette[tones[name]]
+      const color = palette[tones[kinds[j] === 'forfeit' ? 'forfeit' : name]]
       const shape =
         n === 1
           ? circle(100, 100, 90, color)

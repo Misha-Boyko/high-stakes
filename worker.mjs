@@ -10,15 +10,24 @@ const wheelEffects = [
   'Jackpot +$400',
 ]
 const forfeits = [
-  'Take a ginger shot or a sip of water.',
-  'Do a snow jump in place. Stick the landing.',
-  'Make a toast with any drink.',
-  'Sip like a villain celebrating a master plan.',
-  'Invent a handshake with your neighbor.',
-  'Pose for a terrible album cover.',
-  'Give your drink a five-word review.',
-  'Take a water break like a halftime MVP.',
+  { label: 'SIP TAX', title: 'Sip Tax', text: 'Take three sips.' },
+  {
+    label: 'PRAISE',
+    title: 'Compliment Circle',
+    text: 'Compliment every guy without laughing or take two sips.',
+  },
+  {
+    label: 'MIRROR',
+    title: 'Mirror',
+    text: 'Pick a guy. Until your next turn, if either of you drinks, both sip.',
+  },
+  {
+    label: 'DOUBLE',
+    title: 'Double Trouble',
+    text: 'Take two sips. Pick someone to take two with you.',
+  },
 ]
+const penaltyFor = (text) => forfeits.find((card) => card.text === text) ?? null
 const silentForfeits = [
   'Raise a silent toast with any drink.',
   'Take a sip of water in slow motion.',
@@ -49,8 +58,17 @@ const quietWheel = (r) => r.p.length === 2 && !r.practice
 function drawPrompt(r, kind, ordered = false) {
   const available = (text) => !r.wheel.includes(text)
   if (kind === 'forfeit') {
-    const pool = (quietWheel(r) ? silentForfeits : forfeits).filter(available)
-    return ordered ? pool[0] : pick(pool)
+    if (quietWheel(r)) {
+      const pool = silentForfeits.filter(available)
+      return ordered ? pool[0] : pick(pool)
+    }
+    // Deal all four before refilling. A refill can't repeat the last card.
+    if (!r.penaltyDeck?.length)
+      r.penaltyDeck = forfeits.map((card) => card.text)
+    const pool = r.penaltyDeck.filter(available)
+    const prompt = ordered ? pool[0] : pick(pool)
+    r.penaltyDeck.splice(r.penaltyDeck.indexOf(prompt), 1)
+    return prompt
   }
   const pool = quietWheel(r) ? silentChallenges : challenges
   // The two cards on display must stay distinct even across a deck refill.
@@ -295,7 +313,8 @@ function move(r, i, a, x) {
       }
       r.spinsLeft--
       const kind = r.wheelKinds[k]
-      let result = s
+      const penalty = kind === 'forfeit' && penaltyFor(s)
+      let result = penalty ? penalty.title + ' · Optional · ' + s : s
       if (kind) r.wheel[k] = drawPrompt(r, kind)
       else if (s === 'Swap scores with the next player')
         [r.score[i], r.score[j]] = [r.score[j], r.score[i]]
@@ -423,6 +442,7 @@ function view(r, i) {
     votes,
     deck,
     challengeDeck,
+    penaltyDeck,
     used,
     pending,
     solo,
@@ -451,7 +471,13 @@ function view(r, i) {
     }
   }
   if (r.g === 1 || r.g === 2) s.serverTime = Date.now()
-  if (r.g === 2) s.passCost = passCost
+  if (r.g === 2) {
+    s.passCost = passCost
+    s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
+    // The wheel has already drawn a replacement when viewers get the spin.
+    // Keep the card that actually landed attached to that spin.
+    if (r.spin) s.spin = { ...r.spin, penalty: penaltyFor(r.spin.s) }
+  }
   if (r.g === 1) {
     s.score = r.score.map((v, j) => (j === i ? v : null))
   }
@@ -578,6 +604,11 @@ export default {
         i = r.p.findIndex((t) => t.key === key)
       }
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
+      if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
+        // Older rooms keep the same positions, balances and turns.
+        const slot = r.wheelKinds.indexOf('forfeit')
+        if (slot >= 0) r.wheel[slot] = drawPrompt(r, 'forfeit', true)
+      }
       if (r.quickPair && (a === 'tv' || (i < 0 && a !== 'pair')))
         return fail('Use the two-player link to join.')
       if (r.quickPair && a === 'pair') {

@@ -171,8 +171,15 @@ const host = { w, $, wait }
 const alex = makePhone()
 const sam = makePhone()
 const party = [host, alex, sam]
+const penalties = {
+  'SIP TAX': 'Sip Tax',
+  PRAISE: 'Compliment Circle',
+  MIRROR: 'Mirror',
+  DOUBLE: 'Double Trouble',
+}
 function wheelDesign(phone) {
-  const { wheel, wheelKinds } = phone.w.eval('r')
+  const { wheel, wheelKinds, penalty, spin, names, practice } =
+    phone.w.eval('r')
   assert.equal(wheel.length, 8)
   assert.equal(new Set(wheel).size, 8)
   assert.deepEqual(Array.from(wheelKinds).filter(Boolean).sort(), [
@@ -183,11 +190,37 @@ function wheelDesign(phone) {
   assert.equal(wheelKinds.filter((kind) => kind === null).length, 5)
   const wedges = phone.w.document.querySelectorAll('.spinWheel .wedge')
   assert.equal(wedges.length, 8)
-  return Array.from(wedges, (wedge) => [
-    wedge.dataset.slice,
-    wedge.querySelector('.wheelLabel text').textContent,
-    wedge.firstElementChild.getAttribute('fill'),
-  ])
+  const slot = wheelKinds.indexOf('forfeit')
+  assert(!('penaltyDeck' in phone.w.eval('r')))
+  if (names.length === 2 && !practice) assert.equal(penalty, null)
+  else {
+    assert(Object.hasOwn(penalties, penalty.label))
+    assert.equal(penalty.title, penalties[penalty.label])
+    assert.equal(penalty.text, wheel[slot])
+  }
+  return Array.from(wedges, (wedge, i) => {
+    assert.equal(Number(wedge.dataset.slice), i)
+    let label = wedge.querySelector('.wheelLabel text').textContent
+    const color = wedge.firstElementChild.getAttribute('fill')
+    assert.match(color, /^#[0-9a-f]{6}$/i)
+    if (i === slot) {
+      // Keep the just-landed card under the pointer until the handoff.
+      const card = wedge.classList.contains('landed') ? spin.penalty : penalty
+      assert.equal(label, card?.label ?? 'PENALTY')
+      label = 'forfeit'
+    }
+    return [i, label, color]
+  })
+}
+function checkPenaltyResult(phone, card) {
+  const { spin, penalty } = phone.w.eval('r')
+  assert.deepEqual(spin.penalty, card)
+  assert.equal(spin.s, card.text)
+  assert.notEqual(penalty.label, card.label)
+  const result = phone.$('.wheelInfo').textContent
+  assert(result.includes(card.title))
+  assert(result.includes(card.text))
+  assert(result.includes('Optional'))
 }
 function previewSlice(phone, slot) {
   phone
@@ -199,9 +232,15 @@ async function spinWheel(phone, design, pass = false, slot = null) {
   const before = w.eval('r')
   assert.equal(before.turn, before.me)
   assert.deepEqual(wheelDesign(phone), design)
-  const preview = before.wheelKinds.findIndex(Boolean)
+  const preview = slot ?? before.wheelKinds.indexOf('forfeit')
   previewSlice(phone, preview)
-  assert($('.wheelInfo').textContent.includes(before.wheel[preview]))
+  const previewCopy = $('.wheelInfo').textContent
+  if (before.wheelKinds[preview])
+    assert(previewCopy.includes(before.wheel[preview]))
+  if (before.wheelKinds[preview] === 'forfeit' && before.penalty) {
+    assert(previewCopy.includes(before.penalty.title))
+    assert(previewCopy.includes('Optional'))
+  }
   const button = $(
     pass ? '.wheelActions button:nth-child(2)' : '.wheelActions .primary',
   )
@@ -233,6 +272,8 @@ async function spinWheel(phone, design, pass = false, slot = null) {
     else assert.equal(after.wheel[i], before.wheel[i])
   }
   assert.deepEqual(wheelDesign(phone), design)
+  if (before.wheelKinds[spin.k] === 'forfeit' && before.penalty)
+    checkPenaltyResult(phone, before.penalty)
   if (!after.practice && !after.sharedWheel) {
     assert.equal($('.wheelContinue'), null)
     assert(!$('.wheelActions .primary'))
@@ -267,7 +308,7 @@ async function repeatWheel(phone, design) {
   assert.deepEqual(wheelDesign(phone), design)
 }
 async function sync(phone) {
-  assert(await phone.w.send('poll'))
+  assert(await phone.w.send(phone.w.eval('display') ? 'tv' : 'poll'))
   await phone.wait()
 }
 w.localStorage.nick = 'Jack'
@@ -403,6 +444,36 @@ sam.w.localStorage.nick = 'Sam'
 assert(await sam.w.send('join', null, code))
 await sync(host)
 assert.equal(w.eval('r.names.join()'), 'Jack,Alex,Sam')
+async function watchGroupPenalty() {
+  assert(await w.send('start', { g: 2 }))
+  const tv = makePhone('?tv=' + code)
+  try {
+    await Promise.all([sync(alex), sync(sam), tv.wait()])
+    const before = w.eval('r')
+    const design = wheelDesign(host)
+    const slot = before.wheelKinds.indexOf('forfeit')
+    await spinWheel(host, design, false, slot)
+    for (const screen of [alex, sam, tv]) {
+      await sync(screen)
+      assert.deepEqual(wheelDesign(screen), design)
+      checkPenaltyResult(screen, before.penalty)
+      assert(screen.$('.wheelInfo').textContent.includes('Jack'))
+      screen.w.eval('serverOffset += 4300')
+      screen.w.tick()
+      await screen.wait()
+      assert.equal(screen.$('.wedge.landed'), null)
+      assert.deepEqual(wheelDesign(screen), design)
+      checkPenaltyResult(screen, before.penalty)
+    }
+  } finally {
+    tv.w.close()
+  }
+  assert(await w.send('lobby'))
+}
+await watchGroupPenalty()
+console.log(
+  'Group phones and TV kept the landed penalty while the next card refreshed',
+)
 assert(await w.send('start', { g: 3 }))
 await Promise.all([alex, sam].map(sync))
 assert.equal(w.eval('r.g'), 3)
@@ -989,8 +1060,17 @@ async function testPracticeLauncher() {
           const design = wheelDesign(phone)
           assert.equal(w.eval('r.spinsLeft'), 8)
           const canPass = w.eval('r.score[0] >= r.passCost')
-          for (let i = 0; i < 8; i++)
-            await spinWheel(phone, design, i === 0 && canPass)
+          const labels = new Set()
+          for (let i = 0; i < 8; i++) {
+            const forcePenalty = round === 1 && i < 4
+            const slot = forcePenalty
+              ? w.eval("r.wheelKinds.indexOf('forfeit')")
+              : null
+            if (forcePenalty) labels.add(w.eval('r.penalty.label'))
+            await spinWheel(phone, design, i === 0 && canPass, slot)
+          }
+          if (round === 1)
+            assert.deepEqual(labels, new Set(Object.keys(penalties)))
           await repeatWheel(phone, design)
           continue
         } else {
