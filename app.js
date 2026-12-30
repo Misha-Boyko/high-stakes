@@ -449,7 +449,7 @@ const tips = [
   ],
   [
     'Two chambers are loaded. Score a point for staying clear. With contracts on, score another if your target gets hit.',
-    'Your name shows your action points. Tap a chamber to peek, reveal or swap. Rotate moves all chambers clockwise.',
+    'Make one move per turn. No skipping. Reveal one chamber to everyone, peek privately, swap two players’ chambers or rotate right by one or two seats.',
     'The center counts players out of action points. At 3/3 the chambers are revealed and the round ends.',
   ],
   [
@@ -502,6 +502,7 @@ function send(a, x, code = r?.code) {
     name: localStorage.nick || 'You',
     session: r?.session,
     round: r?.round,
+    moveIndex: r?.g === 3 && protect ? r.log.length : undefined,
   }
   pending++
   let job = queue

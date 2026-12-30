@@ -433,7 +433,8 @@ for (const phone of [host, alex, host]) {
   await sync(phone)
   assert(phone.$('.current.mineSeat'))
   assert.equal(phone.$('.hub b').textContent, '0/1')
-  phone.$('.moves .primary').click()
+  phone.$('.moveStart + .row .move-rotate').click()
+  assert.match(phone.$('.movePrompt').textContent, /Rotate right/)
   assert.match(phone.$('.move-double').textContent, /3 pts/)
   phone.$('.move-double').click()
   await phone.wait()
@@ -500,7 +501,24 @@ w.editRules(3)
 assert.equal($('#credits option').textContent, '6')
 assert.doesNotMatch($('#modal').textContent, /\$/)
 w.closeM()
-assert.match($('.movePrompt').textContent, /Tap a chamber/)
+assert.match($('.movePrompt').textContent, /Choose one move/)
+assert.equal(w.document.querySelectorAll('.moves .row button').length, 4)
+for (const [move, prompt] of [
+  ['show', 'Public reveal'],
+  ['peek', 'Private peek'],
+  ['rotate', 'Rotate right'],
+  ['swap', 'Swap'],
+]) {
+  $('.move-' + move).click()
+  assert($('.movePrompt').textContent.includes(prompt))
+  if (move === 'swap') {
+    $('.seat').click()
+    assert.match($('.moves').textContent, /second chamber/)
+  }
+  $('.movePrompt button').click()
+  assert.equal(w.eval('r.log.length'), 0)
+  assert.equal(w.eval('r.credit[r.me]'), 6)
+}
 assert.doesNotMatch($('style').textContent, /animation[^;{}]*\binfinite\b/)
 $('#chat').click()
 $('.threadRow').click()
@@ -587,7 +605,7 @@ assert.match($('.move-swap').textContent, /4 pts/)
 assert.equal($('.seat.sel'), firstSeat)
 assert.equal($('.cylinder'), cylinder)
 $('.move-swap').click()
-assert.match($('.movePrompt').textContent, /second chamber/)
+assert.match($('.moves').textContent, /second chamber/)
 w.document.querySelectorAll('.seat')[1].click()
 assert.match($('.move-swap').textContent, /Confirm swap/)
 assert.equal(w.document.querySelectorAll('.seat.sel').length, 2)
@@ -663,7 +681,7 @@ for (let round = 1; round <= 5; round++) {
       assert.match($('.movePrompt').textContent, loaded ? /Loaded/ : /Clear/)
       $('.movePrompt button').click()
     }
-    player.$('.moves .primary').click()
+    player.$('.moveStart + .row .move-rotate').click()
     assert.equal(player.$('.cylinder'), board)
     player.$('.move-rotate').click()
     await player.wait()
@@ -741,28 +759,42 @@ for (let round = 1; round <= 5; round++) {
   assert($('.voteSplit'))
   checkMyPoints(host)
   checkMyPoints(alex)
+  assert(alex.$('.sendSips').disabled && alex.$('.sendShot').disabled)
+  assert.equal($('.sendSips').disabled, false)
+  assert.equal($('.sendShot').disabled, w.eval('r.score[r.me]') < 5)
+  assert.match($('.sendSips').textContent, /1 pt each/)
+  assert.match($('.sendShot').textContent, /5 pts/)
   if (round === 1 || round === 3) {
     assert.equal(w.eval('r.score[0]'), round === 1 ? 2 : 5)
-    $('.usePoints').click()
+    $(round === 1 ? '.sendSips' : '.sendShot').click()
     checkMyPoints(host, '.pickerSummary')
-    assert($('.giveSip').disabled)
+    const confirm = $('#drinkPicker button')
+    assert(confirm.disabled)
+    if (round === 3) {
+      $('#drinkPicker input[value="2"]').click()
+      assert.equal(confirm.textContent, 'Send shot · 5 pts')
+    }
     $('#drinkPicker input[value="1"]').click()
-    assert(!$('.giveSip').disabled)
-    assert.equal($('.giveShot').disabled, round === 1)
-    $(round === 1 ? '.giveSip' : '.giveShot').click()
+    assert.equal(
+      w.document.querySelectorAll('#drinkPicker input:checked').length,
+      1,
+    )
+    assert(!confirm.disabled)
+    confirm.click()
     await wait()
     const kind = round === 1 ? 'Sip' : 'Shot'
     assert($('.drinkSent').textContent.startsWith(kind))
     assert.equal(w.eval('r.score[0]'), round === 1 ? 1 : 0)
     checkMyPoints(host)
     if (round === 1) {
-      assert.equal($('.usePoints').textContent, 'Send more')
-      $('.usePoints').click()
+      assert.match($('.sendSips').textContent, /Send more/)
+      assert(!$('.sendShot'))
+      $('.sendSips').click()
       assert.equal($('#drinkPicker input[value="1"]'), null)
       assert($('#drinkPicker input[value="2"]'))
-      assert($('.giveShot').hidden)
+      assert(!$('.giveShot'))
       w.closeM()
-    } else assert(!$('.usePoints'))
+    } else assert(!$('.sendSips, .sendShot'))
     await sync(alex)
     assert(alex.$('.drinkOffer b').textContent.startsWith(kind))
     assert.equal(
@@ -778,23 +810,23 @@ for (let round = 1; round <= 5; round++) {
     }
   }
   if (round === 4) {
-    $('.usePoints').click()
+    $('.sendSips').click()
     const targets = Array.from(
       w.document.querySelectorAll('#drinkPicker input'),
     )
     assert.equal(targets.length, 2)
     for (const target of targets) target.click()
     assert.equal($('.giveSip').textContent, 'Send 2 sips · 2 pts')
-    assert($('.giveShot').hidden)
+    assert(!$('.giveShot'))
     targets[0].click()
-    assert(!$('.giveShot').hidden)
+    assert.equal($('.giveSip').textContent, 'Send sip · 1 pt')
     targets[0].click()
     $('.giveSip').click()
     await wait()
     assert.equal($('.drinkSent').textContent, '2 sips sent')
     assert.equal(w.eval('r.score[0]'), 0)
     checkMyPoints(host)
-    assert(!$('.usePoints'))
+    assert(!$('.sendSips, .sendShot'))
     for (const phone of [alex, sam]) {
       await sync(phone)
       assert.match(phone.$('.drinkOffer b').textContent, /^Sip/)
@@ -821,7 +853,7 @@ for (let round = 1; round <= 5; round++) {
 }
 assert.equal(w.eval('r.over'), true)
 assert.equal($('.drinkTotals').textContent, '0 shots1 sip')
-assert.equal($('.usePoints'), null)
+assert.equal($('.sendSips, .sendShot'), null)
 for (const phone of [alex, sam]) {
   await sync(phone)
   assert.equal(phone.$('.drinkTotals').textContent, '1 shot0 sips')
@@ -1309,7 +1341,7 @@ async function testPracticeLauncher() {
         } else {
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))
-            await tap('.moves .primary')
+            await tap('.moveStart + .row .move-rotate')
             await tap('.move-rotate')
           }
           assert(w.eval('r.result.hits.length') > 0)

@@ -245,12 +245,6 @@
 .mode-3 .moves {
   width: 100%;
 }
-.mode-3 .moves:has(.moveStart) {
-  display: flex;
-  gap: clamp(12px, 5cqw, 24px);
-  align-items: center;
-  justify-content: center;
-}
 .mode-3 .movePrompt {
   display: grid;
   position: relative;
@@ -268,9 +262,6 @@
   text-overflow: ellipsis;
 }
 .mode-3 .moves .moveStart p {
-  display: flex;
-  gap: 0.45em;
-  align-items: center;
   max-width: none;
   color: var(--paper);
 }
@@ -312,21 +303,22 @@
   font-size: 0.88em;
   margin-left: 0.22em;
 }
-.mode-3 .moveStart + .row .primary {
-  min-width: 0;
-  padding: 0 clamp(12px, 5cqw, 24px);
-  min-height: 44px;
-  height: 46px;
-  font-size: clamp(14px, 4.5cqw, 18px);
-  background: #233b37;
-  color: var(--accent);
-  border: 1px solid #91edca55;
+.mode-3 .moves .moveStart + .row {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 0.78fr 1fr;
+  gap: clamp(4px, 1.6cqw, 8px);
 }
-.mode-3 .swapSource {
-  color: #ffe09c;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.mode-3 .moveStart + .row button small {
+  color: inherit;
+  font-size: clamp(11px, 3.25cqw, 14px);
+  opacity: 0.9;
+}
+.mode-3 .moves .row:has(.toBoard) {
+  font-size: clamp(13px, 4.1cqw, 17px);
+}
+.mode-3 .moves .row :is(.move-rotate, .move-double) {
+  background: #293a55;
+  color: #b8dcff;
 }
 .mode-3 .moves .row .move-peek {
   background: #3d3357;
@@ -390,15 +382,11 @@
     align-self: end;
     font-size: clamp(15px, 2vw, 20px);
   }
-  .mode-3 .moves:has(.moveStart) {
-    flex-direction: column;
-    gap: clamp(4px, 1.2dvh, 14px);
-  }
   .mode-3 .moves .moveStart p {
-    flex-direction: row-reverse;
     font-size: clamp(16px, 6.2cqw, 28px);
   }
   .mode-3 .toBoard {
+    order: -1;
     transform: rotate(90deg);
   }
   .mode-3 .roundInfo,
@@ -422,10 +410,6 @@
   .mode-3 .movePrompt {
     height: 58px;
   }
-  .mode-3 .moveStart + .row .primary {
-    height: 52px;
-    padding: 0 32px;
-  }
 }
 @media (orientation: landscape) and (max-width: 740px) {
   .game.mode-3 {
@@ -443,7 +427,19 @@
   .mode-3 .moves .moveCost {
     display: block;
   }
-  .mode-3 .moves .row button small {
+  .mode-3 .moves :not(.moveStart) + .row button small {
     display: none;
+  }
+}
+@container (width < 275px) {
+  .mode-3 .moves .moveStart + .row {
+    grid-template-columns: 1fr 1fr;
+    height: 100%;
+  }
+  .mode-3 .moves .moveStart + .row button {
+    min-height: 42px;
+  }
+  .mode-3 .moves .moveStart {
+    height: 28px;
   }
 }

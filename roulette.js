@@ -1,8 +1,14 @@
 // Keep the board and header mounted while choosing. Replace only the fixed action strip.
 function choose(j) {
   if (actionLock || myAction(r) !== 'move') return
-  if (moveMode === 'swap' && j !== selected[0]) {
-    selected = [selected[0], j]
+  if (moveMode === 'show' || moveMode === 'peek') {
+    selected = [j]
+    return send(moveMode, selected)
+  }
+  if (moveMode === 'swap') {
+    if (!selected.length) selected = [j]
+    else if (j === selected[0]) selected = []
+    else selected = [selected[0], j]
   } else {
     moveMode = ''
     selected = selected[0] === j ? [] : [j]
@@ -71,19 +77,29 @@ function rouletteActions() {
   const arrow = '<span class="toBoard" aria-hidden="true">↓</span>'
   let prompt, buttons
   const cancel = iconBtn('Cancel selection', closeIcon, 'startMove()')
-  if (moveMode === 'rotate') {
-    prompt = 'Rotate clockwise'
+  if (moveMode === 'show' || moveMode === 'peek') {
+    const reveal = moveMode === 'show'
+    prompt = reveal ? 'Public reveal · 1 pt' : 'Private peek · 2 pts'
+    buttons =
+      (reveal
+        ? 'Tap a chamber to show everyone'
+        : 'Tap a chamber. Only you’ll see it') +
+      ' ' +
+      arrow
+  } else if (moveMode === 'rotate') {
+    prompt = 'Rotate right ↻'
     buttons = price('rotate', '1 step', 2) + price('double', '2 steps', 3)
   } else if (moveMode === 'swap') {
-    const ready = selected.length === 2
-    prompt = ready
-      ? selected.map(chamberName).join(' ↔ ')
-      : 'Tap a second chamber ' + arrow
-    buttons = ready
-      ? price('swap', 'Confirm swap', 4)
-      : '<small class="swapSource">Swap · ' +
-        chamberName(selected[0]) +
-        ' · 4 pts</small>'
+    if (selected.length === 2) {
+      prompt = selected.map(chamberName).join(' ↔ ')
+      buttons = price('swap', 'Confirm swap', 4)
+    } else {
+      prompt = 'Swap · 4 pts'
+      buttons =
+        (selected.length ? 'Tap a second chamber' : 'Tap the first chamber') +
+        ' ' +
+        arrow
+    }
   } else if (selected.length) {
     const j = selected[0]
     const known = r.public[j] ?? r.private?.[j]
@@ -94,15 +110,23 @@ function rouletteActions() {
           ? 'Your chamber'
           : chamberName(j) + '’s chamber'
     buttons =
-      price('peek', 'Peek', 2, 'Only you') +
       price('show', 'Reveal', 1, 'Everyone') +
+      price('peek', 'Peek', 2, 'Only you') +
       price('swap', 'Swap', 4, 'Pick another', "startMove('swap')")
   } else {
-    prompt = 'Tap a chamber ' + arrow
+    prompt = 'Choose one move'
+    const option = (mode, label, cost, note) =>
+      btn(
+        `${label}<small>${note || pointCount(cost)}</small>`,
+        `startMove('${mode}')`,
+        'move-' + mode,
+        cost > budget,
+      )
     buttons =
-      budget >= 2
-        ? primary('Rotate ↻', "startMove('rotate')")
-        : '<small>Reveal · 1 pt</small>'
+      option('show', 'Reveal', 1, 'Public · 1 pt') +
+      option('peek', 'Peek', 2, 'Private · 2 pts') +
+      option('swap', 'Swap', 4) +
+      option('rotate', 'Rotate ↻', 2, '2–3 pts')
   }
   const choosing = selected.length || moveMode
   return `<div class="movePrompt${choosing ? '' : ' moveStart'}"><p role="status">${prompt}</p>${choosing ? cancel : ''}</div><div class="row">${buttons}</div>`
