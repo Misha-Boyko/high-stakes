@@ -2,7 +2,7 @@ const allCategories = '__CATEGORY_LIST__'
 let openRole = false,
   handoff = ''
 function optionRow(label, id, values, current) {
-  const money = ['credits', 'stake', 'goal'].includes(id)
+  const money = ['credits', 'goal'].includes(id)
   return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${money ? cash(n) : n}</option>`).join('')}</select></label>`
 }
 // One setting covers every game with written prompts.
@@ -120,9 +120,8 @@ function editRules(g, task = 'save') {
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`
   } else if (g === 1) {
     content =
-      '<small>Vote in secret. The smaller group splits the pot. Miss the timer and your balance stays the same.</small>' +
+      '<small>Win alone for 3 points, in a pair for 2 each or in a trio for 1 each. Send a sip for 1 point or a shot for 5. Always optional.</small>' +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
-      optionRow('At stake', 'stake', [50, 100, 200], options.stake ?? 100) +
       spiceRow(options.spice)
   } else if (g === 2) {
     content =

@@ -101,7 +101,7 @@ for (let g of [0, 1, 2, 3]) {
   if (g === 1) for (let j = 0; j < 7; j++) s = await send('vote', +(j === 0), j)
   if (g === 1) {
     assert.equal(s.score[0], null)
-    assert.equal((await send('poll')).score[0], 1600)
+    assert.equal((await send('poll')).score[0], 3)
   }
   if (g == 2) for (let j = 0; j < 8; j++) s = await send('spin', null, s.turn)
   if (g == 3) {
@@ -111,6 +111,99 @@ for (let g of [0, 1, 2, 3]) {
   }
   assert(s.end)
   await send('lobby')
+}
+// Spend real round winnings. Exercise the same session and round checks as
+// the phones, including a drink that arrives just before the host advances.
+{
+  let state = await send('start', { g: 1 })
+  const balance = async (i) => (await send('poll', null, i)).score[i]
+  const action = (i, a, x, extra = {}) =>
+    post({
+      code,
+      key: keys[i],
+      session: state.session,
+      round: state.round,
+      a,
+      x,
+      ...extra,
+    })
+  const give = (i, to, cost, extra) =>
+    action(i, 'giveDrink', { to, cost }, extra)
+  const vote = async (count) => {
+    for (let i = 0; i < 7; i++) state = await send('vote', +(i < count), i)
+    assert(state.end)
+  }
+  assert.equal(await balance(0), 0)
+  await vote(1)
+  assert.equal(await balance(0), 3)
+  assert.equal(await balance(1), 0)
+  await give(0, 1, 5)
+  assert.equal(await balance(0), 3)
+  state = await send('next')
+  await give(0, 1, 1)
+  assert.equal(await balance(0), 3, 'No spending while voting')
+  await vote(2)
+  assert.equal(await balance(0), 5)
+  assert.equal(await balance(1), 2)
+  for (const target of [-1, 0, 7, 1.5, '2', null]) await give(0, target, 1)
+  for (const price of [-1, 0, 2, '1', null]) await give(0, 2, price)
+  await give(0, 2, 1, { round: 1 })
+  await give(0, 2, 1, { session: 'old' })
+  await give(0, 2, 1, { round: undefined })
+  await give(0, 2, 1, { session: undefined })
+  assert.equal(await balance(0), 5)
+  const shot = await give(0, 2, 5)
+  assert.deepEqual(shot.sentDrink, { to: 2, cost: 5 })
+  assert.equal(await balance(0), 0)
+  const offer = { from: 0, cost: 5, round: 2 }
+  assert.deepEqual((await send('poll', null, 2)).incomingDrink, offer)
+  for (const other of [await send('poll', null, 4), await send('tv')]) {
+    assert(!other.drinks && !other.incomingDrink && !other.sentDrink)
+    assert.equal(other.score[0], null)
+  }
+  state = await send('next')
+  await vote(3)
+  assert.equal(await balance(0), 1)
+  assert.equal(await balance(1), 3)
+  assert.equal(await balance(2), 1)
+  await give(1, 2, 1)
+  await action(2, 'clearDrink', 1)
+  assert.deepEqual((await send('poll', null, 2)).incomingDrink, offer)
+  assert.equal(await balance(1), 3, 'A pending drink cannot be replaced')
+  await action(2, 'clearDrink', 2)
+  assert(!(await send('poll', null, 2)).incomingDrink)
+  assert.equal(await balance(2), 1, 'Passing costs nothing')
+  const sip = await give(1, 3, 1)
+  assert.deepEqual(sip.sentDrink, { to: 3, cost: 1 })
+  assert.equal(await balance(1), 2)
+  await action(3, 'clearDrink', 3)
+  await give(1, 4, 1)
+  await give(0, 3, 1)
+  assert.equal(await balance(1), 2, 'No second send this round')
+  assert.equal(
+    await balance(0),
+    1,
+    'No second drink for a recipient who passed',
+  )
+  state = await send('next')
+  await vote(7)
+  assert.equal(await balance(0), 1, 'Unanimous votes do not pay')
+  await send('next')
+  for (let i = 0; i < 6; i++) await send('vote', i % 2, i)
+  const row = db.prepare('SELECT data FROM rooms WHERE code=?').get(code)
+  const timed = { ...JSON.parse(row.data), voteDeadline: Date.now() - 1 }
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+    JSON.stringify(timed),
+    code,
+  )
+  assert((await send('poll')).end)
+  assert.equal(await balance(0), 1, 'A tie does not pay')
+  assert.equal(await balance(1), 2)
+  assert.equal(await balance(6), 0)
+  await send('lobby')
+  console.log(
+    'Majority points, private sips, shots, passes and duplicate protection passed',
+  )
 }
 await send('create')
 await send('join', null, 1)
