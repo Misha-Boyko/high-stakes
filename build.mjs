@@ -5,6 +5,8 @@ import {
   mkdirSync,
 } from 'node:fs'
 const file = (p) => read(p, 'utf8')
+// Windows checkouts may use CRLF. A stray \r would end up inside the prompts.
+const lines = (p) => file(p).trim().split(/\r?\n/)
 let page = file('index.html').replace('/*QR*/', () =>
   file('node_modules/qrcode-generator/dist/qrcode.js'),
 )
@@ -16,6 +18,7 @@ page = page
       'zach.css',
       'roulette.css',
       'majority.css',
+      'brain.css',
       'wheel.css',
       'imposter.css',
       'chat.css',
@@ -31,6 +34,7 @@ page = page
       'chat.js',
       'party.js',
       'majority.js',
+      'brain.js',
       'roulette.js',
       'wheel-art.js',
       'wheel.js',
@@ -84,18 +88,34 @@ const words = JSON.parse(file('words.json'))
 page = page.replace("'__CATEGORY_LIST__'", () =>
   JSON.stringify(Object.keys(words)),
 )
-const challenges = file('challenges').trim().split('\n')
+const challenges = lines('challenges')
+const spicyChallenges = lines('challenges-spicy')
+const qs = [
+  ...lines('questions').map((text) => [text, false]),
+  ...lines('questions-spicy').map((text) => [text, true]),
+]
+// Each cue keeps a few likely answers for the guests in solo practice.
+const readCues = (name, spicy) =>
+  lines(name).map((line) => {
+    const [cue, words] = line.split('|')
+    return [cue, spicy, words.split(' ')]
+  })
+const cues = [...readCues('cues', false), ...readCues('cues-spicy', true)]
 mkdirSync('dist/server', { recursive: true })
 write(
   'dist/server/index.js',
   'const challenges=' +
     JSON.stringify(challenges) +
+    ',spicyChallenges=' +
+    JSON.stringify(spicyChallenges) +
+    ',cues=' +
+    JSON.stringify(cues) +
     ',page=' +
     JSON.stringify(page) +
     ',words=' +
     file('words.json') +
     ',qs=' +
-    JSON.stringify(file('questions').trim().split('\n')) +
+    JSON.stringify(qs) +
     ';\n' +
     file('worker.mjs'),
 )

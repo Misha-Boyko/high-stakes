@@ -116,9 +116,9 @@ await send('create')
 await send('join', null, 1)
 await send('join', null, 2)
 const challenges = new Set(
-  readFileSync('challenges', 'utf8').trim().split('\n'),
+  readFileSync('challenges', 'utf8').trim().split(/\r?\n/),
 )
-let s = await send('start', { g: 2 })
+let s = await send('start', { g: 2, settings: { spice: 0 } })
 const kinds = s.wheelKinds
 assert.deepEqual(kinds.filter(Boolean).sort(), ['dare', 'forfeit', 'wild'])
 for (const effect of [
@@ -224,12 +224,100 @@ for (const player of [1, 2]) {
 }
 assert.equal((await send('spin', null, 2)).lastPass, null)
 console.log('Paid passes enforce the fee, remaining passes, and turn ownership')
-let dilemmas = readFileSync('questions', 'utf8').trim().split('\n')
-assert.equal(new Set(dilemmas).size, 120)
+let dilemmas = readFileSync('questions', 'utf8').trim().split(/\r?\n/)
+assert.equal(new Set(dilemmas).size, dilemmas.length)
+const dirty = readFileSync('questions-spicy', 'utf8').trim().split(/\r?\n/)
+assert.equal(new Set([...dilemmas, ...dirty]).size, 187)
 assert(
-  dilemmas.every(
+  [...dilemmas, ...dirty].every(
     (q) =>
       q.split('|').length === 2 && q.split('|').every((x) => x.trim().length),
   ),
 )
-console.log('40 unique challenges over twenty wheels and 120 dilemmas passed')
+console.log('40 unique challenges over twenty wheels and 187 dilemmas passed')
+// The Humor setting applies to Majority Loses and The Wheel from the next round.
+{
+  const load = () => JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
+  const spicyDares = new Set(readFileSync('challenges-spicy', 'utf8').trim().split(/\r?\n/))
+  await send('lobby')
+  for (const [spice, pack] of [[0, dilemmas], [2, dirty]]) {
+    s = await send('start', { g: 1, settings: { spice } })
+    const drawn = new Set()
+    for (let k = 0; k < pack.length; k++) {
+      if (k) s = await send('next')
+      assert(pack.includes(s.q.join('|')))
+      drawn.add(s.q.join('|'))
+      for (let j = 0; j < 3; j++) await send('vote', 0, j)
+    }
+    assert.equal(drawn.size, pack.length, 'No repeats before a pack runs out')
+    await send('lobby')
+  }
+  const dares = () => s.wheel.filter((_, k) => ['dare', 'wild'].includes(s.wheelKinds[k]))
+  const lap = async () => { while (!s.end) s = await send('spin', null, s.turn) }
+  s = await send('start', { g: 2, settings: { spice: 2 } })
+  assert(dares().every((t) => spicyDares.has(t)))
+  await lap()
+  await send('rules', { spice: 0 })
+  s = await send('next')
+  assert(dares().every((t) => challenges.has(t)), 'Dirty dares leave a clean board')
+  assert.equal(new Set(s.wheel).size, 8)
+  for (let k = 0; k < 30; k++) {
+    await lap()
+    if (k === 0) await send('rules', { spice: 1 })
+    s = await send('next')
+    assert.equal(new Set(s.wheel).size, 8)
+    assert(dares().every((t) => challenges.has(t) || spicyDares.has(t)))
+  }
+  assert(JSON.stringify(load().deck).length < 1000)
+  // A room saved before the packs changed holds text in its deck.
+  await send('lobby')
+  const old = { ...load(), deck: ['Old|Card'] }
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(old), code)
+  s = await send('start', { g: 1 })
+  assert.equal(s.q.length, 2)
+}
+console.log('Clean, mixed and dirty humor passed')
+// Requests the app never sends get an error status and leave rooms alone.
+async function post(body) {
+  const res = await worker.fetch(
+    new Request('https://demo/', {
+      method: 'POST',
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+    }),
+    env,
+  )
+  return { status: res.status, ...(await res.json()) }
+}
+for (const bad of ['', '{', 'null', '[]', '7', '"poll"'])
+  assert.equal((await post(bad)).status, 400, bad)
+assert.equal((await post({ a: 'poll', x: 'x'.repeat(20000) })).status, 413)
+const revision = () =>
+  db.prepare('SELECT rev FROM rooms WHERE code=?').get(code).rev
+const rev = revision()
+for (const a of ['zzz', undefined, null, {}, 'toString'])
+  assert.equal((await post({ a, code, key: keys[0] })).status, 400)
+assert.equal(revision(), rev)
+const missing = await post({ a: 'poll', code: 'NOPE1', key: keys[0] })
+assert.equal(missing.status, 200)
+assert.match(missing.error, /expired/)
+// A taken room code is drawn again and the first room is left untouched.
+{
+  const random = Math.random
+  const draws = [...Array(10).fill(0.1), ...Array(5).fill(0.9)]
+  try {
+    Math.random = () => draws.shift() ?? 0.1
+    const first = await post({ a: 'create', key: keys[0], name: 'first' })
+    const second = await post({ a: 'create', key: keys[1], name: 'second' })
+    assert.notEqual(first.code, second.code)
+    const kept = await post({ a: 'poll', code: first.code, key: keys[0] })
+    assert.deepEqual(kept.names, ['first'])
+    // Every draw is taken now, so give up politely.
+    const full = await post({ a: 'create', key: keys[2], name: 'third' })
+    assert.equal(full.status, 200)
+    assert.match(full.error, /Try again/)
+  } finally {
+    Math.random = random
+  }
+}
+console.log('Malformed requests, unknown actions and room code collisions passed')

@@ -34,6 +34,10 @@ function art(g) {
             circle(100, 100, 20, cream) +
             circle(100, 100, 9, ink) +
             '<path d="M80 10H120L100 50Z" fill="#ff625c"/>'
+          : g === 4
+            ? '<path fill="#ff9fc4" d="M12 176Q2 98 56 96Q106 98 98 176Z"/><path fill="#94eacb" d="M102 176Q94 98 144 96Q198 98 188 176Z"/><path d="M36 128V135M66 128V135M134 128V135M164 128V135M41 151Q52 160 63 151M137 151Q148 160 159 151" fill="none"/><path fill="#fff6df" d="M62 74Q36 70 44 46Q46 22 74 27Q90 6 114 20Q142 12 150 36Q172 52 148 70Q130 84 100 77Q80 84 62 74Z"/><path d="M75 57H125" stroke-width="8"/>' +
+              circle(62, 87, 4, cream) +
+              circle(138, 87, 4, cream)
           : circle(100, 109, 80, ink) +
             circle(100, 100, 80, cream) +
             circle(100, 100, 69, '#514971') +
@@ -57,8 +61,7 @@ function art(g) {
       ink +
       '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">' +
       a +
-      rot(77, star) +
-      rot(258, star) +
+      (g === 4 ? '' : rot(77, star) + rot(258, star)) +
       '</g>',
   )
 }

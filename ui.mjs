@@ -165,7 +165,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 4)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 5)
 // Each phone owns a different session and uses the real worker and room.
 const host = { w, $, wait }
 const alex = makePhone()
@@ -965,7 +965,7 @@ async function testPracticeLauncher() {
   }
   try {
     for (const game of [0, 1, 2, 3]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 4)
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 5)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)
