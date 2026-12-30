@@ -166,7 +166,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 6)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 7)
 assert.equal($('.tile-5 strong').textContent, 'Wavelength')
 assert.equal($('.tile-4 svg').getAttribute('viewBox'), '0 0 280 200')
 // Each phone owns a different session and uses the real worker and room.
@@ -1279,7 +1279,7 @@ async function testPracticeLauncher() {
   }
   try {
     for (const game of [0, 1, 2, 3, 4, 5]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 6)
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 7)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)

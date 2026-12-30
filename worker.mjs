@@ -371,6 +371,8 @@ function rulesFor(r, input = {}) {
         ? 0
         : 1,
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
+    driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
+    talkSeconds: [10, 20, 40].includes(v.talkSeconds) ? v.talkSeconds : 20,
   }
 }
 function deal(r) {
@@ -442,6 +444,7 @@ function next(r) {
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
   if (r.g === 5) dealScale(r)
+  if (r.g === 6) setupAgent(r)
   if (r.g == 1) {
     // Unseen offers survive a fast host. Cleared offers block a second
     // assignment until the next round, then leave the room state.
@@ -777,7 +780,8 @@ function view(r, i) {
       if (r.contracts) s.target = curse[i]
     }
   }
-  if ([1, 2, 4].includes(r.g)) s.serverTime = Date.now()
+  if (r.g === 6) agentView(r, i, s)
+  if ([1, 2, 4, 6].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -844,6 +848,7 @@ const actions = new Set([
   'giveDrink',
   'clearDrink',
   'answer',
+  'agent',
   'wish',
   'react',
   'guess',
@@ -936,7 +941,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4, 5].includes(x?.g))
+        if (![0, 1, 2, 3, 4, 5, 6].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
@@ -1024,16 +1029,17 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        (r.g === 1 || r.g === 4) &&
+        [1, 4, 6].includes(r.g) &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
-        if (r.g === 4) settleAnswers(r)
+        if (r.g === 6) agentAdvance(r)
+        else if (r.g === 4) settleAnswers(r)
         else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
-        if (['poll', 'tv', 'vote', 'answer'].includes(a))
+        if (['poll', 'tv', 'vote', 'answer', 'agent'].includes(a))
           return Response.json(view(r, a === 'tv' ? -1 : i))
         row.rev++
       }
@@ -1161,7 +1167,11 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (a === 'start' && r.g === -1 && [0, 1, 2, 3, 4, 5].includes(x?.g)) {
+        if (
+          a === 'start' &&
+          r.g === -1 &&
+          [0, 1, 2, 3, 4, 5, 6].includes(x?.g)
+        ) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -1176,6 +1186,8 @@ export default {
               )
             start(r, 0, settings)
           } else {
+            if (x.g === 6 && r.p.length < 4)
+              return fail('At least four players are needed.')
             if (r.p.length < (x.g === 1 ? 3 : 2))
               return fail(
                 x.g === 1
@@ -1203,9 +1215,10 @@ export default {
         a === 'wish' &&
         r.g === -1 &&
         !r.imposterLobby &&
-        [-1, 0, 1, 2, 3, 4, 5].includes(x)
+        [-1, 0, 1, 2, 3, 4, 5, 6].includes(x)
       )
         r.wishes = { ...r.wishes, [i]: r.wishes?.[i] === x ? null : x }
+      if (a === 'agent') agentMove(r, i, x)
       if (a === 'react') {
         const mine = r.reacts?.filter((m) => m.i === i).at(-1)
         // Drop extra taps before they cost a write.
@@ -1230,6 +1243,8 @@ export default {
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
         if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
+        if (r.g === 6 && !r.end)
+          return fail('Say it out loud. Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')
         let body = x.body.trim().slice(0, 220)

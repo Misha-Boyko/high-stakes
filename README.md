@@ -4,7 +4,7 @@
 
 # High Stakes
 
-Six browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
+Seven browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,6 +14,7 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
+| Double Agent   | 4–7     | Two crews race through quick skill jobs to drill a vault. A mole chokes on purpose. Win the race and name your mole. |
 
 In the lobby, guests tap a game to vote for it and the host picks. Open the room menu and choose **Invite or open TV** to put the room code, the game and the standings on a big screen.
 
@@ -26,11 +27,13 @@ npm ci
 npm run dev
 ```
 
-Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+Open [the lobby](http://127.0.0.1:5173/) or [try all seven games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
 
 [Try Wavelength solo](http://127.0.0.1:5173/?play=solo&game=wavelength). This High Stakes variant includes 100 original scales in `wavelength.json`. In solo play you get a written clue. In a room, the clue giver rotates each round and says an example that fits their target without naming the number. Each other player drags the slider and locks in one guess. The target and guesses appear together once everyone has locked in.
 
 Guesses within 5, 15, or 25 of the target earn 3, 2, or 1 points respectively. The clue giver earns the rounded average. Two players share a score. If someone drops out, the leader can choose **Reveal guesses early** from the menu once a guess is in and the leader has finished their part. Missed guesses earn zero and don't affect the average.
+
+[Try Double Agent solo](http://127.0.0.1:5173/?play=solo&game=agent). Everyone warms up on four jobs before roles are dealt, so honest scores are on record. In each of six jobs a captain picks a Driller, whose score counts extra. The deepest crew wins $300 each, naming your mole pays $200 and a wrong name costs $100. A mole earns $600 if their crew loses and most of it didn't name them. With 4 or 5 players a crew might have no mole. The jobs, scoring and payouts are at the top of `agent.mjs`.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. Drafts stay on your phone. After the reveal, the host can tap two answers to count them as a match or undo the merges.
 

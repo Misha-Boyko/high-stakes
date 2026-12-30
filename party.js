@@ -151,6 +151,8 @@ function editRules(g, task = 'save') {
             [1000, 1500, 2500],
             options.goal ?? 1500,
           ))
+  } else if (g === 6) {
+    content = agentRules(options)
   } else {
     content =
       (r.names.length === 2

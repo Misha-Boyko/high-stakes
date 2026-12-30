@@ -344,6 +344,19 @@ header:has(.homeShortcut) .icon:last-child {
   }
 }
 
+.tile-6 {
+  --base: #1f3320;
+  --tint: #4d8a34;
+  --tilt: 4deg;
+}
+/* An odd last cover fills its row, as a slightly shorter banner. */
+.grid {
+  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
+}
+.tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 /* The smaller covers stack their lettering under the art on phones. */
 @media (max-width: 650px) and (min-height: 511px) {
   .home {
@@ -398,6 +411,17 @@ header:has(.homeShortcut) .icon:last-child {
   .tileText {
     width: 100%;
     text-align: center;
+  }
+  .tile:last-child:nth-child(odd) {
+    flex-direction: row;
+    gap: 14px;
+  }
+  .tile:last-child:nth-child(odd) svg {
+    width: auto;
+    height: 88%;
+  }
+  .tile:last-child:nth-child(odd) .tileText {
+    width: auto;
   }
   .tile strong {
     font-size: min(8vw, 4.35dvh, 38px);
@@ -543,6 +567,10 @@ header:has(.homeShortcut) .icon:last-child {
 @media (min-width: 651px), (max-height: 510px) {
   .grid .tile.tile-5 strong {
     font-size: min(9.3cqw, 32cqh, 49px);
+    white-space: nowrap;
+  }
+  .grid .tile.tile-1 strong {
+    font-size: min(7.8cqw, 38cqh, 49px);
     white-space: nowrap;
   }
 }

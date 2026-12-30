@@ -373,4 +373,5 @@ function momentImpact(old, s) {
   if (s.g === 1) majorityImpact(s)
   if (s.g === 4) brainImpact(s)
   if (s.g === 5) spotImpact(s)
+  if (s.g === 6) agentImpact(s)
 }

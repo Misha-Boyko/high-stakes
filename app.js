@@ -9,8 +9,9 @@ const names = [
     'Roulette',
     'Same Brain',
     'Wavelength',
+    'Double Agent',
   ],
-  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff', '#ff9cc7'],
+  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff', '#ff9cc7', '#b4e36b'],
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
@@ -20,6 +21,7 @@ const modes = [
   'Dodge the hit',
   'Think alike',
   'Tune in',
+  'Blame bad luck',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -90,7 +92,7 @@ function panel(title, content) {
 function grid() {
   // Guests see the same tiles, but a tap votes instead of starting a game.
   const voting = r && r.me !== 0
-  const order = [3, 0, 1, 2, 4, 5]
+  const order = [3, 0, 1, 2, 4, 5, 6]
   return (
     '<div class="grid">' +
     (preferredGame < 0 || !r
@@ -102,14 +104,17 @@ function grid() {
           r &&
           r.names.length < 3 &&
           (g === 1 || (g === 0 && !r.rules?.passPlay))
-        const subtitle = needsThird
+        const needsFour = r && r.names.length < 4 && g === 6
+        const subtitle = needsFour
+          ? '4+ players'
+          : needsThird
           ? '3+ players'
           : r && g === 0
             ? 'Out loud'
             : modes[g]
         const mine = voting && r.wishes?.[r.me] === g
         const action = voting ? `send('wish',${g})` : `pickGame(${g})`
-        return `<button ${needsThird ? 'disabled' : ''} class="tile tile-${g}${mine ? ' wished' : ''}" ${voting ? `aria-pressed="${mine}"` : ''} style="--c:${colors[g]}" onclick="${action}">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span>${wishTags(g)}</button>`
+        return `<button ${needsThird || needsFour ? 'disabled' : ''} class="tile tile-${g}${mine ? ' wished' : ''}" ${voting ? `aria-pressed="${mine}"` : ''} style="--c:${colors[g]}" onclick="${action}">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span>${wishTags(g)}</button>`
       })
       .join('') +
     '</div>'
@@ -179,7 +184,7 @@ function header() {
         (r.g === 1 ? '/' + Math.max(r.round, r.voteRounds) : '')
   if (r.practice)
     return `<header><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button><div class="title"><h2>${names[r.g]}</h2><small>Solo test · ${roundLabel}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
-  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + roundLabel + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
+  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + roundLabel + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (![4, 6].includes(r.g) || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
 }
 function roomMenu() {
   let playing = r.g >= 0,
@@ -276,7 +281,7 @@ function scoreboard() {
     ids
       .map(
         (j) =>
-          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${r.g === 2 || (r.g === 4 && !r.coop) ? cash(r.score[j]) : pointCount(r.score[j])}</b></div>`,
+          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${[2, 6].includes(r.g) || (r.g === 4 && !r.coop) ? cash(r.score[j]) : pointCount(r.score[j])}</b></div>`,
       )
       .join('') +
     '</div>'
@@ -313,6 +318,7 @@ function myAction(state) {
       ? 'answer'
       : ''
   if (state.g === 0) return ''
+  if (state.g === 6) return agentAction(state)
   if (state.g === 5)
     return state.me === state.turn ? 'clue' : state.guess == null ? 'guess' : ''
   if (state.g === 2 && landedSpin) return ''
@@ -337,6 +343,7 @@ function updateTurn(old) {
     answer: 'Write one word',
     spin: 'Your turn to spin',
     move: 'Your turn',
+    ...agentPrompts,
     clue: 'Give a clue out loud',
     guess: 'Guess the secret spot',
   }[action]
@@ -354,7 +361,7 @@ function render() {
     header() +
     (r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength][r.g]()}${r.end ? finish() : ''}</section>${tvBoard()}<div class="dock">${rankStrip()}${reactionBar()}</div>`)
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, agent][r.g]()}${r.end ? finish() : ''}</section>${tvBoard()}<div class="dock">${rankStrip()}${reactionBar()}</div>`)
   updateBadge()
   updateVoteClock()
   const mine = $('.ranks .own')
@@ -552,6 +559,11 @@ function gameState(s) {
   // A new vote must not replace a choice under someone's finger.
   if (myAction(s) === 'vote') delete game.total
   if (myAction(s) === 'guess') delete game.total
+  // Double Agent counts finished players in place, without a redraw.
+  if (s.g === 6) {
+    delete game.total
+    delete game.locked
+  }
   // Likewise, a rival locking in must not remount a half-written word.
   if (myAction(s) === 'answer') {
     delete game.total
@@ -628,7 +640,7 @@ async function request(payload) {
     )
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
-    if (s.g === 4 && newRound && messenger.open) chatClose()
+    if ([4, 6].includes(s.g) && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.
     const liveWheel = s.g === 2 && !s.practice && !s.sharedWheel
     const watchSpin =
@@ -724,6 +736,7 @@ async function request(payload) {
 }
 function tick() {
   updateVoteClock()
+  agentTick()
   if (!document.hidden) advanceWheel()
   if (pending || document.hidden) return
   if (retryCode) {
@@ -735,7 +748,7 @@ function tick() {
     return
   }
   if (
-    [1, 4].includes(r?.g) &&
+    [1, 4, 6].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline
@@ -744,7 +757,8 @@ function tick() {
     return
   }
   const waitingForSpin = r?.g === 2 && !r.end && !landedSpin && r.turn !== r.me
-  const interval = waitingForSpin ? 450 : 850
+  const liveJob = r?.g === 6 && !r.end
+  const interval = waitingForSpin || liveJob ? 450 : 850
   if (r && !r.practice && !r.sharedWheel && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }
@@ -784,6 +798,7 @@ const url = new URLSearchParams(location.search),
     'roulette',
     'brain',
     'wavelength',
+    'agent',
   ].indexOf(soloTest ? url.get('game') : url.get('play'))
 home()
 if (url.has('tv')) {

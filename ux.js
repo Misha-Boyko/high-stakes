@@ -40,9 +40,10 @@ function surpriseButton() {
   return `<button class="surprise${mine ? ' wished' : ''}" ${voting ? `aria-pressed="${mine}"` : ''} onclick="${voting ? `send('wish',${anyGame})` : 'surpriseMe()'}">${dice}<span>Surprise me</span>${wishTags(anyGame)}</button>`
 }
 function surpriseMe() {
-  // Imposter and Majority Loses need a third player.
-  const needsThird = r && r.names.length < 3 ? [0, 1] : []
-  const games = names.map((_, g) => g).filter((g) => !needsThird.includes(g))
+  // Imposter and Majority Loses need a third player, Double Agent a fourth.
+  const count = r?.names.length ?? 7
+  const tooFew = [...(count < 3 ? [0, 1] : []), ...(count < 4 ? [6] : [])]
+  const games = names.map((_, g) => g).filter((g) => !tooFew.includes(g))
   pickGame(games[Math.floor(Math.random() * games.length)])
 }
 function wishTags(g) {
@@ -144,6 +145,7 @@ const goals = [
   'Don’t be on a loaded chamber when the points run out.',
   'Write what exactly one other person will write.',
   'Land close to the secret spot. The clue is your only hint.',
+  'Out-drill the other crew. Watch for a teammate who chokes on purpose.',
 ]
 let briefTimer
 function showBrief() {

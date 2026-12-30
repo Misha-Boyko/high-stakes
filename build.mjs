@@ -25,6 +25,7 @@ page = page
       'imposter.css',
       'chat.css',
       'ux.css',
+      'agent.css',
     ]
       .map(file)
       .join('\n'),
@@ -41,6 +42,7 @@ page = page
       'majority.js',
       'brain.js',
       'wavelength.js',
+      'agent.js',
       'roulette.js',
       'wheel-art.js',
       'wheel.js',
@@ -125,6 +127,7 @@ write(
     ',qs=' +
     JSON.stringify(qs) +
     ';\n' +
+    file('agent.mjs') +
     file('worker.mjs'),
 )
 cpSync('drizzle', 'dist/server/drizzle', { recursive: true })

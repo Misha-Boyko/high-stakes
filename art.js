@@ -181,6 +181,25 @@ function radioArt() {
   ${glint(27, 42, 1.05)}${glint(179, 166, 0.83, '#ffca55')}`
 }
 
+// One face, two sides: a friendly teammate and the mole under the same hat.
+function agentArt() {
+  return `<g transform="rotate(-4 100 100)">
+    <path fill="#e9dcc0" d="M37 183Q39 143 78 136H122Q161 143 163 183Z"/>
+    <path fill="#4b3a72" d="M100 136H122Q161 143 163 183H100Z"/>
+    <path fill="#ff7963" d="M89 137H111L106 151L114 175L100 184L86 175L94 151Z"/>
+    <path fill="#ffd3a0" d="M55 78H145Q149 137 100 141Q51 137 55 78Z"/>
+    <path fill="#8172b1" d="M100 78H145Q149 137 100 141Z"/>
+    <path fill="#5a4588" d="M59 61L67 22Q100 8 133 22L141 61Q100 48 59 61Z"/>
+    <path d="M63 50Q100 38 137 50" stroke="#ffbd50" stroke-width="9" fill="none"/>
+    <path fill="#46346d" d="M27 70Q100 38 173 70Q169 84 156 85Q100 65 44 85Q31 84 27 70Z"/>
+    ${circle(79, 99, 6, ink)}
+    <path fill="#fffaf0" d="M109 94L133 88Q133 107 119 107Q110 105 109 94Z" stroke-width="4"/>
+    ${circle(121, 98, 3, ink)}
+    <path d="M71 119Q86 130 100 122Q115 113 128 121" fill="none"/>
+  </g>
+  ${glint(30, 40, 1)}${glint(172, 122, 0.85, '#ffca55')}`
+}
+
 function art(g) {
   const illustration = [
     imposterArt,
@@ -189,6 +208,7 @@ function art(g) {
     rouletteArt,
     sameBrainArt,
     radioArt,
+    agentArt,
   ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,
