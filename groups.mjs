@@ -22,7 +22,7 @@ let code,
   round,
   requests = 0,
   errors = 0
-async function play(i, a, x) {
+async function play(i, a, x, moveIndex) {
   requests++
   let res = await worker.fetch(
     new Request('https://demo/', {
@@ -31,6 +31,7 @@ async function play(i, a, x) {
       body: JSON.stringify({
         a,
         x,
+        moveIndex,
         code,
         session,
         round,
@@ -544,13 +545,36 @@ for (let g = 0; g < 5; g++) {
       }
     }
     if (g === 3) {
+      assert.deepEqual(await play(0, 'guestMove', null, 0), s)
       s = await play(0, 'peek', [0])
       assert.equal(typeof s.ownMove.value, 'boolean')
-      assert.equal(s.log[6], s.ownMove.line)
+      assert.deepEqual(s.log, [s.ownMove.line])
+      assert.equal(s.turn, 1)
+      assert.deepEqual(await play(0, 'rotate', []), s)
+      assert.deepEqual(await play(0, 'poll'), s)
       assert(!s.b && !s.known)
-      for (let j = 0; !s.end && j < 6; j++) {
-        assert.equal(s.turn, 0)
-        s = await play(0, 'show', [j])
+      while (!s.end) {
+        const actor = s.turn,
+          before = s.credit,
+          index = s.log.length
+        assert(index < 42)
+        s =
+          actor === 0
+            ? await play(0, 'show', [0], index)
+            : await play(0, 'guestMove', null, index)
+        assert.equal(s.log.length, index + 1)
+        assert(s.credit[actor] < before[actor])
+        for (const seat of seats)
+          if (seat !== actor) assert.equal(s.credit[seat], before[seat])
+        if (actor !== 0) {
+          assert(!s.ownMove && !s.known && !s.b)
+          assert.deepEqual(await play(0, 'guestMove', null, index), s)
+        }
+        if (!s.end) {
+          let next = (actor + 1) % seats.length
+          while (!s.credit[next]) next = (next + 1) % seats.length
+          assert.equal(s.turn, next)
+        }
       }
       assert.equal(s.result.hits.length, 2)
       assert.equal(s.result.contracts.length, 7)

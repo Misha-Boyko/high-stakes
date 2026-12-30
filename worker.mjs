@@ -653,7 +653,7 @@ function move(r, i, a, x) {
     if (r.practice && i === 0) {
       r.ownMove = { line }
       if (a === 'peek' || a === 'show') r.ownMove.value = r.b[u]
-    }
+    } else delete r.ownMove
     r.log.unshift(line)
     r.credit[i] -= cost
     if (r.credit.filter((c) => !c).length >= (n === 2 ? 1 : 3)) {
@@ -672,37 +672,34 @@ function move(r, i, a, x) {
       } while (!r.credit[r.turn])
   }
 }
-// Guests act only from their own inspections and the public board. Each
-// move spends at least one credit, even after the owner has run out.
-function playGuests(r) {
+// Resolve just the highlighted seat. Never run a whole lap in one request.
+function playGuest(r) {
   const seats = indices(r.p)
-  while (!r.end && r.turn !== 0) {
-    const i = r.turn,
-      cash = r.credit[i],
-      n = seats.length
-    const known = r.public.map((v, j) => v ?? r.known[i][j])
-    const hidden = seats.filter((j) => known[j] == null)
-    const safe = seats.filter((j) => known[j] === false && i !== j)
-    const target = r.contracts ? r.curse[i] : null
-    const left = known[(i + n - 1) % n]
-    if (cash === 1) {
-      move(r, i, 'show', [pick(hidden.length ? hidden : seats)])
-    } else if (known[i] == null) {
-      move(r, i, 'peek', [i])
-    } else if (known[i]) {
-      if (cash >= 4 && (safe.length || hidden.length)) {
-        const pool = safe.length ? safe : hidden
-        move(r, i, 'swap', [i, pool.includes(target) ? target : pick(pool)])
-      } else if (cash >= 3 && left && known[(i + n - 2) % n] !== true) {
-        move(r, i, 'double')
-      } else move(r, i, 'rotate')
-    } else if (hidden.length) {
-      move(r, i, 'show', [hidden.includes(target) ? target : pick(hidden)])
-    } else if (cash >= 4 && target != null && !known[target]) {
-      move(r, i, 'swap', [target, known.indexOf(true)])
-    } else if (left === false) move(r, i, 'rotate')
-    else move(r, i, 'show', [known.indexOf(true)])
-  }
+  const i = r.turn,
+    cash = r.credit[i],
+    n = seats.length
+  const known = r.public.map((v, j) => v ?? r.known[i][j])
+  const hidden = seats.filter((j) => known[j] == null)
+  const safe = seats.filter((j) => known[j] === false && i !== j)
+  const target = r.contracts ? r.curse[i] : null
+  const left = known[(i + n - 1) % n]
+  if (cash === 1) {
+    move(r, i, 'show', [pick(hidden.length ? hidden : seats)])
+  } else if (known[i] == null) {
+    move(r, i, 'peek', [i])
+  } else if (known[i]) {
+    if (cash >= 4 && (safe.length || hidden.length)) {
+      const pool = safe.length ? safe : hidden
+      move(r, i, 'swap', [i, pool.includes(target) ? target : pick(pool)])
+    } else if (cash >= 3 && left && known[(i + n - 2) % n] !== true) {
+      move(r, i, 'double')
+    } else move(r, i, 'rotate')
+  } else if (hidden.length) {
+    move(r, i, 'show', [hidden.includes(target) ? target : pick(hidden)])
+  } else if (cash >= 4 && target != null && !known[target]) {
+    move(r, i, 'swap', [target, known.indexOf(true)])
+  } else if (left === false) move(r, i, 'rotate')
+  else move(r, i, 'show', [known.indexOf(true)])
 }
 function message(r, to, i, body) {
   r.msg.push({ to, i, body, at: Date.now(), id: crypto.randomUUID() })
@@ -835,6 +832,7 @@ const actions = new Set([
   'rotate',
   'double',
   'swap',
+  'guestMove',
   'spin',
   'pass',
 ])
@@ -1049,6 +1047,24 @@ export default {
         return fail('Game changed. Reopen the room.')
       if (round && r.round !== round && a !== 'poll' && a !== 'chat')
         return Response.json(view(r, i))
+      if (a === 'guestMove') {
+        // Retrying the same turn, even from another tab, must not play
+        // the next seat. A poll is always read-only.
+        if (
+          !r.practice ||
+          r.g !== 3 ||
+          i !== 0 ||
+          r.end ||
+          r.turn === 0 ||
+          session !== r.session ||
+          round !== r.round ||
+          input.moveIndex !== r.log.length
+        )
+          return Response.json(view(r, i))
+        playGuest(r)
+        if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
+        continue
+      }
       if (a === 'giveDrink' || a === 'clearDrink') {
         if (r.g !== 1 || session !== r.session || round !== r.round)
           return fail('This round has ended.')
@@ -1201,7 +1217,6 @@ export default {
           return Response.json(view(r, i))
         move(r, r.sharedWheel ? r.turn : i, a, x)
       }
-      if (r.practice && r.g === 3) playGuests(r)
       if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
     }
     return fail('Busy room. Try again.')

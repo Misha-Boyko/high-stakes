@@ -616,7 +616,7 @@ async function request(payload) {
     const liveWheel = s.g === 2 && !s.practice && !s.sharedWheel
     const watchSpin =
       liveWheel && (newRound || s.spin?.id !== old?.spin?.id) && isLiveSpin(s)
-    const ownMove = [
+    const animatedMove = [
       'spin',
       'pass',
       'show',
@@ -624,6 +624,7 @@ async function request(payload) {
       'swap',
       'double',
       'rotate',
+      'guestMove',
     ].includes(a)
     if (changed) {
       chatClose()
@@ -631,7 +632,7 @@ async function request(payload) {
     } else if (
       newUI &&
       !liveWheel &&
-      (ownMove || a === 'vote') &&
+      (animatedMove || a === 'vote') &&
       !messenger.open &&
       !modal.open
     )
@@ -655,6 +656,8 @@ async function request(payload) {
     if (newRound) handoff = ''
     if (newRound || s.cursor !== old?.cursor || s.end) openRole = false
     r = s
+    // Count from the visible handoff, after the previous move's animation.
+    if (s.practice && s.g === 3 && s.turn !== s.me) lastPoll = Date.now()
     if (s.g === 5 && !newUI && $('.spotCount'))
       $('.spotCount').textContent = spotCount()
     if (newUI) {
@@ -700,6 +703,10 @@ function tick() {
   if (pending || document.hidden) return
   if (retryCode) {
     if (Date.now() >= retryAt) send(display ? 'tv' : 'poll', null, retryCode)
+    return
+  }
+  if (r?.practice && r.g === 3 && !r.end && r.turn !== r.me) {
+    if (!modal.open && Date.now() - lastPoll >= 800) send('guestMove')
     return
   }
   if (

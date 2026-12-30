@@ -1360,6 +1360,22 @@ async function testPracticeLauncher() {
             assert($('.current.mineSeat'))
             await tap('.moveStart + .row .move-rotate')
             await tap('.move-rotate')
+            while (w.eval('!r.end && r.me !== r.turn')) {
+              assert.equal($('.moves'), null)
+              assert.equal($('button.seat'), null)
+              const seat = w.eval('r.turn')
+              assert.equal($('.seat.current').dataset.index, String(seat))
+              assert($('.turn').textContent.includes(w.eval('r.names[r.turn]')))
+              const length = w.eval('r.log.length')
+              assert(length < 42)
+              w.tick()
+              assert.equal(w.eval('pending'), 0)
+              w.eval('lastPoll -= 1000')
+              w.tick()
+              w.tick()
+              await wait()
+              assert.equal(w.eval('r.log.length'), length + 1)
+            }
           }
           assert(w.eval('r.result.hits.length') > 0)
           checkCartridges(w)
