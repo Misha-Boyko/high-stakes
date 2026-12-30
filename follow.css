@@ -1,0 +1,175 @@
+/* A short seventh cover keeps the existing six covers paired. */
+.grid {
+  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(38px, 0.6fr);
+}
+.grid .tile-6 {
+  --base: #223325;
+  --tint: #517926;
+  --tilt: -8deg;
+  --origin-x: 32%;
+  --origin-y: 50%;
+  grid-column: 1/-1;
+  flex-direction: row;
+  justify-content: center;
+  gap: clamp(8px, 1.8vw, 20px);
+  padding: 0 4px 2px;
+}
+.tile-6 svg {
+  position: static;
+  width: min(22%, 104px);
+  height: 100%;
+  max-height: none;
+}
+.tile-6 .tileText {
+  width: auto;
+}
+.tile-6 .tileText strong {
+  white-space: nowrap;
+  font-size: min(7.5cqw, 59cqh, 44px);
+  transform: rotate(-1deg) skew(-5deg);
+}
+.tile-6 small {
+  display: none;
+}
+header:has(+ .mode-6) h2 {
+  font-size: clamp(18px, 5.6vw, 32px);
+  line-height: 1;
+}
+.game.mode-6 {
+  width: min(100%, 760px);
+  display: grid;
+  gap: clamp(10px, 2.7dvh, 24px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.followBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--accent);
+}
+.followBar span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.followBar svg {
+  width: clamp(30px, 5.8dvh, 50px);
+  flex: none;
+  transform: rotate(-8deg);
+}
+.followBar .voteStatus {
+  display: block;
+  width: 96px;
+  flex: none;
+}
+.followPrompt h3 {
+  font-size: clamp(24px, 5dvh, 46px);
+  line-height: 1.05;
+}
+.followPrompt p {
+  font-size: clamp(14px, 2.3dvh, 18px);
+  margin: 6px auto 0;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.mode-6 .duel {
+  min-height: 0;
+  gap: clamp(10px, 2vw, 22px);
+}
+.mode-6 .duel button {
+  min-height: 0;
+  height: min(40dvh, 350px);
+  max-height: 100%;
+  grid-template-rows: auto auto auto;
+  background: #c6ed76;
+  font-size: clamp(15px, min(4.3vw, 3dvh), 24px);
+  padding: 8px clamp(8px, 2vw, 18px);
+  line-height: 1.24;
+  box-shadow: inset 0 -5px #100f1a24;
+}
+.mode-6 .duel strong {
+  font-size: clamp(26px, 7dvh, 62px);
+  margin-bottom: 1.2dvh;
+}
+.mode-6 .duel button + button {
+  background: #c2a6ff;
+}
+.mode-6 .duel small {
+  position: static;
+  min-height: 1.2em;
+  margin-top: 1.2dvh;
+  font-size: clamp(12px, 1.9dvh, 16px);
+  color: var(--ink);
+}
+.mode-6 .duel button.crowned {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 4px var(--signal),
+    inset 0 0 0 6px var(--ink);
+}
+.mode-6 .duel button:disabled:not(.crowned, .picked) {
+  opacity: 0.62;
+}
+.mode-6.ended .duel .picked {
+  outline: none;
+  opacity: 0.8;
+}
+.mode-6 .finish {
+  margin: 0;
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mode-6 .crowned strong {
+    animation: crownIn 0.26s ease-out;
+  }
+  @keyframes crownIn {
+    from {
+      transform: scale(0.78) rotate(-7deg);
+    }
+  }
+}
+@media (max-height: 650px) {
+  .game.mode-6 {
+    gap: 10px;
+  }
+  .mode-6 .duel button {
+    font-size: clamp(13px, 4vw, 17px);
+    padding: 6px;
+    grid-template-rows: auto auto auto;
+  }
+  .mode-6 .duel small {
+    margin-top: 5px;
+  }
+  .followPrompt p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .game.mode-6 {
+    grid-template-columns: 32% 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .mode-6 .duel {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+  .mode-6 .duel button {
+    height: 56dvh;
+    font-size: clamp(13px, 3.8dvh, 17px);
+  }
+  .followBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .followPrompt h3 {
+    font-size: 20px;
+  }
+  .mode-6 .finish > * {
+    padding: 5px 7px;
+    min-height: 40px;
+    font-size: 14px;
+  }
+}

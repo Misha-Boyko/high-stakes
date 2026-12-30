@@ -169,7 +169,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 6)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 7)
 assert.equal($('.tile-5 strong').textContent, 'Wavelength')
 assert.equal($('.tile-4 svg').getAttribute('viewBox'), '0 0 280 200')
 // Each phone owns a different session and uses the real worker and room.
@@ -1282,8 +1282,8 @@ async function testPracticeLauncher() {
     await wait()
   }
   try {
-    for (const game of [0, 1, 2, 3, 4, 5]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 6)
+    for (const game of [0, 1, 2, 3, 4, 5, 6]) {
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 7)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)
@@ -1360,6 +1360,13 @@ async function testPracticeLauncher() {
           )
           assert.equal(w.document.querySelectorAll('.spotResults li').length, 7)
           assert.equal($('.lockSpot'), null)
+        } else if (game === 6) {
+          assert(w.eval('r.guide > 0 && r.voteSeconds === 10'))
+          assert($('.followBar svg') && $('.voteTimer b'))
+          await tap('.duel button:nth-child(' + round + ')')
+          assert.equal(w.eval('r.voted'), round - 1)
+          assert($('.duel .crowned'))
+          assert(w.eval('r.end && r.score[r.guide] >= r.score[0]'))
         } else {
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))
@@ -1596,3 +1603,219 @@ async function testPartyLinks() {
   )
 }
 await testPartyLinks()
+
+async function testMajorityBoard() {
+  const host = makePhone()
+  const phones = [host, makePhone(), makePhone(), makePhone()]
+  const names = ['Jack', 'Alex', 'Sam', 'Zoe']
+  try {
+    for (const [i, phone] of phones.entries()) {
+      phone.w.localStorage.nick = names[i]
+      assert(
+        i === 0
+          ? await phone.w.send('create')
+          : await phone.w.send('join', null, host.w.eval('r.code')),
+      )
+    }
+    assert(await host.w.send('start', { g: 1 }))
+    const tv = makePhone('?tv=' + host.w.eval('r.code'))
+    await tv.wait()
+    const everyone = [...phones, tv]
+    const pollAll = () => Promise.all(everyone.map(sync))
+    await pollAll()
+    for (const phone of everyone) {
+      assert.equal(
+        phone.w.document.querySelectorAll('.majorityBoard .rankRow').length,
+        4,
+      )
+      assert.equal(
+        phone.w.eval(
+          'r.leaderboard.every(row=>row.rank===1 && row.points===0)',
+        ),
+        true,
+      )
+      assert(!phone.$('.drinkPop'))
+    }
+    const bystander = phones[3]
+    bystander.$('.openRanks').click()
+    assert(bystander.$('#rankSheet'))
+    for (let i = 0; i < 4; i++) {
+      assert(await phones[i].w.send('vote', i === 0 ? 0 : 1))
+      if (i === 1) {
+        await sync(tv)
+        assert(tv.w.eval('r.leaderboard.every(row=>row.points===0)'))
+        assert(!tv.w.eval('r.votes'))
+      }
+    }
+    await pollAll()
+    for (const phone of everyone) {
+      assert.equal(
+        phone.w.eval('r.leaderboard.map(row=>row.rank).join()'),
+        '1,2,2,2',
+      )
+      assert.equal(phone.$('.majorityBoard .rankPoints').textContent, '2')
+      assert.equal(phone.$('.negativeRank').textContent, '−1')
+    }
+    assert.equal(bystander.$('#rankSheet .rankPoints').textContent, '2')
+    assert(await host.w.send('giveDrink', { to: [1, 2], cost: 1 }))
+    await pollAll()
+    for (const phone of everyone) {
+      assert.equal(phone.$('.drinkPop b').textContent, 'Alex')
+      assert.match(phone.$('.drinkPop').textContent, /1 sip/)
+      assert.equal(phone.$('.majorityBoard .rankPoints').textContent, '0')
+      assert.equal(
+        phone.w.document.querySelectorAll('.majorityBoard .rankDrink').length,
+        2,
+      )
+      assert(!phone.$('.mode-1 .drinkFlash'))
+      assert.equal(phone.w.eval('drinkQueue.length'), 1)
+      assert(
+        !phone.w.eval(
+          'r.activity.find(entry=>entry.drink).drink.from !== undefined',
+        ),
+      )
+    }
+    assert.equal(bystander.$('#modal .drinkPop b').textContent, 'Alex')
+    assert(!tv.w.eval('r.incomingDrink || r.sentDrinks || r.drinks'))
+    assert(!bystander.w.eval('r.incomingDrink'))
+    assert(await phones[1].w.send('clearDrink', 1))
+    await sync(tv)
+    assert.equal(tv.w.eval('drinkQueue.length'), 1)
+    assert.equal(tv.w.document.querySelectorAll('.rankDrink').length, 2)
+    const lateTV = makePhone('?tv=' + host.w.eval('r.code'))
+    await lateTV.wait()
+    assert(!lateTV.$('.drinkPop'))
+    lateTV.w.close()
+    bystander.w.closeM()
+    assert(await host.w.send('next'))
+    await pollAll()
+    assert(!host.$('.rankDrink'))
+    const cards = host.$('.duel')
+    await new Promise((resolve) => setTimeout(resolve, 1550))
+    assert.equal(host.$('.drinkPop b')?.textContent, 'Sam')
+    assert.equal(host.$('.duel'), cards)
+    await new Promise((resolve) => setTimeout(resolve, 2400))
+    await sync(host)
+    assert(!host.$('.drinkPop'))
+    assert.equal(host.$('.duel'), cards)
+    assert(await host.w.send('lobby'))
+    assert(!host.$('.majorityBoard'))
+    tv.w.close()
+  } finally {
+    phones.forEach((phone) => phone.w.close())
+  }
+  console.log(
+    'Majority ranks, ties, live modal, multi-recipient notices, TV and no popup replays passed',
+  )
+}
+await testMajorityBoard()
+
+async function testFollowPhones() {
+  const host = makePhone()
+  const guide = makePhone()
+  const friend = makePhone()
+  const phones = [host, guide, friend]
+  const get = (phone, expr) => phone.w.eval(expr)
+  try {
+    for (const [j, phone] of phones.entries()) {
+      phone.w.localStorage.nick = ['Jack', 'Alex', 'Zoe'][j]
+      assert(
+        j
+          ? await phone.w.send('join', null, get(host, 'r.code'))
+          : await phone.w.send('create'),
+      )
+    }
+    const code = get(host, 'r.code')
+    await sync(host)
+    assert.equal(host.$('.tile-6 strong').textContent, 'Follow the Leader')
+    host.$('.tile-6').click()
+    assert.equal(host.$('#guideSeat').options.length, 4)
+    host.$('#guideSeat').value = '1'
+    assert.equal(host.$('#followSeconds').value, '10')
+    host.$('#applyRules').click()
+    await host.wait()
+    const tv = makePhone('?tv=' + code)
+    phones.push(tv)
+    await tv.wait()
+    const syncAll = () => Promise.all(phones.map(sync))
+    await syncAll()
+    assert.match(host.$('.followPrompt h3').textContent, /Alex/)
+    assert.match(guide.$('.followBar').textContent, /You’re the leader/)
+    assert.equal(get(guide, 'r.leader'), 0)
+    assert.equal(get(host, 'r.guide'), 1)
+    assert(tv.$('.duel button').disabled)
+    const card = host.$('.duel button')
+    guide.$('.duel button').click()
+    await guide.wait()
+    assert(guide.$('.duel button').disabled)
+    await guide.w.send('vote', 1)
+    assert.equal(get(guide, 'r.voted'), 0)
+    await syncAll()
+    assert.equal(card, host.$('.duel button'))
+    for (const viewer of [host, friend, tv])
+      assert(
+        get(
+          viewer,
+          '!r.votes && r.voted == null && !r.result && !r.activity.length',
+        ),
+      )
+    await friend.w.send('vote', 1)
+    card.click()
+    await host.wait()
+    await syncAll()
+    for (const viewer of phones) {
+      assert.equal(get(viewer, 'r.score.join()'), '1,1,0')
+      assert.equal(get(viewer, 'r.result.pick'), 0)
+      assert(viewer.$('.duel button:first-child.crowned'))
+      assert.equal(!!viewer.$('.finish .primary'), viewer === host)
+    }
+    assert.match(host.$('.followPrompt h3').textContent, /win together/)
+    assert.match(friend.$('.followPrompt h3').textContent, /Alex picked A/)
+    const questions = new Set([get(host, 'r.q.join()')])
+    const sessionId = get(host, 'r.session')
+    for (let round = 2; round <= 5; round++) {
+      host.$('.finish .primary').click()
+      await host.wait()
+      await syncAll()
+      assert.equal(get(host, 'r.guide'), 1)
+      assert.equal(get(host, 'r.round'), round)
+      questions.add(get(host, 'r.q.join()'))
+      await host.w.send('vote', 1)
+      await friend.w.send('vote', 1)
+      if (round === 3) {
+        const state = JSON.parse(
+          db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
+        )
+        state.voteDeadline = Date.now() - 5
+        db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+          JSON.stringify(state),
+          code,
+        )
+        await sync(tv)
+        assert.equal(get(tv, 'r.result.pick'), null)
+        await guide.w.send('vote', 1)
+      } else await guide.w.send('vote', round === 2 ? 0 : 1)
+      await syncAll()
+      assert(get(host, 'r.end'))
+      if (round <= 3) assert.equal(get(host, 'r.score.join()'), '1,1,0')
+    }
+    assert.equal(questions.size, 5)
+    assert.equal(get(host, 'r.score.join()'), '3,3,2')
+    assert.equal(host.$('.finish .primary').textContent, 'Play again')
+    host.$('.finish .primary').click()
+    await host.wait()
+    assert.notEqual(get(host, 'r.session'), sessionId)
+    assert.equal(get(host, 'r.score.join()'), '0,0,0')
+    assert.equal(get(host, 'r.round'), 1)
+    const solo = makePhone('?play=solo&game=follow')
+    phones.push(solo)
+    await solo.wait()
+    assert(get(solo, 'r.g === 6 && r.guide > 0 && r.practice'))
+    console.log(
+      'Follow the Leader passed five rounds on three phones and TV, including hidden picks, late votes and replay',
+    )
+  } finally {
+    for (const phone of phones) phone.w.close()
+  }
+}
+await testFollowPhones()

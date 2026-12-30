@@ -195,8 +195,7 @@ function groupAnswers(r) {
 // answers, or undo a merge, without paying anyone twice.
 function payAnswers(r) {
   const { groups } = r.result
-  for (const g of groups)
-    g.pay = g.seats.length === 2 ? 300 : g.seats.length > 2 ? 100 : 0
+  for (const g of groups) g.pay = g.seats.length === 2 ? 300 : 0
   groups.sort((a, b) => b.pay - a.pay || b.seats.length - a.seats.length)
   r.over = false
   r.winner = null
@@ -389,17 +388,22 @@ function rulesFor(r, input = {}) {
       : 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
+    followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
+    followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
+      ? v.followSeconds
+      : 10,
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
     contracts: v.contracts === true,
-    writeSeconds: [20, 30, 45, 60].includes(v.writeSeconds)
+    writeSeconds: [10, 20, 30, 45, 60].includes(v.writeSeconds)
       ? v.writeSeconds
-      : 30,
+      : 10,
     spice: [0, 1, 2].includes(v.spice)
       ? v.spice
       : r.sharedWheel || r.quickPair
         ? 0
         : 1,
+    brainShot: v.brainShot === true,
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
   }
 }
@@ -470,6 +474,13 @@ function start(r, g, settings = {}) {
     r.drinks = {}
     r.over = false
   }
+  if (g === 6) {
+    // The guide is a game role. Seat zero keeps the room controls.
+    r.guide = ids.includes(settings?.guideSeat)
+      ? settings.guideSeat
+      : pick(r.practice ? ids.slice(1) : ids)
+    r.over = false
+  }
   // Two people cannot compete to match each other, so they play as a team.
   if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
   if (g === 2) r.score.fill(500)
@@ -498,6 +509,14 @@ function next(r) {
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
   if (r.g === 5) dealScale(r)
+  if (r.g === 6) {
+    r.turn = r.guide
+    r.voteRounds = r.rules.followRounds
+    r.voteSeconds = r.rules.followSeconds
+    r.voteDeadline = Date.now() + r.voteSeconds * 1000
+    r.q = drawCard(r, 'deck', qs)[0].split('|')
+    if (r.practice) for (const j of ids.slice(1)) r.votes[j] = rand(2)
+  }
   if (r.g == 1) {
     // Unseen offers survive a fast host. Cleared offers block a second
     // assignment until the next round, then leave the room state.
@@ -517,6 +536,7 @@ function next(r) {
     r.winner = null
     r.brainBest ??= 0
     r.base = { score: r.score.slice(), coop: r.coop, best: r.brainBest }
+    r.brainShot = r.rules.brainShot
     r.goal = r.rules.goal
     r.voteSeconds = r.rules.writeSeconds
     r.voteDeadline = Date.now() + r.voteSeconds * 1000
@@ -547,6 +567,33 @@ function next(r) {
     r.curse = ids.map((i) => pick(ids.filter((j) => j !== i)))
   }
 }
+function settleFollow(r) {
+  const pick = r.votes[r.guide] ?? null
+  const matches = indices(r.p).filter(
+    (j) => j !== r.guide && pick != null && r.votes[j] === pick,
+  )
+  for (const j of matches) r.score[j]++
+  if (matches.length) r.score[r.guide]++
+  r.result = { pick, matches }
+  r.end = true
+  r.over = r.round >= r.voteRounds
+  r.voteDeadline = null
+  recordTurn(
+    r,
+    r.guide,
+    pick == null
+      ? 'Missed the timer'
+      : 'Picked ' +
+          'AB'[pick] +
+          ' · ' +
+          r.q[pick] +
+          ' · ' +
+          (matches.length
+            ? 'Matched by ' + matches.map((j) => r.p[j].name).join(', ')
+            : 'No matches'),
+  )
+}
+
 function settleVote(r) {
   if (r.end) return
   if (r.practice) {
@@ -590,6 +637,20 @@ function sentDrinks(r, i) {
       sent.push({ to: Number(to), cost: offer.cost })
   return sent
 }
+// Publish current points and round assignments only. Voters, the sender,
+// acknowledgements and final drink conversions stay out of the standings.
+function majorityRanks(r) {
+  let rank = 0
+  return r.score
+    .map((points, seat) => ({ seat, points }))
+    .sort((a, b) => b.points - a.points)
+    .map(({ seat, points }, j, rows) => {
+      if (!j || points !== rows[j - 1].points) rank = j + 1
+      const offer = r.drinks[seat]
+      const drink = offer?.round === r.round ? offer.cost : undefined
+      return { seat, rank, points, drink }
+    })
+}
 function giveDrink(r, i, x) {
   if (r.over) return 'The final tally is in.'
   if (!r.end) return 'Wait for the results.'
@@ -612,15 +673,25 @@ function giveDrink(r, i, x) {
     return 'Someone was already picked. No points spent.'
   r.score[i] -= cost * seats.length
   for (const j of seats) r.drinks[j] = { from: i, cost, round: r.round }
+  const who = seats.map((j) => r.p[j].name).join(', ')
+  const label =
+    cost === 5 ? 'Shot' : seats.length === 1 ? 'Sip' : 'One sip each'
+  recordTurn(r, null, label + ' for ' + who + ' · Optional', {
+    id: crypto.randomUUID(),
+    at: Date.now(),
+    to: seats,
+    cost,
+  })
 }
 // Public history travels with the game, separate from the current round's
 // action counter. Record only resolved public facts, never raw commands.
-function recordTurn(r, seat, text) {
+function recordTurn(r, seat, text, drink) {
   r.activity ??= []
   r.activity.unshift({
     round: r.round,
     name: seat == null ? null : r.p[seat].name,
     text,
+    drink,
   })
   if (r.activity.length > 100) r.activity.length = 100
 }
@@ -634,6 +705,11 @@ function move(r, i, a, x) {
     if (a === 'guess') guessScale(r, i, x)
     return
   }
+  if (a === 'vote' && r.g === 6 && r.votes[i] == null && [0, 1].includes(x)) {
+    r.votes[i] = x
+    if (Object.keys(r.votes).length === n) settleFollow(r)
+    return
+  }
   if (a === 'vote' && r.g === 1 && r.votes[i] == null && [0, 1].includes(x)) {
     r.votes[i] = x
     if (r.practice || Object.keys(r.votes).length === n) settleVote(r)
@@ -641,7 +717,14 @@ function move(r, i, a, x) {
   }
   if (r.g === 4) {
     if (a !== 'answer' || r.answers[i] != null || typeof x !== 'string') return
-    const word = [...x.trim().replace(/\s+/g, ' ')].slice(0, 20).join('')
+    const word = [
+      ...x
+        .replace(/[.。．]/g, '')
+        .trim()
+        .replace(/\s+/g, ' '),
+    ]
+      .slice(0, 20)
+      .join('')
     if (!flat(word)) return
     r.answers[i] = word
     if (r.practice || Object.keys(r.answers).length === n) settleAnswers(r)
@@ -886,7 +969,7 @@ function view(r, i) {
       if (r.contracts) s.target = curse[i]
     }
   }
-  if ([1, 2, 4].includes(r.g)) s.serverTime = Date.now()
+  if ([1, 2, 4, 6].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -895,6 +978,7 @@ function view(r, i) {
     if (r.spin) s.spin = { ...r.spin, penalty: penaltyFor(r.spin.s) }
   }
   if (r.g === 1) {
+    s.leaderboard = majorityRanks(r)
     s.score = r.score.map((v, j) => (j === i ? v : null))
     if (i >= 0) {
       const offer = drinks[i]
@@ -1045,7 +1129,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4, 5].includes(x?.g))
+        if (![0, 1, 2, 3, 4, 5, 6].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
@@ -1138,13 +1222,14 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        (r.g === 1 || r.g === 4) &&
+        [1, 4, 6].includes(r.g) &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 4) settleAnswers(r)
+        else if (r.g === 6) settleFollow(r)
         else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
         if (['poll', 'tv', 'vote', 'answer'].includes(a))
@@ -1225,7 +1310,7 @@ export default {
           if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
           continue
         }
-        // All six games index private state by seat. Clear the hand and
+        // All games index private state by seat. Clear the hand and
         // conversations before reusing a seat for another person.
         const lobby = lobbyState(r, r.g === 0 || r.imposterLobby)
         lobby.p = lobby.p.filter((t) => t !== guest)
@@ -1339,7 +1424,11 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (a === 'start' && r.g === -1 && [0, 1, 2, 3, 4, 5].includes(x?.g)) {
+        if (
+          a === 'start' &&
+          r.g === -1 &&
+          [0, 1, 2, 3, 4, 5, 6].includes(x?.g)
+        ) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -1364,7 +1453,8 @@ export default {
           }
         }
         if (a === 'next' && r.end && !(r.g === 1 && r.over)) {
-          if (r.g === 1 && r.round >= r.voteRounds) {
+          if (r.g === 6 && r.over) start(r, 6)
+          else if (r.g === 1 && r.round >= r.voteRounds) {
             finishMajority(r)
           } else {
             admitWaiting(r)

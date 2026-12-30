@@ -4,7 +4,7 @@
 
 # High Steaks
 
-Six browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
+Seven browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. All balances are play money.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,8 +12,9 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Roulette       | 2–7     | Make one move per turn. Reveal a chamber, peek privately, swap two players’ chambers or rotate right by one or two seats. |
 | Majority Loses | 3–7     | Gain 2 in the minority or lose 1 in the majority. Spend points between rounds. Negative scores count double in your private final tally. |
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
-| Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
+| Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
+| Follow the Leader | 2–7 | Guess the leader’s secret A or B pick. Each match wins a point. The leader gets one point if anyone matches. |
 
 ## Managing a room
 
@@ -21,7 +22,7 @@ The lobby and invitation show everyone who has joined. A crown marks the party l
 
 - Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the seven places and can leave the queue. Private two-player links still have two seats.
 - Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.
-- Tap **Log** to follow the last 100 public actions and results by round. Private peeks hide the chamber and result. Majority Loses shows only vote totals. Same Brain and Wavelength entries appear after the reveal.
+- Tap **Log** to follow the last 100 public actions and results by round. Private peeks hide the chamber and result. Majority Loses logs vote totals and drink recipients. Same Brain, Follow the Leader and Wavelength entries appear after the reveal.
 
 ## Run locally
 
@@ -32,17 +33,19 @@ npm ci
 npm run dev
 ```
 
-Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+Open [the lobby](http://127.0.0.1:5173/) or [try all seven games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
 
 [Try Wavelength solo](http://127.0.0.1:5173/?play=solo&game=wavelength). This High Steaks variant includes 100 original scales in `wavelength.json`. In solo play you get a written clue. In a room, the clue giver rotates each round and says an example that fits their target without naming the number. Each other player drags the slider and locks in one guess. The target and guesses appear together once everyone has locked in.
 
 Guesses within 5, 15, or 25 of the target earn 3, 2, or 1 points respectively. The clue giver earns the rounded average. Two players share a score. If someone drops out, the leader can choose **Reveal guesses early** from the menu once a guess is in and the leader has finished their part. Missed guesses earn zero and don't affect the average.
 
-[Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. Drafts stay on your phone. After the reveal, the host can tap two answers to count them as a match or undo the merges.
+[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). In a room, the host can choose a player or let the game pick a random leader. The same player leads for the entire game, with five 10-second rounds by default. Choices lock on the first tap. The room sees the leader’s pick and matching players when everyone picks or time runs out. If the leader misses the timer, nobody scores. The host keeps the room controls.
+
+[Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. The writing timer defaults to 10 seconds. Drafts stay on your phone. Matching ignores capitalization and periods. In groups, a pair earns $300 each. Other submitted answers get an optional sip prompt, which the host can change to a shot. Missed answers get no prompt. After the reveal, the host can tap two answers to count them as a match or undo the merges.
 
 [Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10. A split vote awards each minority voter 2 points and costs each majority voter 1. Ties, unanimous votes and missed votes leave scores unchanged.
 
-After a reveal, choose **Send sips** to send one sip per friend at 1 point each, or **Send shot** to send one friend a shot for 5. Each person can receive one private offer per round. All drinks are optional.
+After a reveal, choose **Send sips** to send one sip per friend at 1 point each, or **Send shot** to send one friend a shot for 5. Each person can receive one offer per round. The room briefly sees each recipient’s name and the type of drink. The leaderboard shows current points. Votes stay hidden, though score changes can give away which side someone chose. All drinks are optional.
 
 Choose **Final tally** after the last vote, or use **Finish game** in the host menu to count only completed rounds. Each phone converts its remaining score into shots first, then sips. Above zero, every 10 points makes a shot and every 2 remaining points makes a sip. Below zero, every 5 points makes a shot and every remaining point makes a sip. For example, +12 and −6 each give 1 shot and 1 sip. Zero gives neither.
 
@@ -61,9 +64,9 @@ The tests exercise game rules, multiplayer sessions, private messages, voting de
 
 ## Customize a game
 
-- The Humor setting picks Clean, Mixed or Dirty prompts for Same Brain, Majority Loses and the Wheel’s Dare and Wild slices. A change during play takes effect next round. Shared-phone and quick invite Wheel games start on Clean. The four named group penalties and the quiet two-player penalties keep their own separate pools.
+- The Humor setting picks Clean, Mixed or Dirty prompts for Same Brain, Majority Loses, Follow the Leader and the Wheel’s Dare and Wild slices. A change during play takes effect next round. Shared-phone and quick invite Wheel games start on Clean. The four named group penalties and the quiet two-player penalties keep their own separate pools.
 - Adult prompts live in `questions-spicy`, `challenges-spicy` and `cues-spicy`, in the same formats as the clean files. Imposter uses its own category selection.
-- Edit `questions` for Majority Loses. Each line contains two choices separated by `|`.
+- Edit `questions` for Majority Loses and Follow the Leader. Each line contains two choices separated by `|`.
 - Edit `cues` for Same Brain. Each line is a phrase with `_` for the blank, then `|` and five likely answers for solo practice guests. Adult cues go in `cues-spicy`.
 - Edit `words.json` for Imposter categories and words.
 - Edit `challenges` for group Wheel challenges. Two-player silent prompts and game rules live in `worker.mjs`.

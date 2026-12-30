@@ -228,6 +228,25 @@ function editRules(g, task = 'save') {
       ) +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
       spiceRow(options.spice)
+  } else if (g === 6) {
+    content =
+      '<small>One leader for the whole game. Match their pick and you both earn a point.</small>' +
+      (task === 'play'
+        ? `<label class="bar rule">Leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
+        : '') +
+      optionRow(
+        'Rounds',
+        'followRounds',
+        [5, 10, 15],
+        options.followRounds ?? 5,
+      ) +
+      optionRow(
+        'Seconds to pick',
+        'followSeconds',
+        [10, 15, 30, 60],
+        options.followSeconds ?? 10,
+      ) +
+      spiceRow(options.spice)
   } else if (g === 2) {
     content =
       '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Humor changes Dare and Wild.</small>' +
@@ -237,9 +256,10 @@ function editRules(g, task = 'save') {
     const pair = r.names.length === 2
     content =
       (pair
-        ? '<small>Play as a team. Write the same word as your partner. Three misses end the game.</small>'
-        : '<small>Match exactly one person for $300 each. Bigger groups earn $100 each.</small>') +
-      `<label class="bar rule">Writing time<select id="writeSeconds">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 30) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
+        ? '<small>Match to stay safe. Different words get an optional drink prompt. Three misses end the game.</small>'
+        : '<small>Pairs are safe and earn $300 each. Solo and 3+ drink. Drinks are optional.</small>') +
+      `<label class="bar rule">Suggest a shot instead of a sip<input id="brainShot" type="checkbox" ${options.brainShot ? 'checked' : ''}></label>` +
+      `<label class="bar rule">Writing time<select id="writeSeconds">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 10) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
       spiceRow(options.spice) +
       (pair
         ? ''

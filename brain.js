@@ -27,16 +27,9 @@ function fitBrainForm() {
 window.visualViewport?.addEventListener('resize', fitBrainForm)
 window.visualViewport?.addEventListener('scroll', fitBrainForm)
 
-function mindLink() {
-  const mindWaves = 'M-9-27Q-32 0-9 27M-31-13Q-42 0-31 13'
-  const waves = `<path class="pulse" d="${mindWaves}"/>`
-  return `<svg class="mindLink" viewBox="-58 -34 116 68" aria-hidden="true" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="6">
-    ${waves}<g transform="scale(-1 1)">${waves}</g>
-  </svg>`
-}
 function cueCard() {
   const [before, after] = r.cue.split('_').map((s) => esc(s.trim()))
-  return `<h3 class="cue" aria-label="${before} blank ${after}">${r.end ? '' : mindLink()}${before} <i></i> ${after}</h3>`
+  return `<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
 }
 function brainHeader() {
   if (r.end) return ''
@@ -53,7 +46,7 @@ function brainWriting() {
     return `<form class="brainForm" onsubmit="event.preventDefault();lockWord()">
       <input id="brainWord" aria-label="Your word" aria-describedby="wordHint" placeholder="Your word" maxlength="20" autocomplete="off" autocapitalize="off" enterkeyhint="send" value="${esc(brainDraft)}" oninput="brainDraft=this.value" onfocus="fitBrainForm()">
       <button class="primary">Lock it in</button>
-    </form><p class="brainTip" id="wordHint">Lock in before time runs out.<small>${isCoop() ? 'Try to match your partner’s word.' : 'Match one person for $300 each, or more for $100 each.'}</small></p>`
+    </form><p class="brainTip" id="wordHint">Match exactly one other person.<small>${isCoop() ? 'Different words count as a miss.' : 'Solo or 3+? Drink. Pairs are safe.'} Drinks are optional.</small></p>`
   const seats = r.names
     .map((name, j) => {
       const done = r.locked.includes(j)
@@ -64,34 +57,47 @@ function brainWriting() {
 }
 function brainVerdict() {
   const { result, me, over, winner } = r
+
+  const mine = result.groups.find((g) => g.seats.includes(me))
+  const safe = mine?.seats.length === 2
+  const title = display
+    ? 'Round results'
+    : !mine
+      ? 'No answer'
+      : safe
+        ? 'You’re safe!'
+        : r.brainShot
+          ? 'Take a shot'
+          : 'Drink'
+  const reason = !mine
+    ? 'Time ran out'
+    : safe
+      ? 'Matched ' + esc(r.names[mine.seats.find((j) => j !== me)])
+      : mine.seats.length === 1
+        ? 'Only you'
+        : mine.seats.length + ' matched'
   if (isCoop()) {
     const { matches, streak, misses } = r.coop
-    const matched = result.groups.some((g) => g.seats.length === 2)
-    return over
-      ? [
-          'Game over!',
-          `${matches} match${matches === 1 ? '' : 'es'} · Best streak ${r.brainBest}`,
-        ]
-      : [
-          matched ? 'Same brain!' : 'Not this time!',
-          `${matches} matched · Streak ${streak} · ${misses} of 3 misses`,
-        ]
+    return [
+      title,
+      over
+        ? `Game over · ${matches} matched · Best streak ${r.brainBest}`
+        : `Streak ${streak} · ${misses} of 3 misses`,
+    ]
   }
-  const total = display ? '' : ` · ${cash(r.score[me])} total`
   if (over)
     return [
-      winner === me ? 'You win!' : esc(r.names[winner]) + ' wins!',
-      cash(r.score[winner]) + ' · First to ' + cash(r.goal),
+      title,
+      (winner === me ? 'You win!' : esc(r.names[winner]) + ' wins!') +
+        ' · ' +
+        cash(r.score[winner]),
     ]
   if (Math.max(...r.score) >= r.goal)
-    return ['Tiebreaker!', 'Play another round to settle it.']
-  if (display) return ['Pens down!', 'First to ' + cash(r.goal)]
-  const mine = result.groups.find((g) => g.seats.includes(me))
-  if (!mine) return ['No answer!', cash(r.score[me]) + ' total']
-  if (!mine.pay) return ['One of a kind!', 'No match' + total]
+    return [title, 'Tiebreaker · Play another round']
+  if (display) return [title, 'Pairs are safe · Drinks are optional']
   return [
-    mine.pay === 300 ? 'Same brain!' : 'Too obvious!',
-    '+' + cash(mine.pay) + total,
+    title,
+    reason + (safe ? ' · +' + cash(mine.pay) : mine ? ' · Optional' : ''),
   ]
 }
 function brainReveal() {
@@ -107,20 +113,14 @@ function brainReveal() {
       const who = g.seats.map((j) => (j === r.me ? 'You' : esc(r.names[j])))
       const cls = [
         'brainRow',
-        g.seats.length > 1 && 'matched',
+        g.seats.length === 2 && 'matched',
         g.seats.includes(r.me) && 'myRow',
       ]
         .filter(Boolean)
         .join(' ')
-      const pay = isCoop()
-        ? g.seats.length > 1
-          ? '✓'
-          : ''
-        : g.pay
-          ? '+' + cash(g.pay)
-          : '$0'
-      const link = g.seats.length === 2 ? mindLink() : ''
-      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${g.words.map(esc).join(' / ')}</strong><small>${who.join(', ')}</small></span><b>${link}${pay}</b></${tag}>`
+      const verdict =
+        g.seats.length === 2 ? 'Safe' : r.brainShot ? 'Shot' : 'Drink'
+      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${g.words.map(esc).join(' / ')}</strong><small>${who.join(', ')}</small></span><b>${verdict}</b></${tag}>`
     })
     .join('')
   const none = missed.length

@@ -32,20 +32,22 @@ function respond(element, frames, duration, delay = 0) {
   })
 }
 function dealChoices() {
-  document.querySelectorAll('.mode-1 .duel button').forEach((card, i) => {
-    respond(
-      card,
-      [
-        {
-          opacity: 0.45,
-          transform: 'perspective(800px) rotateY(' + (i ? -10 : 10) + 'deg)',
-        },
-        { opacity: 1, transform: 'perspective(800px) rotateY(0deg)' },
-      ],
-      245,
-      i * 45,
-    )
-  })
+  document
+    .querySelectorAll('.mode-1 .duel button, .mode-6 .duel button')
+    .forEach((card, i) => {
+      respond(
+        card,
+        [
+          {
+            opacity: 0.45,
+            transform: 'perspective(800px) rotateY(' + (i ? -10 : 10) + 'deg)',
+          },
+          { opacity: 1, transform: 'perspective(800px) rotateY(0deg)' },
+        ],
+        245,
+        i * 45,
+      )
+    })
 }
 // Only the board is busy during a reveal. Chat and the menu remain available.
 async function animate(old, s) {

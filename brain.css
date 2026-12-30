@@ -43,39 +43,7 @@
   transform: rotate(-2deg);
 }
 .mode-4:not(.ended) .cue {
-  padding-top: clamp(17px, var(--room) * 0.042, 36px);
-  overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse at 50% 16%,
-      #ddfeff 0%,
-      #98e2ff 28%,
-      transparent 65%
-    ),
-    repeating-radial-gradient(
-      ellipse at 50% 16%,
-      transparent 0 14px,
-      #eefaff47 15px 16px,
-      transparent 17px 24px
-    ),
-    linear-gradient(120deg, #8298ff, #76ccff 48%, #9d9dff);
-}
-.cue .mindLink {
-  position: absolute;
-  height: 23%;
-  width: auto;
-  left: 50%;
-  top: 7%;
-  transform: translateX(-50%);
-  color: #353667;
-  pointer-events: none;
-}
-.brainRow .mindLink {
-  display: block;
-  height: 20px;
-  width: auto;
-  margin: 0 auto 1px;
-  color: var(--accent);
+  background: linear-gradient(120deg, #8baaff, #85d6ff 48%, #a7a7ff);
 }
 .brainRow > span {
   min-width: 0;
@@ -83,35 +51,6 @@
 }
 .brainRow > b {
   flex: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fresh .mindLink .pulse {
-    animation: transmit 480ms ease-out calc(var(--row) * 55ms + 120ms) both;
-  }
-  @keyframes transmit {
-    from {
-      opacity: 0;
-      transform: translateX(-8px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-}
-.mode-4.compactWord:focus-within .cue {
-  padding-top: 0;
-}
-.mode-4.compactWord:focus-within .cue .mindLink {
-  display: none;
-}
-@media (max-height: 540px) {
-  .mode-4:not(.ended) .cue {
-    padding-top: 0;
-  }
-  .cue .mindLink {
-    display: none;
-  }
 }
 .mode-4 .brainForm {
   display: flex;

@@ -22,7 +22,7 @@ function voteHeader() {
 // Reuse the room tick. Changing the clock must never remount a choice.
 function updateVoteClock() {
   if (
-    ![1, 4].includes(r?.g) ||
+    ![1, 4, 6].includes(r?.g) ||
     r.end ||
     r.voteDeadline == null ||
     !r.voteSeconds
@@ -39,9 +39,11 @@ function updateVoteClock() {
     })
     const help = $('.mode-1 .voteHelp')
     if (help) help.textContent = 'Waiting for results…'
-    document.querySelectorAll('.mode-1 .duel button').forEach((card) => {
-      card.disabled = true
-    })
+    document
+      .querySelectorAll('.mode-1 .duel button, .mode-6 .duel button')
+      .forEach((card) => {
+        card.disabled = true
+      })
     return
   }
   const seconds = Math.ceil(remaining / 1000)
@@ -331,4 +333,113 @@ async function animateMajority(old, s) {
   </div>`
   await new Promise((done) => setTimeout(done, 600))
   if (!document.hidden && bar.isConnected) tone(820, 0.15, 0.04)
+}
+
+// One score table for the side panel, compact phone control and TV.
+const rankCup = `<svg class="rankCup" viewBox="0 0 38 38" aria-hidden="true">
+  <g stroke="#17101b" stroke-width="2" stroke-linejoin="round">
+    <path d="M11 7H2q1 14 13 13m12-13h9Q35 21 23 20" fill="none" stroke="#ffbd50" stroke-width="3"/>
+    <path fill="#e78932" d="M16 19h6v9h6v6H10v-6h6z"/>
+    <path fill="#ffca59" d="M8 4h22q0 19-11 19T8 4Z"/>
+    <path stroke="#fff1cf" stroke-linecap="round" d="m12 8 1 6"/>
+    <path fill="#ffca59" d="M8 30h22v5H8z"/>
+  </g>
+</svg>`
+
+function majorityRows() {
+  const rows = r.leaderboard
+    .map(({ seat, rank, points, drink }) => {
+      const name = esc(r.names[seat])
+      const own = seat === r.me
+      return `<li class="rankRow${own ? ' rankSelf' : ''}" ${own ? 'aria-current="true"' : ''}>
+      <span class="rankPlace">${rank}</span>
+      <span class="rankName" title="${name}">${name}${own ? ' (you)' : ''}</span>
+      ${drink ? `<span class="rankDrink cost${drink}">${drinkName(drink)}</span>` : ''}
+      <b class="rankPoints${points < 0 ? ' negativeRank' : ''}" aria-label="${pointCount(points)}">${points < 0 ? '−' + Math.abs(points) : points}</b>
+    </li>`
+    })
+    .join('')
+  return `<ol class="rankRows" aria-label="Players ranked by points">${rows}</ol>`
+}
+
+function majorityTable(game) {
+  const rank = r.leaderboard.find((row) => row.seat === r.me)?.rank
+  return `<div class="majorityTable">
+    ${game}
+    <aside class="majorityBoard" aria-label="Leaderboard">
+      <div class="rankHead">
+        <span class="boardName">${rankCup}Leaderboard</span>
+        <span class="rankUnit">Pts</span>
+        <button type="button" class="openRanks" onclick="showMajorityRanks()" aria-haspopup="dialog" aria-label="Open leaderboard">
+          ${rankCup}Leaderboard<span>${rank ? '#' + rank + ' of ' + r.names.length : 'View all'}</span>
+        </button>
+        <div class="drinkFlash" role="status" aria-atomic="true"></div>
+      </div>
+      ${majorityRows()}
+    </aside>
+  </div>`
+}
+
+function showMajorityRanks() {
+  show(`<div class="bar"><div class="rankSheetTitle"><h3>Leaderboard</h3>
+    <div class="drinkFlash" role="status" aria-atomic="true"></div></div>
+    ${iconBtn('Close', closeIcon, 'closeM()')}</div><div id="rankSheet">${majorityRows()}</div>`)
+  paintDrinkFlash()
+}
+
+// Each successful send is a single public log entry. Compare successive room
+// snapshots so polls, read receipts and reconnects never repeat old notices.
+let flashTimer,
+  activeFlash,
+  drinkQueue = []
+function queueDrinkNotices(old, state) {
+  if (
+    state.waiting ||
+    state.g !== 1 ||
+    old?.session !== state.session ||
+    old?.waiting
+  ) {
+    clearTimeout(flashTimer)
+    drinkQueue = []
+    activeFlash = null
+    return
+  }
+  const seen = new Set(old.activity?.map((entry) => entry.drink?.id))
+  for (const { drink } of [...(state.activity ?? [])].reverse()) {
+    if (!drink || seen.has(drink.id) || gameNow() - drink.at > 10000) continue
+    for (const seat of drink.to)
+      drinkQueue.push({ seat, cost: drink.cost, at: drink.at })
+  }
+  // render() will paint the initial notice into the new table.
+  if (!activeFlash && drinkQueue.length) advanceDrinkFlash(false)
+}
+
+function advanceDrinkFlash(paint = true) {
+  activeFlash = null
+  if (r?.g !== 1 || r.waiting) return
+  while (drinkQueue.length && gameNow() - drinkQueue[0].at > 15000)
+    drinkQueue.shift()
+  if (drinkQueue.length) {
+    activeFlash = drinkQueue.shift()
+    flashTimer = setTimeout(advanceDrinkFlash, drinkQueue.length ? 1500 : 2300)
+  }
+  if (paint) paintDrinkFlash()
+}
+
+function paintDrinkFlash() {
+  for (const slot of document.querySelectorAll('.drinkFlash')) {
+    if (!activeFlash) {
+      slot.replaceChildren()
+      continue
+    }
+    const { seat, cost } = activeFlash
+    const name = esc(r.names[seat])
+    slot.innerHTML = `<div class="drinkPop cost${cost}"><b>${name}</b><span>1 ${drinkName(cost).toLowerCase()} · Optional</span></div>`
+  }
+}
+
+function refreshMajorityRanks() {
+  const sheet = $('#rankSheet')
+  if (modal.open && sheet) sheet.innerHTML = majorityRows()
+  paintDrinkFlash()
 }

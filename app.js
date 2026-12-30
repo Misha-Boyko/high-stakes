@@ -9,8 +9,17 @@ const names = [
     'Roulette',
     'Same Brain',
     'Wavelength',
+    'Follow the Leader',
   ],
-  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff', '#ff9cc7'],
+  colors = [
+    '#bea3ff',
+    '#ff8173',
+    '#ffbd50',
+    '#64e4bf',
+    '#78ccff',
+    '#ff9cc7',
+    '#c6ed76',
+  ],
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
@@ -20,6 +29,7 @@ const modes = [
   'Dodge the hit',
   'Read minds',
   'Tune in',
+  'Guess their pick',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -88,10 +98,10 @@ function panel(title, content) {
   )
 }
 function grid() {
-  const order = [3, 0, 1, 2, 4, 5]
+  const order = [3, 0, 1, 2, 4, 5, 6]
   return (
     '<div class="grid">' +
-    (preferredGame < 0 || !r
+    (preferredGame < 0 || preferredGame === 6 || !r
       ? order
       : [preferredGame, ...order.filter((g) => g !== preferredGame)]
     )
@@ -152,7 +162,7 @@ function help(g, play = false) {
       : g === 4 && r?.names.length === 2
         ? [
             tips[4][0],
-            'You are a team. Score when you both write the same word.',
+            'Match each other to stay safe. Different answers get an optional drink prompt.',
             'Three misses end the game. Try to beat your best streak.',
           ]
         : tips[g]
@@ -175,7 +185,7 @@ function header() {
       ? 'Game over'
       : 'Round ' +
         r.round +
-        (r.g === 1 ? '/' + Math.max(r.round, r.voteRounds) : '')
+        ([1, 6].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
   const logButton =
     r.g < 0
       ? ''
@@ -212,7 +222,11 @@ function roomMenu() {
       : '') +
       (playing
         ? btn('How to play', 'help(r.g)') +
-          (r.g === 0 ? '' : btn('Scores', 'historyView()')) +
+          (r.g === 0
+            ? ''
+            : r.g === 1
+              ? btn('Leaderboard', 'showMajorityRanks()')
+              : btn('Scores', 'historyView()')) +
           btn('Turn log', 'turnLog()')
         : '') +
       (host && canRevealSpot()
@@ -360,7 +374,7 @@ function lobby() {
 function myAction(state) {
   if (!state || state.waiting || state.g < 0 || state.end || state.me < 0)
     return ''
-  if (state.g === 1)
+  if (state.g === 1 || state.g === 6)
     return state.voted == null &&
       (!state.voteDeadline || gameNow() < state.voteDeadline)
       ? 'vote'
@@ -401,24 +415,25 @@ function updateTurn(old) {
 }
 function render() {
   if (!r) return home()
+  const ranked = r.g === 1 && !r.waiting
   app.style.setProperty(
     '--accent',
     colors[r.g] || (r.imposterLobby ? colors[0] : 'var(--signal)'),
   )
-  app.innerHTML =
-    header() +
-    (r.waiting
-      ? waitingRoom()
-      : r.g < 0
-        ? lobby()
-        : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength][r.g]()}${r.end ? finish() : ''}</section>`)
+  const content = r.waiting
+    ? waitingRoom()
+    : r.g < 0
+      ? lobby()
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow][r.g]()}${r.end ? finish() : ''}</section>`
+  app.innerHTML = header() + (ranked ? majorityTable(content) : content)
+  if (ranked) refreshMajorityRanks()
   updateBadge()
   updateVoteClock()
   refreshLog()
   if (retryCode) connectionStatus(true)
 }
 function finish() {
-  if (r.g === 5 && display) return ''
+  if ([5, 6].includes(r.g) && display) return ''
   if (r.g === 1) return majorityFinish()
   if (r.g === 2 && landedSpin) return ''
   if (r.g === 0)
@@ -550,13 +565,18 @@ const tips = [
   ],
   [
     'Fill in the blank and tap Lock it in before time runs out. Chat opens after the reveal.',
-    'Match exactly one person and you each win $300. Match two or more and you each win $100. No match pays nothing.',
-    'Capitals, spaces and plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
+    'Exactly two matching answers are safe and earn $300 each. Solo or 3+ get an optional drink prompt. Missed answers are neutral.',
+    'Capitalization, periods and simple plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
   ],
   [
     'One person sees a secret spot between two extremes. Say an example that fits that spot, without saying the number.',
     'Everyone else drags to their best guess and locks it in. The target appears when everyone has guessed.',
     'Within 5 earns 3 points, within 15 earns 2, and within 25 earns 1. The clue giver gets the rounded average. Two players share a score.',
+  ],
+  [
+    'One player leads the whole game. The host can choose a leader or let the game pick one.',
+    'The leader secretly picks A or B. Everyone else guesses the leader’s choice. Your first tap locks it in.',
+    'Each correct guess earns 1 point. The leader also earns 1 if anyone matches. If the leader misses the timer, nobody scores.',
   ],
 ]
 
@@ -787,6 +807,7 @@ async function request(payload) {
     if (newRound) handoff = ''
     if (newRound || s.cursor !== old?.cursor || s.end) openRole = false
     r = s
+    if (s.g === 1 || old?.g === 1) queueDrinkNotices(old, s)
     if (rosterChanged) refreshPlayers()
     // Count from the visible handoff, after the previous move's animation.
     if (s.practice && s.g === 3 && s.turn !== s.me) lastPoll = Date.now()
@@ -795,7 +816,11 @@ async function request(payload) {
     if (newUI) {
       render()
       if (watchSpin) watchWheelSpin(s)
-      if (s.g === 1 && newRound && ['start', 'practice', 'next'].includes(a))
+      if (
+        [1, 6].includes(s.g) &&
+        newRound &&
+        ['start', 'practice', 'next'].includes(a)
+      )
         dealChoices()
       if (a === 'vote' && s.g === 1 && s.end && !old.end) {
         respond(
@@ -846,7 +871,7 @@ function tick() {
     return
   }
   if (
-    [1, 4].includes(r?.g) &&
+    [1, 4, 6].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline
@@ -895,6 +920,7 @@ const url = new URLSearchParams(location.search),
     'roulette',
     'brain',
     'wavelength',
+    'follow',
   ].indexOf(soloTest ? url.get('game') : url.get('play'))
 home()
 if (url.has('tv')) {

@@ -153,15 +153,7 @@ for (let g of [0, 1, 2, 3, 4]) {
       const words = ['moon', 'moon', 'sky', 'sky', 'sky', 'cloud', 'star']
       for (const i of seats.slice(1)) await play(i, 'answer', words[i])
       const after = await check()
-      assert.deepEqual(after.tv.score, [
-        300 * k,
-        300 * k,
-        100 * k,
-        100 * k,
-        100 * k,
-        0,
-        0,
-      ])
+      assert.deepEqual(after.tv.score, [300 * k, 300 * k, 0, 0, 0, 0, 0])
       assert(after.clients.every((c) => c.end && c.answered === words[c.me]))
       await play(1, 'chat', { to: [0], body: 'Close one!', session })
     } else {
@@ -604,7 +596,7 @@ async function makeLiveRoom(count, game) {
   round = state.round
   return state
 }
-for (const game of [0, 1, 2, 3, 4, 5]) {
+for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   const count = game < 2 ? 3 : 2
   const initial = await makeLiveRoom(count, game)
   const arrival = await play(count, 'join')
@@ -675,6 +667,11 @@ for (const game of [0, 1, 2, 3, 4, 5]) {
     assert(live.activity.some((item) => item.text.includes('secret')))
   }
   if (game === 5) live = await play(1, 'guess', 50)
+  if (game === 6) {
+    await play(0, 'vote', 0)
+    live = await play(1, 'vote', 0)
+    assert.deepEqual(live.score, [1, 1])
+  }
   assert(live.end)
   assert(live.activity.length > 0)
   assert((await play(count, 'poll')).waiting)
@@ -689,6 +686,7 @@ for (const game of [0, 1, 2, 3, 4, 5]) {
   assert.equal(newcomer.me, count)
   assert.equal(newcomer.score[count], game === 2 ? 500 : 0)
   if (game === 0) assert(newcomer.secret)
+  if (game === 6) assert.equal(newcomer.guide, initial.guide)
   if (game === 1) assert.equal(next.score[0], 2)
   if (game === 2) {
     assert(newcomer.penalty)
@@ -750,5 +748,5 @@ for (const game of [0, 1, 2, 3, 4, 5]) {
 }
 assert.equal(errors, 0)
 console.log(
-  'Late seating in all six games, public logs, private data, full rooms and leader-only kicks passed',
+  'Late seating in all seven games, public logs, private data, full rooms and leader-only kicks passed',
 )

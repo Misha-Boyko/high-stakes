@@ -167,6 +167,19 @@ function radioArt() {
   ${glint(27, 42, 1.05)}${glint(179, 166, 0.83, '#ffca55')}`
 }
 
+function crownArt() {
+  return `<path fill="#ef7734" d="M18 56 66 86 98 26 134 81 183 48 164 156Q100 183 38 156Z"/>
+    <path fill="#ffcf42" d="M18 56 66 86 98 26 134 81 183 48 162 133Q98 114 37 137Z"/>
+    <path fill="#ffed91" stroke="none" d="m30 71 28 18-9 35-9 2zM78 78l20-41 8 13-20 42Z"/>
+    <path fill="#ffac30" d="M34 132Q98 110 165 129L161 156Q101 178 39 156Z"/>
+    <path fill="#ffe170" d="M37 136Q102 111 163 134L161 150Q98 137 39 153Z"/>
+    <path fill="#e75282" d="m97 70 23 24-22 29-22-26Z"/>
+    <path fill="#ffb4ca" stroke="none" d="m98 79-13 16 12-3Z"/>
+    ${circle(18, 54, 11, '#ffdc67')}${circle(98, 26, 12, '#ffdc67')}${circle(182, 48, 11, '#ffdc67')}
+    ${circle(59, 138, 6, '#50dfbd')}${circle(140, 136, 6, '#50dfbd')}
+    <path d="m84 134 28-1" stroke="${cream}" stroke-width="7"/>
+    ${glint(49, 31, 0.82)}${glint(178, 142, 1.1)}`
+}
 function art(g) {
   const illustration = [
     imposterArt,
@@ -175,6 +188,7 @@ function art(g) {
     rouletteArt,
     sameBrainArt,
     radioArt,
+    crownArt,
   ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,
