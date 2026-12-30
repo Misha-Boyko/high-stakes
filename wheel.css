@@ -23,12 +23,12 @@
   -webkit-user-select: none;
 }
 .spinWheel #disc,
-.spinWheel .wheelFace,
+.spinWheel .wheelHub,
 .spinWheel .wheelPointer {
   position: absolute;
   inset: 0;
 }
-.spinWheel .wheelFace,
+.spinWheel .wheelHub,
 .spinWheel .wheelPointer,
 .spinWheel.spinning,
 .spinWheel:has(.landed) {

@@ -90,15 +90,13 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
   )
   const plate =
     circle(100, 100, 99, cream) + circle(100, 100, 97, ink) + wedges + pegs
-  const smile =
-    circle(100, 100, 23, ink) +
-    circle(100, 100, 20.3, '#ffda62') +
-    `<g fill="${ink}"><ellipse cx="93" cy="96" rx="2.6" ry="4.3"/><ellipse cx="107" cy="96" rx="2.6" ry="4.3"/>
-    <path d="M88 103Q100 106 112 103C111 119 89 119 88 103Z"/>
-    <path d="M94 111Q99 107 106 111Q100 117 94 111Z" fill="#ff8288"/></g>`
+  const hub =
+    circle(100, 100, 19, ink) +
+    circle(100, 100, 16, cream) +
+    circle(100, 100, 8.5, ink)
   const pointer =
     `<path d="M85 8Q83 2 90 2H110Q117 2 115 8L102 25Q100 28 98 25Z" fill="#ff6d68" stroke="${ink}" stroke-width="2.6"/>` +
     circle(100, 10, 4.1, ink) +
     circle(100, 10, 2.2, cream)
-  return `<div class="dial spinWheel"><div id="disc">${svg(plate)}</div><div class="wheelFace">${svg(smile)}</div><div class="wheelPointer">${svg(pointer)}</div></div>`
+  return `<div class="dial spinWheel"><div id="disc">${svg(plate)}</div><div class="wheelHub">${svg(hub)}</div><div class="wheelPointer">${svg(pointer)}</div></div>`
 }
