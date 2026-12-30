@@ -497,11 +497,11 @@ header:has(.homeShortcut) .icon:last-child {
 }
 .tile-4 svg {
   position: static;
-  height: 98%;
+  height: 95%;
   width: auto;
-  max-width: 32%;
+  max-width: 39%;
   max-height: none;
-  aspect-ratio: 1;
+  aspect-ratio: 1.4;
 }
 .tile-4 .tileText {
   width: auto;
