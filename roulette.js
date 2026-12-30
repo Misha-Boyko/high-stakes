@@ -179,7 +179,7 @@ function roulette() {
     ? 'Hit · ' + hits
     : (remaining === 0 ? 'Out of points · ' : '') +
       esc(r.names[r.turn]) +
-      ' is choosing'
+      '’s turn'
   const title = turnLabel('Your turn · ' + pointCount(remaining ?? 0), active)
   const target =
     r.target == null

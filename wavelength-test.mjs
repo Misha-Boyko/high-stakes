@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import worker from './dist/server/index.js'
+
+const db = new DatabaseSync(':memory:')
+db.exec(readFileSync('drizzle/0000_rooms.sql', 'utf8'))
+const env = {
+  DB: {
+    prepare: (q) => ({
+      bind: (...v) => ({
+        first: () => db.prepare(q).get(...v),
+        run: () => ({ meta: db.prepare(q).run(...v) }),
+      }),
+    }),
+  },
+}
+const keys = Array.from({ length: 7 }, () => crypto.randomUUID())
+let code
+async function request(a, x, i = 0, extra = {}) {
+  const response = await worker.fetch(
+    new Request('https://demo/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        a,
+        x,
+        code,
+        key: keys[i],
+        name: 'P' + i,
+        ...extra,
+      }),
+    }),
+    env,
+  )
+  return response.json()
+}
+async function play(...args) {
+  const s = await request(...args)
+  assert(!s.error, s.error)
+  code = s.code
+  assert(!('scaleDeck' in s || 'scaleTarget' in s || 'guesses' in s))
+  return s
+}
+async function room(size) {
+  await play('create')
+  for (let i = 1; i < size; i++) await play('join', null, i)
+  return play('start', { g: 5 })
+}
+const offset = (n, by) => (n <= 50 ? n + by : n - by)
+const inRange = (n) => Number.isInteger(n) && n >= 0 && n <= 100
+
+// Only the speaker sees the target. Polling, duplicate taps and the TV
+// must never disclose another player's locked guess.
+let s = await room(7)
+assert.equal(s.turn, 0)
+assert(inRange(s.target))
+assert.equal(s.scale.length, 2)
+assert.equal(s.total, 0)
+assert.equal(s.clue, undefined)
+assert.equal((await play('guess', 20)).total, 0)
+assert.equal((await play('reveal')).end, false)
+for (const invalid of [null, -1, 101, 2.5, '42', false, [34], {}])
+  assert.equal((await play('guess', invalid, 1)).guess, null)
+const guesses = [5, 6, 15, 16, 25, 26].map((d) => offset(s.target, d))
+await play('guess', guesses[0], 1)
+assert.equal((await play('guess', s.target, 1)).guess, guesses[0])
+assert.equal((await play('poll', null, 1)).guess, guesses[0])
+for (const screen of [await play('poll', null, 2), await play('tv')]) {
+  assert.equal(screen.target, undefined)
+  assert.equal(screen.result, null)
+  assert.equal(screen.total, 1)
+  assert(screen.guess == null)
+}
+assert((await request('reveal', null, 1)).error)
+assert.equal((await play('next')).round, 1)
+
+// Race the remaining phones and verify all six cutoff values. A speaker
+// average of 1.5 rounds up to 2. The final score cannot be paid twice.
+await Promise.all(guesses.slice(1).map((n, j) => play('guess', n, j + 2)))
+const result = await play('tv')
+assert(result.end)
+assert.deepEqual(result.result, {
+  target: s.target,
+  guesses: [null, ...guesses],
+  awards: [2, 3, 2, 2, 1, 1, 0],
+})
+assert.deepEqual(result.score, result.result.awards)
+assert.deepEqual((await play('reveal')).score, result.score)
+assert.deepEqual((await play('guess', 0, 6)).result, result.result)
+assert((await request('next', null, 1)).error)
+
+// A missing phone never forces anyone to lock a default answer. A guessing
+// host must lock first, then can reveal with the other submitted guesses.
+s = await play('next')
+assert.equal(s.turn, 1)
+assert.equal(s.target, undefined)
+assert.equal(s.guess, null)
+assert.equal(s.total, 0)
+assert.equal((await play('guess', 0, 2, { round: 1 })).total, 0)
+const giver = await play('poll', null, 1)
+assert(inRange(giver.target))
+await play('guess', giver.target, 2)
+assert.equal((await play('reveal')).end, false)
+await play('guess', offset(giver.target, 20))
+const partial = await play('reveal')
+assert(partial.end)
+assert.deepEqual(partial.result.awards, [1, 2, 3, 0, 0, 0, 0])
+assert.deepEqual(partial.score, [3, 5, 5, 2, 1, 1, 0])
+assert.deepEqual(partial.result.guesses.slice(3), [null, null, null, null])
+
+// Two players share points and can lock either endpoint.
+s = await room(2)
+await play('guess', 0, 1)
+const first = await play('poll')
+assert(first.end)
+assert.equal(first.result.guesses[1], 0)
+assert.equal(first.score[0], first.score[1])
+await play('next')
+s = await play('guess', 100)
+assert(s.end)
+assert.equal(s.result.guesses[0], 100)
+assert.equal(s.score[0], s.score[1])
+
+// Returning to the lobby clears private state but preserves the room deck.
+const lobby = await play('lobby')
+for (const field of ['scale', 'guess', 'target', 'result'])
+  assert.equal(lobby[field], undefined)
+const again = await play('start', { g: 5 })
+assert.deepEqual(again.score, [0, 0])
+assert.notDeepEqual(again.scale, first.scale)
+assert.notDeepEqual(again.scale, s.scale)
+assert((await request('guess', 10, 1, { session: first.session })).error)
+
+// The practice giver reads the authored clue with its actual target. The
+// other guests only submit when the player commits. Exhaust and refill.
+const cards = JSON.parse(readFileSync('wavelength.json', 'utf8'))
+const byScale = new Map(
+  cards.map((card) => [JSON.stringify(card.slice(0, 2)), card]),
+)
+assert.equal(byScale.size, cards.length)
+const seen = new Set()
+s = await play('practice', { g: 5 })
+for (const _ of cards) {
+  const id = JSON.stringify(s.scale)
+  assert(!seen.has(id))
+  seen.add(id)
+  const [, , clue, target] = byScale.get(id)
+  assert(clue.trim() && inRange(target))
+  assert.equal(s.clue, clue)
+  assert.equal(s.turn, 1 + ((s.round - 1) % 6))
+  assert.equal(s.total, 0)
+  assert.equal(s.target, undefined)
+  const end = await play('guess', target)
+  assert(end.end)
+  assert.equal(end.clue, clue)
+  assert.equal(end.result.target, target)
+  assert.equal(end.result.awards[0], 3)
+  assert.equal(end.result.guesses[s.turn], null)
+  assert.equal(end.result.guesses.filter(inRange).length, 6)
+  const next = await play('next')
+  assert.notDeepEqual(next.scale, s.scale)
+  s = next
+}
+db.close()
+console.log(
+  'Scale privacy, simultaneous guesses, scoring, host reveal, pairs and solo deck passed',
+)

@@ -8,8 +8,9 @@ const names = [
     'The Wheel',
     'Roulette',
     'Same Brain',
+    'Wavelength',
   ],
-  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff'],
+  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff', '#ff9cc7'],
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
@@ -18,6 +19,7 @@ const modes = [
   'Push your luck',
   'Dodge the hit',
   'Match one mind',
+  'Tune in',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -86,11 +88,12 @@ function panel(title, content) {
   )
 }
 function grid() {
+  const order = [3, 0, 1, 2, 4, 5]
   return (
     '<div class="grid">' +
     (preferredGame < 0 || !r
-      ? [3, 0, 1, 2, 4]
-      : [preferredGame, ...[3, 0, 1, 2, 4].filter((g) => g !== preferredGame)]
+      ? order
+      : [preferredGame, ...order.filter((g) => g !== preferredGame)]
     )
       .map((g) => {
         const needsThird =
@@ -188,7 +191,10 @@ function roomMenu() {
       ? btn('How to play', 'help(r.g)') +
         (r.g === 0 ? '' : btn('Scores & moves', 'historyView()'))
       : '') +
-      (host || r.sharedWheel
+      (host && canRevealSpot()
+        ? btn('Reveal guesses early', 'confirmSpotReveal()')
+        : '') +
+      ((host || r.sharedWheel) && r.g !== 5
         ? btn(
             'Party rules',
             r.g < 0
@@ -254,6 +260,8 @@ function historyView() {
   )
 }
 function scoreboard() {
+  if (r.g === 5 && r.names.length === 2)
+    return '<strong>Team · ' + pointCount(r.score[0]) + '</strong>'
   let ids = r.names
     .map((_, j) => j)
     .filter((j) => r.score[j] != null)
@@ -299,6 +307,8 @@ function myAction(state) {
       ? 'answer'
       : ''
   if (state.g === 0) return ''
+  if (state.g === 5)
+    return state.me === state.turn ? 'clue' : state.guess == null ? 'guess' : ''
   if (state.g === 2 && landedSpin) return ''
   if (state.me !== state.turn) return ''
   return state.g === 2 ? 'spin' : 'move'
@@ -321,6 +331,8 @@ function updateTurn(old) {
     answer: 'Write one word',
     spin: 'Your turn to spin',
     move: 'Your turn',
+    clue: 'Give a clue out loud',
+    guess: 'Guess the secret spot',
   }[action]
   $('#turnAnnounce').textContent = message
 }
@@ -334,12 +346,13 @@ function render() {
     header() +
     (r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain][r.g]()}${r.end ? finish() : ''}</section>`)
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength][r.g]()}${r.end ? finish() : ''}</section>`)
   updateBadge()
   updateVoteClock()
   if (retryCode) connectionStatus(true)
 }
 function finish() {
+  if (r.g === 5 && display) return ''
   if (r.g === 1) return majorityFinish()
   if (r.g === 2 && landedSpin) return ''
   if (r.g === 0)
@@ -457,6 +470,11 @@ const tips = [
     'Match exactly one person and you each win $300. Match two or more and you each win $100. No match pays nothing.',
     'Capitals, spaces and plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
   ],
+  [
+    'One person sees a secret spot between two extremes. Say an example that fits that spot, without saying the number.',
+    'Everyone else drags to their best guess and locks it in. The target appears when everyone has guessed.',
+    'Within 5 earns 3 points, within 15 earns 2, and within 25 earns 1. The clue giver gets the rounded average. Two players share a score.',
+  ],
 ]
 
 let queue = Promise.resolve(),
@@ -523,6 +541,7 @@ function gameState(s) {
   let { messages, ...game } = s
   // A new vote must not replace a choice under someone's finger.
   if (myAction(s) === 'vote') delete game.total
+  if (myAction(s) === 'guess') delete game.total
   // Likewise, a rival locking in must not remount a half-written word.
   if (myAction(s) === 'answer') {
     delete game.total
@@ -597,7 +616,7 @@ async function request(payload) {
     const liveWheel = s.g === 2 && !s.practice && !s.sharedWheel
     const watchSpin =
       liveWheel && (newRound || s.spin?.id !== old?.spin?.id) && isLiveSpin(s)
-    const ownMove = [
+    const animatedMove = [
       'spin',
       'pass',
       'show',
@@ -605,6 +624,7 @@ async function request(payload) {
       'swap',
       'double',
       'rotate',
+      'guestMove',
     ].includes(a)
     if (changed) {
       chatClose()
@@ -612,7 +632,7 @@ async function request(payload) {
     } else if (
       newUI &&
       !liveWheel &&
-      (ownMove || a === 'vote') &&
+      (animatedMove || a === 'vote') &&
       !messenger.open &&
       !modal.open
     )
@@ -636,6 +656,10 @@ async function request(payload) {
     if (newRound) handoff = ''
     if (newRound || s.cursor !== old?.cursor || s.end) openRole = false
     r = s
+    // Count from the visible handoff, after the previous move's animation.
+    if (s.practice && s.g === 3 && s.turn !== s.me) lastPoll = Date.now()
+    if (s.g === 5 && !newUI && $('.spotCount'))
+      $('.spotCount').textContent = spotCount()
     if (newUI) {
       render()
       if (watchSpin) watchWheelSpin(s)
@@ -681,6 +705,10 @@ function tick() {
     if (Date.now() >= retryAt) send(display ? 'tv' : 'poll', null, retryCode)
     return
   }
+  if (r?.practice && r.g === 3 && !r.end && r.turn !== r.me) {
+    if (!modal.open && Date.now() - lastPoll >= 800) send('guestMove')
+    return
+  }
   if (
     [1, 4].includes(r?.g) &&
     !r.end &&
@@ -724,9 +752,14 @@ const url = new URLSearchParams(location.search),
   previewMascot = Object.hasOwn(titleArt, requestedMascot)
     ? requestedMascot
     : null,
-  target = ['imposter', 'majority', 'wheel', 'roulette', 'brain'].indexOf(
-    soloTest ? url.get('game') : url.get('play'),
-  )
+  target = [
+    'imposter',
+    'majority',
+    'wheel',
+    'roulette',
+    'brain',
+    'wavelength',
+  ].indexOf(soloTest ? url.get('game') : url.get('play'))
 home()
 if (url.has('tv')) {
   display = true
