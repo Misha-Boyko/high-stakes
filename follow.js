@@ -22,27 +22,31 @@ function follow() {
   const leading = me === guide
   const name = esc(names[guide])
   const locked = display || !myAction(r)
-  const timer =
-    '<div class="voteStatus"><div class="voteTimer" role="timer"><b></b><span class="timeTrack"><i></i></span></div></div>'
+  const choosing = !end && !r.voteDeadline
+  const timer = choosing
+    ? ''
+    : '<div class="voteStatus"><div class="voteTimer" role="timer"><b></b><span class="timeTrack"><i></i></span></div></div>'
   const role = leading ? 'You’re the leader' : 'Leader · ' + name
   const badge = `<div class="followBar"><span>${art(6)}${role}</span>${end ? (display ? '' : `<b>${pointCount(r.score[me])}</b>`) : timer}</div>`
   const [title, detail] = end
     ? followSummary()
-    : locked
-      ? [
-          display
-            ? 'Picks are secret'
-            : voted == null
-              ? 'Time’s up'
-              : 'Locked in · ' + 'AB'[voted],
-          `${total} of ${names.length} locked in`,
-        ]
-      : leading
+    : choosing
+      ? leading
         ? [
             'Which would you choose?',
-            'Pick one. Everyone else is guessing your choice.',
+            `Take your time. Your pick starts the ${r.voteSeconds}-second timer.`,
           ]
-        : [`What would ${name} pick?`, 'Match the leader to win together.']
+        : [`${name} is choosing`, 'You can guess once the leader picks.']
+      : locked
+        ? [
+            display
+              ? 'Picks are secret'
+              : voted == null
+                ? 'Time’s up'
+                : 'Locked in · ' + 'AB'[voted],
+            `${total} of ${names.length} locked in`,
+          ]
+        : [`What did ${name} pick?`, 'Match the leader to win together.']
   const cards = r.q
     .map((text, i) => {
       const picked = voted === i

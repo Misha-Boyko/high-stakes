@@ -4,10 +4,10 @@
 //
 // A game moves through phases. Each one ends when everybody has finished or
 // when its time runs out:
-// warmup > role > six jobs of ([choose] > pick > play > reveal) > accuse
+// role > six jobs of ([choose] > pick > play > reveal) > accuse
 const agentJobs = 6
 const agentPay = { win: 3, tie: 1, name: 2, wrong: 1, mole: 6 }
-const agentSeconds = { warmup: 90, role: 25, choose: 12, pick: 15, accuse: 30 }
+const agentSeconds = { role: 25, choose: 12, pick: 15, accuse: 30 }
 // Every phone counts down from the same moment before a job begins.
 const agentLead = 4
 const digits = (n) =>
@@ -15,7 +15,7 @@ const digits = (n) =>
 // Neighbors get different targets, so reading a friend's phone is no help.
 const agentTasks = [
   { target: () => 15 + rand(71), seconds: () => 9 },
-  { target: () => 5 + rand(4), seconds: () => 16 },
+  { target: () => 5 + rand(4), seconds: () => 30 },
   { target: () => 14 + rand(17), seconds: () => 13 },
   { target: () => digits(7), seconds: () => 16 },
 ]
@@ -70,18 +70,8 @@ function setupAgent(r) {
     const j = rand(i + 1)
     ;[r.lineup[i], r.lineup[j]] = [r.lineup[j], r.lineup[i]]
   }
-  r.warmTasks = seats.map(() => agentTasks.map((task) => task.target()))
-  r.warm = seats.map((j) =>
-    agentBot(r, j)
-      ? agentTasks.map((_, k) => agentWarm(r, j, k, agentGuess(r, j, k)))
-      : [],
-  )
   r.step = 0
-  agentPhase(r, 'warmup')
-}
-function agentWarm(r, j, k, v) {
-  const target = r.warmTasks[j][k]
-  return { v, target, score: agentScore(k, target, v) }
+  agentPhase(r, 'role')
 }
 function agentPhase(r, phase, seconds = agentSeconds[phase]) {
   r.phase = phase
@@ -123,20 +113,10 @@ function agentChoices(r, t) {
 function agentPicked(r) {
   if (r.drillers.some((j) => j == null)) return
   r.targets = r.p.map(() => agentTasks[r.k].target())
-  r.jobNos = r.p.map((_, j) => {
-    const noise = digits(7)
-    if (!isMole(r, j)) return noise
-    const target = String(r.targets[j])
-    return r.k === 3
-      ? target
-      : r.k === 2
-        ? noise.slice(0, 5) + target.padStart(2, '0')
-        : noise
-  })
   agentPhase(r, 'play', agentLead + agentTasks[r.k].seconds())
 }
 // Guests miss by a believable amount. A mole misses by more when it counts.
-function agentGuess(r, j, k, target = r.warmTasks[j][k], choke = false) {
+function agentGuess(k, target, choke) {
   const spread = (Math.random() + Math.random() - 1) * (choke ? 2.4 : 1)
   if (k === 3) {
     const wrong = rand(choke ? 5 : 3)
@@ -158,7 +138,7 @@ function agentSettleJob(r) {
     if (agentBot(r, j)) {
       const drilling = r.drillers.includes(j)
       const choke = isMole(r, j) && Math.random() < (drilling ? 0.75 : 0.25)
-      v = agentGuess(r, j, r.k, r.targets[j], choke)
+      v = agentGuess(r.k, r.targets[j], choke)
     }
     const away = v == null && agentAway(r, j)
     r.idle[j] = v == null ? r.idle[j] + 1 : 0
@@ -255,8 +235,7 @@ function agentFinish(r) {
 // Close the current phase, whether everyone finished or time ran out.
 function agentAdvance(r) {
   if (r.end) return
-  if (r.phase === 'warmup') agentPhase(r, 'role')
-  else if (r.phase === 'role' || r.phase === 'reveal') agentNextJob(r)
+  if (r.phase === 'role' || r.phase === 'reveal') agentNextJob(r)
   else if (r.phase === 'choose') agentPick(r, rand(4))
   else if (r.phase === 'pick') {
     r.drillers = r.drillers.map((j, t) => j ?? pick(agentChoices(r, t)))
@@ -269,12 +248,7 @@ function agentMove(r, i, x) {
   if (r.g !== 7 || r.end || !x || x.step !== r.step) return
   const { v } = x
   const t = r.team[i]
-  if (r.phase === 'warmup') {
-    const k = r.warm[i].length
-    if (k > 3 || x.k !== k) return
-    r.warm[i].push(agentWarm(r, i, k, agentValue(k, v)))
-    if (r.warm[i].length === 4) r.acts[i] = true
-  } else if (r.phase === 'choose') {
+  if (r.phase === 'choose') {
     if (i === r.captains[r.chooser] && [0, 1, 2, 3].includes(v)) agentPick(r, v)
     return
   } else if (r.phase === 'pick') {
@@ -306,6 +280,7 @@ function agentView(r, i, s) {
     'order',
     'idle',
     'warmTasks',
+    'warm',
     'targets',
     'jobNos',
     'acts',
@@ -316,15 +291,10 @@ function agentView(r, i, s) {
   s.idleSeats = indices(r.p).filter((j) => agentAway(r, j))
   s.locked = Object.keys(r.acts).map(Number)
   s.total = s.locked.length
-  if (r.phase === 'warmup') s.warm = r.warm.map((w, j) => (j === i ? w : []))
   if (r.phase === 'pick') s.choices = [0, 1].map((t) => agentChoices(r, t))
   if (i < 0) return
   if (r.phase === 'reveal') s.jobSips = jobSips(r, r.history.at(-1), i)
   s.mine = r.acts[i] ?? null
-  if (r.phase === 'warmup') s.tasks = r.warmTasks[i]
-  else if (!r.end) s.mole = isMole(r, i)
-  if (r.phase === 'play') {
-    s.target = r.targets[i]
-    s.jobNo = r.jobNos[i]
-  }
+  if (!r.end) s.mole = isMole(r, i)
+  if (r.phase === 'play') s.target = r.targets[i]
 }

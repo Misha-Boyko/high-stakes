@@ -21,8 +21,10 @@ function confirmSpotReveal() {
       btn('Reveal now', "closeM();send('reveal')"),
   )
 }
+let spotDraft
 function tuneSpot(input) {
   const value = input.valueAsNumber
+  spotDraft = { session: r.session, round: r.round, value }
   input.closest('.tuner').style.setProperty('--spot', value + '%')
   $('.tuner output').textContent = value
   $('.lockSpot').textContent = 'Lock in ' + value
@@ -90,40 +92,70 @@ function spotResults() {
   </div>`
 }
 function wavelength() {
-  const speaker = r.me === r.turn
-  const locked = r.guess != null
-  const interactive = !display && !speaker && !locked && !r.end
-  const name = esc(r.names[r.turn])
-  const readout = r.end
-    ? r.result.target
-    : speaker
-      ? r.target
-      : display
-        ? null
-        : (r.guess ?? 50)
   if (r.end) {
-    return `<div class="waveTitle">The target</div>${spectrum(readout, false)}${spotResults()}`
+    const title = r.total ? 'The target' : 'No guesses · No points'
+    return `<div class="waveTitle">${title}</div>${spectrum(r.result.target, false)}${spotResults()}`
   }
+  const speaker = r.me === r.turn
+  const name = esc(r.names[r.turn])
+  const locked = r.guess != null
+  const interactive = !display && !speaker && !locked && r.clueLocked
+  const draft =
+    spotDraft?.session === r.session && spotDraft.round === r.round
+      ? spotDraft.value
+      : 50
+  const readout = speaker
+    ? r.target
+    : display || !r.clueLocked
+      ? null
+      : (r.guess ?? draft)
+  const role = speaker
+    ? 'Only you see the target'
+    : r.practice
+      ? name + '’s clue'
+      : !r.clueLocked
+        ? 'Listen up'
+        : display
+          ? 'Guessing open'
+          : locked
+            ? 'Locked in'
+            : 'Your guess'
   const cue = r.practice
     ? `<q>${esc(r.clue)}</q>`
     : speaker
-      ? 'Give a clue out loud'
-      : `${name} gives the clue`
-  const note = speaker
-    ? 'Give an example. Keep the number secret.'
-    : display
-      ? 'Everyone else guesses on their phone.'
-      : locked
-        ? 'Guess locked. Waiting for the others.'
-        : 'Guess within ±3 for 3 points.'
+      ? r.clueLocked
+        ? 'Clue locked'
+        : 'Give a clue out loud'
+      : r.clueLocked
+        ? `${name}’s clue`
+        : `${name} gives the clue`
+  let footer
+  if (!r.clueLocked) {
+    footer = speaker
+      ? `<p>Give an example. Keep the number secret.</p>
+         ${btn('Lock in clue', act('lockClue'), 'primary lockClue')}
+         <small>Starts the ${r.voteSeconds}-second timer</small>`
+      : `<p role="status">Waiting for the clue to be locked in.</p>
+         <small>You’ll have ${r.voteSeconds} seconds to guess.</small>`
+  } else {
+    const note = speaker
+      ? 'You earn the average score.'
+      : display
+        ? 'Guess on your phone.'
+        : locked
+          ? 'Waiting for the other guesses.'
+          : 'Guess within ±3 for 3 points.'
+    footer = `<p>${note}</p>
+      ${interactive ? btn('Lock in ' + readout, 'lockSpot()', 'primary lockSpot') : ''}
+      <div class="voteStatus">
+        <span class="voteState spotCount" role="status">${spotCount()}</span>
+        <div class="voteTimer" role="timer"><b></b><span class="timeTrack" aria-hidden="true"><i></i></span></div>
+      </div>`
+  }
   return `<div class="waveIntro">
-    <div class="waveRole${speaker ? ' secretSpot' : ''}">${speaker ? 'Only you see the target' : r.practice ? name + '’s clue' : display ? 'Listen up' : locked ? 'Locked in' : 'Your guess'}</div>
+    <div class="waveRole${speaker ? ' secretSpot' : ''}">${role}</div>
     <h3>${cue}</h3>
   </div>
   ${spectrum(readout, interactive)}
-  <div class="waveFooter">
-    <p>${note}</p>
-    ${interactive ? btn('Lock in 50', 'lockSpot()', 'primary lockSpot') : ''}
-    ${r.practice ? '<small>Within ±3 earns 3 pts</small>' : `<small>${speaker ? 'You earn the average score · ' : ''}<span class="spotCount" role="status">${spotCount()}</span></small>`}
-  </div>`
+  <div class="waveFooter">${footer}</div>`
 }

@@ -53,10 +53,6 @@ async function open(count, settings) {
 const unlock = () => patch({ voteDeadline: Date.now() + 5000 })
 const expire = () => patch({ voteDeadline: Date.now() - 1 })
 const exact = (j) => load().targets[j]
-async function warmUp() {
-  for (const i of seats())
-    for (let k = 0; k < 4; k++) await act(load().warmTasks[i][k], i, { k })
-}
 async function ready() {
   for (const i of seats()) await act(true, i)
 }
@@ -106,20 +102,18 @@ for (let k = 0; k < 24; k++) {
 assert(moleCounts.size > 1, 'Small rooms cannot be sure of a mole')
 
 let s = await open(7)
-assert.equal(s.phase, 'warmup')
-assert(!('mole' in s), 'No role during the warm-up')
-for (const name of ['moles', 'targets', 'warmTasks', 'acts', 'jobNos'])
+assert.equal(s.phase, 'role')
+for (const name of [
+  'moles',
+  'targets',
+  'warmTasks',
+  'warm',
+  'tasks',
+  'acts',
+  'jobNos',
+])
   assert(!(name in s), name)
 assert.match((await raw('chat', { to: [1], body: 'x' })).error, /out loud/)
-await act(5, 0, { k: 2 })
-assert.equal(load().warm[0].length, 0, 'Warm-ups go in order')
-await warmUp()
-assert.equal(load().phase, 'role')
-assert(
-  load()
-    .warm.flat()
-    .every((w) => w.score === 100),
-)
 const { moles, team } = load()
 for (const i of seats())
   assert.equal((await play('poll', null, i)).mole, moles.includes(i))
@@ -153,10 +147,9 @@ for (const k of [2, 3]) {
   r = load()
   for (const i of seats()) {
     const own = await play('poll', null, i)
-    const text = String(r.targets[i])
-    assert.match(own.jobNo, /^\d{7}$/)
-    if (moles.includes(i)) assert(own.jobNo.endsWith(text))
-    assert(!JSON.stringify(await play('tv')).includes(own.jobNo))
+    assert.equal(own.target, r.targets[i])
+    assert(!('jobNo' in own) && !('jobNos' in own))
+    assert(!('target' in (await play('tv'))))
   }
 }
 // The Driller counts three times. Late, stale and silly answers do not count.
@@ -256,7 +249,7 @@ patch({ sureMoles: false, moles: [] })
 result = await verdict([0, 1], () => -1)
 assert(result.pay.every((v, j) => v === (team[j] ? 5 : 2)))
 const after = await play('next')
-assert.equal(after.phase, 'warmup')
+assert.equal(after.phase, 'role')
 assert.equal(after.history.length, 0)
 assert.deepEqual(after.score, result.pay, 'Points carry over')
 
@@ -269,7 +262,7 @@ for (let k = 0; k < 40 && !load().end; k++) {
 assert(load().end)
 console.log('Double Agent crews, secrets, scoring, payouts and timeouts passed')
 
-// Joining mid-game waits for the next warm-up. The waiting screen cannot
+// Joining mid-game waits for the next deal. The waiting screen cannot
 // inspect a team, view a target or submit answers before the next deal.
 await open(4)
 const queued = await play('join', null, 4)
@@ -290,7 +283,7 @@ for (const field of [
   assert(!(field in queued), field)
 assert((await raw('agent', { step: 1, k: 0, v: 1 }, 4)).error)
 assert.equal(load().p.length, 4)
-assert.equal(load().warm.length, 4)
+assert(!('warm' in load()))
 assert.deepEqual((await play('poll')).away, [false, false, false, false, false])
 for (let k = 0; k < 40 && !load().end; k++) {
   expire()
@@ -301,11 +294,11 @@ assert(load().end)
 assert.equal((await play('poll', null, 4)).waiting, true)
 await play('next')
 const newcomer = await play('poll', null, 4)
-assert.equal(newcomer.phase, 'warmup')
+assert.equal(newcomer.phase, 'role')
 assert.equal(newcomer.names.length, 5)
 assert.equal(newcomer.score[4], 0)
-assert.equal(newcomer.tasks.length, 4)
-assert.equal(newcomer.mole, undefined)
+assert.equal(newcomer.tasks, undefined)
+assert.equal(typeof newcomer.mole, 'boolean')
 assert(!newcomer.waiting)
 
 // Simulated phones with independent browser storage and clocks.
@@ -369,9 +362,27 @@ async function perform(p, begin) {
     p.$('.agentTrigger').click()
   } else if (k === 1) {
     p.at(begin + 10)
-    p.$('.agentTrigger').click()
+    const start = p.$('.agentTrigger')
+    start.dispatchEvent(
+      new p.w.MouseEvent('click', { bubbles: true, detail: 1 }),
+    )
+    assert.equal(p.$('.agentTrigger').textContent, 'Stop')
+    p.at(begin + 750)
+    start.click()
+    assert.equal(p.$('.agentTrigger').textContent, 'Stop')
+    assert(!p.$('.agentClock, .agentCount, .jobNo, [role="timer"]'))
+    assert.match(p.$('.agentStage').textContent, /Counting/)
     p.at(begin + 10 + target * 1000)
-    p.$('.agentTrigger').click()
+    const stop = p.$('.agentTrigger')
+    stop.dispatchEvent(
+      new p.w.PointerEvent('pointerdown', {
+        pointerType: 'touch',
+        button: 0,
+        bubbles: true,
+      }),
+    )
+    assert.equal(p.$('.agentStage h3').textContent, 'Stopped')
+    stop.click()
   } else {
     p.at(begin + 100)
     if (k === 2)
@@ -382,7 +393,20 @@ async function perform(p, begin) {
     else assert.equal(p.$('.agentCode').textContent, target)
     p.at(begin + 2300)
     assert(!p.$('.agentDots') && !p.$('.agentCode'))
-    for (const d of String(target)) p.w.agentKey(d)
+    assert(!p.$('.jobNo, #queueTag'))
+    if (k === 3) {
+      assert(!p.$('#app').textContent.includes(target))
+      p.w.agentKey(target[0])
+      assert(await p.w.send('pause'))
+      assert(!p.$('.agentCode, .keypad'))
+      Date.now = () => begin + 40050
+      p.w.eval(`gameNow = () => ${begin + 42300}`)
+      p.$('.resumeGame').click()
+      await p.wait()
+      assert(!p.$('.agentCode, .jobNo'))
+      assert.equal(p.$('.agentEntry').textContent, target[0])
+    }
+    for (const d of String(target).slice(k === 3 ? 1 : 0)) p.w.agentKey(d)
     p.tap('OK')
   }
   await p.wait()
@@ -390,17 +414,12 @@ async function perform(p, begin) {
 const direct = phone('?play=solo&game=agent')
 await direct.wait()
 assert.equal(direct.w.eval('r.g'), 7)
-assert(direct.$('.agentStage'))
+assert(direct.$('.agentCard'))
+assert(!direct.$('.agentStage'))
 direct.w.close()
 const solo = phone('?play=solo')
 solo.$('.tile-7').click()
 await solo.wait()
-for (let k = 0; k < 4; k++) {
-  solo.at(1000)
-  solo.tap(k === 1 ? 'Ready' : 'Go')
-  await perform(solo, 1000)
-  if (k < 3) assert.match(solo.$('#app').textContent, /100 points/)
-}
 assert.equal(solo.w.eval('r.phase'), 'role')
 assert(!/Mole|Loyal/.test(solo.$('#app').textContent), 'The role starts hidden')
 solo.$('.agentCard').click()
@@ -421,7 +440,9 @@ for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
       'r.voteDeadline - (r.voteSeconds - r.agentLead) * 1000',
     )
     solo.at(begin - 2500)
-    assert.equal(solo.$('.agentCount').textContent, '3')
+    if (solo.w.eval('r.k') === 1)
+      assert(!solo.$('.agentClock, .agentCount, .jobNo'))
+    else assert.equal(solo.$('.agentCount').textContent, '3')
     // The server clock has to agree that the countdown is over.
     Date.now = () => begin + 50
     await perform(solo, begin)
@@ -443,7 +464,7 @@ assert(solo.$('.drinkTotals'))
 assert.equal(solo.w.eval('r.playDrinks.sips'), suggested)
 solo.$('.finish .primary').click()
 await solo.wait()
-assert.equal(solo.w.eval('r.phase'), 'warmup')
+assert.equal(solo.w.eval('r.phase'), 'role')
 assert.equal(solo.w.eval('r.score[0]'), 0)
 
 // Four phones and a TV. Others finishing never redraws a job in progress.
@@ -463,21 +484,56 @@ const tv = phone('?tv=' + code)
 await tv.wait()
 await Promise.all(party.map((p) => p.sync()))
 assert(!host.$('#chat'))
-ana.at(1000)
-ana.tap('Go')
-const stage = ana.$('.agentStage')
-host.at(1000)
-host.tap('Go')
-await perform(host, 1000)
-await ana.sync()
-assert.equal(ana.$('.agentStage'), stage)
-for (const phase of ['role', 'pick', 'play', 'reveal']) {
+assert.equal(host.w.eval('r.phase'), 'role')
+assert(!tv.$('.agentCard'))
+patch({ lineup: [1, 0, 2, 3] })
+for (const phase of ['pick', 'play', 'reveal']) {
   expire()
   await tv.sync()
   await Promise.all(party.map((p) => p.sync()))
   if (phase === 'pick') {
     ana.tap('Check my role')
     assert(ana.$('#modal .agentRole'))
+  }
+  if (phase === 'play') {
+    for (const viewer of [...party, tv]) {
+      assert.equal(viewer.w.eval('r.k'), 1)
+      assert(!viewer.$('.agentClock, .agentCount, .jobNo, [role="timer"]'))
+    }
+    const stage = ana.$('.agentStage')
+    const start = load().voteDeadline - 30000
+    Date.now = () => start + 50
+    await host.w.send('agent', { step: load().step, v: exact(0) })
+    await ana.sync()
+    Date.now = real
+    assert.equal(load().acts[0], exact(0))
+    assert.equal(ana.$('.agentStage'), stage)
+    // Late starters still get time to count. A plain mobile click also stops.
+    const begin = start + 14000
+    Date.now = () => begin
+    ana.at(begin)
+    ana
+      .$('.agentTrigger')
+      .dispatchEvent(
+        new ana.w.PointerEvent('pointerdown', {
+          pointerType: 'touch',
+          button: 0,
+          bubbles: true,
+        }),
+      )
+    assert.equal(ana.$('.agentTrigger').textContent, 'Stop')
+    Date.now = () => begin + 6000
+    ana.at(begin + 6000)
+    ana
+      .$('.agentTrigger')
+      .dispatchEvent(
+        new ana.w.MouseEvent('click', { bubbles: true, detail: 1 }),
+      )
+    await ana.wait()
+    assert.equal(load().acts[1], 6)
+    assert.match(ana.$('.mode-7').textContent, /Stopped/)
+    assert(!ana.$('.agentClock, .agentCount, .jobNo, #queueTag'))
+    Date.now = real
   }
   assert.equal(host.w.eval('r.phase'), phase)
   assert(!ana.$('#app').innerHTML.includes('<b>Al</b>'))

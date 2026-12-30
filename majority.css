@@ -73,35 +73,35 @@
   line-height: 1;
   font-size: 12px;
 }
-:is(.mode-1, .mode-4, .mode-6) .voteStatus {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .voteStatus {
   display: grid;
   align-items: center;
   width: min(100%, 314px);
   grid-template-columns: 1fr 108px;
   gap: 10px;
 }
-:is(.mode-1, .mode-4, .mode-6) .voteState {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .voteState {
   font-size: clamp(14px, 4vw, 16px);
   white-space: nowrap;
 }
-:is(.mode-1, .mode-4, .mode-6) .voteTimer {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .voteTimer {
   display: grid;
   gap: 4px;
   color: var(--soft);
   font-size: 14px;
 }
-:is(.mode-1, .mode-4, .mode-6) .voteTimer b {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .voteTimer b {
   font-size: 17px;
   color: #ffbd50;
   line-height: 1.1;
 }
-:is(.mode-1, .mode-4, .mode-6) .timeTrack {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .timeTrack {
   height: 5px;
   background: var(--line);
   overflow: hidden;
   border-radius: 5px;
 }
-:is(.mode-1, .mode-4, .mode-6) .timeTrack i {
+:is(.mode-1, .mode-4, .mode-5, .mode-6) .timeTrack i {
   display: block;
   height: 100%;
   transform-origin: left;
@@ -369,7 +369,7 @@
   );
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.mode-1, .mode-4, .mode-6) .timeTrack i {
+  :is(.mode-1, .mode-4, .mode-5, .mode-6) .timeTrack i {
     transition: transform 150ms linear;
   }
   .mode-1 .duel .localVote::after {

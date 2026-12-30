@@ -58,6 +58,17 @@ assert(inRange(s.target))
 assert.equal(s.scale.length, 2)
 assert.equal(s.total, 0)
 assert.equal(s.clue, undefined)
+assert.equal(s.clueLocked, false)
+assert.equal(s.voteDeadline, null)
+assert.equal((await play('lockClue', null, 2)).clueLocked, false)
+assert.equal((await play('guess', 35, 1)).guess, null)
+assert.equal((await play('tv')).voteDeadline, null)
+const locked = await play('lockClue')
+assert(locked.clueLocked)
+assert.equal(locked.voteSeconds, 30)
+assert(locked.voteDeadline - locked.serverTime > 29000)
+assert.equal((await play('lockClue')).voteDeadline, locked.voteDeadline)
+assert.equal((await play('tv')).target, undefined)
 assert.equal((await play('guess', 20)).total, 0)
 assert.equal((await play('reveal')).end, false)
 for (const invalid of [null, -1, 101, 2.5, '42', false, [34], {}])
@@ -100,6 +111,11 @@ assert.equal(s.total, 0)
 assert.equal((await play('guess', 0, 2, { round: 1 })).total, 0)
 const giver = await play('poll', null, 1)
 assert(inRange(giver.target))
+assert.equal(giver.voteDeadline, null)
+assert.equal((await play('lockClue')).clueLocked, false)
+assert.equal((await play('lockClue', null, 1, { round: 1 })).clueLocked, false)
+assert.equal((await play('guess', 15)).guess, null)
+await play('lockClue', null, 1)
 await play('guess', giver.target, 2)
 assert.equal((await play('reveal')).end, false)
 await play('guess', offset(giver.target, 20))
@@ -111,12 +127,14 @@ assert.deepEqual(partial.result.guesses.slice(3), [null, null, null, null])
 
 // Two players share points and can lock either endpoint.
 s = await room(2)
+await play('lockClue')
 await play('guess', 0, 1)
 const first = await play('poll')
 assert(first.end)
 assert.equal(first.result.guesses[1], 0)
 assert.equal(first.score[0], first.score[1])
 await play('next')
+await play('lockClue', null, 1)
 s = await play('guess', 100)
 assert(s.end)
 assert.equal(s.result.guesses[0], 100)
@@ -124,13 +142,47 @@ assert.equal(s.score[0], s.score[1])
 
 // Returning to the lobby clears private state but preserves the room deck.
 const lobby = await play('lobby')
-for (const field of ['scale', 'guess', 'target', 'result'])
+for (const field of [
+  'scale',
+  'guess',
+  'target',
+  'result',
+  'clueLocked',
+  'voteDeadline',
+])
   assert.equal(lobby[field], undefined)
 const again = await play('start', { g: 5 })
 assert.deepEqual(again.score, [0, 0])
 assert.notDeepEqual(again.scale, first.scale)
 assert.notDeepEqual(again.scale, s.scale)
 assert((await request('guess', 10, 1, { session: first.session })).error)
+
+// Expiry reveals only submitted guesses. A completely missed round is neutral.
+const expire = () =>
+  db
+    .prepare(
+      "UPDATE rooms SET data=json_set(data,'$.voteDeadline',?) WHERE code=?",
+    )
+    .run(Date.now() - 1, code)
+s = await room(3)
+await play('lockClue')
+await play('guess', s.target, 2)
+expire()
+const late = await play('guess', s.target, 1)
+assert(late.end)
+assert.equal(late.voteDeadline, null)
+assert.deepEqual(late.result.awards, [3, 0, 3])
+assert.equal(late.guess, null)
+assert.equal(late.roundDrinks.sips, 0)
+await play('next')
+await play('lockClue', null, 1)
+expire()
+assert((await play('tv')).end)
+for (let i = 0; i < 3; i++) {
+  const missed = await play('poll', null, i)
+  assert.deepEqual(missed.result.awards, [0, 0, 0])
+  assert.equal(missed.roundDrinks.sips, 0)
+}
 
 // The practice giver reads the authored clue with its actual target. The
 // other guests only submit when the player commits. Exhaust and refill.
@@ -148,6 +200,7 @@ for (const _ of cards) {
   const [, , clue, target] = byScale.get(id)
   assert(clue.trim() && inRange(target))
   assert.equal(s.clue, clue)
+  assert(s.clueLocked && s.voteDeadline > s.serverTime)
   assert.equal(s.turn, 1 + ((s.round - 1) % 6))
   assert.equal(s.total, 0)
   assert.equal(s.target, undefined)

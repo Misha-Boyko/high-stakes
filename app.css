@@ -201,6 +201,28 @@ header .icon {
   margin: auto;
   overflow-wrap: anywhere;
 }
+.pauseView {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.pauseView svg {
+  display: block;
+  width: min(120px, 20dvh);
+  height: min(120px, 20dvh);
+}
+.pauseView h3 {
+  color: var(--accent);
+  font-size: clamp(32px, 10vw, 54px);
+  line-height: 1;
+}
+.pauseView p {
+  margin: 0;
+}
+.pauseView .resumeGame {
+  margin-top: 6px;
+  width: min(100%, 280px);
+}
 .turn {
   font-size: 19px;
   font-weight: bold;
@@ -572,7 +594,7 @@ dialog > .bar + .stack {
   color: var(--signal);
   margin-bottom: 4px;
 }
-.mine {
+.bubble.mine {
   align-self: flex-end;
   border-radius: 15px 15px 3px 15px;
   background: var(--signal);

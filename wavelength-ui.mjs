@@ -34,6 +34,9 @@ function screen(nick, query = '') {
       w.setInterval = () => {}
       w.matchMedia = () => ({ matches: false })
       w.AbortSignal = AbortSignal
+      w.HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
       w.HTMLDialogElement.prototype.close = function () {
         this.open = false
       }
@@ -74,6 +77,22 @@ try {
   await Promise.all([alex.sync(), sam.sync()])
   const { target } = host.state()
   assert(Number.isInteger(target))
+  assert(host.$('.lockClue'))
+  assert(!host.$('.voteTimer, #spot'))
+  for (const viewer of [alex, sam, tv]) {
+    assert(!viewer.$('.lockClue, #spot, .lockSpot, .needle, .voteTimer'))
+    assert.equal(viewer.w.myAction(viewer.state()), '')
+    assert.equal(viewer.state().target, undefined)
+  }
+  host.$('.lockClue').click()
+  await host.wait()
+  await Promise.all([alex.sync(), sam.sync(), tv.sync()])
+  for (const viewer of screens) {
+    assert(!viewer.$('.lockClue'))
+    assert.equal(viewer.state().voteDeadline, host.state().voteDeadline)
+    assert.match(viewer.$('.voteTimer').textContent, /0:(30|29) left/)
+  }
+  assert(!tv.$('.needle'))
   const label = alex.$('.needle output')
   const ticks = Array.from(alex.w.document.querySelectorAll('.scaleTicks span'))
   assert.deepEqual(
@@ -97,6 +116,25 @@ try {
   assert(host.$('.mode-5 .secretSpot'))
   for (const viewer of [host, tv]) assert(!viewer.$('#spot, .lockSpot'))
 
+  alex.move(44)
+  alex.w.roomMenu()
+  assert(!alex.$('.pauseGame'))
+  alex.w.closeM()
+  host.w.roomMenu()
+  host.$('.pauseGame').click()
+  await host.wait()
+  await Promise.all([alex.sync(), sam.sync(), tv.sync()])
+  for (const viewer of screens) {
+    assert(viewer.$('.pauseView'))
+    assert.equal(!!viewer.$('.resumeGame'), viewer === host)
+    assert(!viewer.$('.tuner, #spot, .voteTimer'))
+  }
+  host.$('.resumeGame').click()
+  await host.wait()
+  await Promise.all([alex.sync(), sam.sync(), tv.sync()])
+  assert.equal(alex.$('#spot').value, '44')
+  assert.equal(alex.$('.lockSpot').textContent, 'Lock in 44')
+  assert.equal(host.state().target, target)
   // Both endpoints are valid. The first lock must not displace another draft.
   sam.move(100)
   alex.move(0)
@@ -146,6 +184,12 @@ try {
     assert(!viewer.$('.secretSpot, .spotResults'))
     assert.equal(viewer.state().total, 0)
   }
+  assert(!host.$('#spot, .voteTimer, .lockClue'))
+  assert(!sam.$('#spot, .voteTimer, .lockClue'))
+  assert(alex.$('.lockClue'))
+  alex.$('.lockClue').click()
+  await alex.wait()
+  await Promise.all([host.sync(), sam.sync(), tv.sync()])
   assert(sam.$('.lockSpot') && sam.state().guess == null)
   host.move(37)
   host.$('.lockSpot').click()

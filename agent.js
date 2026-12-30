@@ -12,7 +12,6 @@ const agentJobs = [
   { name: 'Crack the code', rule: 'Memorize it before it disappears.' },
 ]
 const agentPrompts = {
-  warm: 'Warm-up',
   role: 'Check your role',
   choose: 'Choose the next job',
   pick: 'Pick your Driller',
@@ -30,7 +29,6 @@ let agentRun = null,
 function agentAction(s) {
   const t = s.team[s.me]
   const mine = s.mine == null
-  if (s.phase === 'warmup') return s.warm[s.me].length < 4 ? 'warm' : ''
   if (s.phase === 'choose')
     return s.captains[s.chooser] === s.me ? 'choose' : ''
   if (s.phase === 'pick')
@@ -39,7 +37,7 @@ function agentAction(s) {
 }
 const crewOf = (t) => r.names.map((_, j) => j).filter((j) => r.team[j] === t)
 const agentName = (j) => (j === r.me ? 'You' : esc(r.names[j]))
-const agentSend = (v, k) => send('agent', { step: r.step, v, k })
+const agentSend = (v) => send('agent', { step: r.step, v })
 const agentTap = (v) => `agentSend(${v})`
 function agentResult(k, { v, target, away }) {
   if (away) return 'Away'
@@ -57,22 +55,26 @@ function agentResult(k, { v, target, away }) {
 function agentTask(id, k, target, startAt) {
   if (agentRun?.id !== id)
     agentRun = { id, k, target, startAt, entry: '', begun: null, value: null }
+  else if (agentRun.startAt !== startAt) {
+    // Keep the player's elapsed time and memory window across a room pause.
+    if (agentRun.begun != null) agentRun.begun += startAt - agentRun.startAt
+    agentRun.startAt = startAt
+  }
   return `<div class="agentStage">${agentStage(agentRun)}</div>`
 }
 function agentStageName(run, now) {
-  if (run.startAt == null) return 'idle'
   if (now < run.startAt) return 'ready'
   return now < run.startAt + showFor[run.k] ? 'show' : 'input'
 }
 function agentStage(run) {
   const { k, target } = run
   const stage = (run.stage = agentStageName(run, gameNow()))
-  if (run.value != null) return '<h3>Locked in</h3>'
+  if (run.value != null)
+    return k === 1 ? '<h3>Stopped</h3>' : '<h3>Locked in</h3>'
   const job = agentJobs[k]
   const intro = `<h3>${job.name}</h3><p>${job.rule}</p>`
-  if (stage === 'idle')
-    return intro + primary(k === 1 ? 'Ready' : 'Go', 'agentGo()')
-  if (stage === 'ready') return intro + '<b class="agentCount"></b>'
+  if (stage === 'ready')
+    return intro + (k === 1 ? '<b>Get ready</b>' : '<b class="agentCount"></b>')
   if (k === 0)
     return `<h3>${job.name}</h3><div class="needleTrack"><u style="left:${target}%"></u><i></i></div>${agentTrigger('Stop')}`
   if (k === 1)
@@ -81,9 +83,11 @@ function agentStage(run) {
     return k === 2 ? agentDots(run) : `<div class="agentCode">${target}</div>`
   return `<h3>${k === 2 ? 'How many dots?' : 'What was the code?'}</h3><output class="agentEntry">${run.entry || '&nbsp;'}</output><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => btn(d, `agentKey('${d}')`)).join('')}${btn('⌫', "agentKey('back')")}${btn(0, "agentKey('0')")}${btn('OK', "agentKey('ok')", 'primary')}</div>`
 }
-// Fire on touch, not on release. Keyboards still send a plain click.
+// Touch fires on press. Keep a click fallback for browsers and assistive
+// controls that only send a click. The action is tied to this button so a
+// delayed click from Start can never count as Stop.
 const agentTrigger = (label) =>
-  `<button class="primary agentTrigger" onpointerdown="agentHit()" onclick="if(!event.detail)agentHit()">${label}</button>`
+  `<button type="button" class="primary agentTrigger" onpointerdown="if(event.button===0)agentHit('${label}')" onclick="agentHit('${label}')">${label}</button>`
 // Spread the dots over a shuffled grid so none of them overlap.
 function agentDots({ target, id }) {
   let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, target)
@@ -98,31 +102,29 @@ function agentDots({ target, id }) {
     )
     .join('')}</svg>`
 }
-function agentGo() {
-  if (!agentRun || agentRun.startAt != null) return
-  agentRun.startAt = gameNow()
-  agentRedraw()
-}
 function agentRedraw() {
   const stage = $('.agentStage')
-  if (stage && agentRun) stage.innerHTML = agentStage(agentRun)
+  if (!stage || !agentRun) return
+  stage.innerHTML = agentStage(agentRun)
   agentDraw()
 }
 function needleAt(run, now) {
   const turn = ((now - run.startAt) / sweep) % 2
   return 100 * (turn < 1 ? turn : 2 - turn)
 }
-function agentHit() {
+function agentHit(action) {
   const run = agentRun,
     now = gameNow()
-  if (!run || run.value != null || run.stage !== 'input') return
-  if (run.k === 0) return agentLock(needleAt(run, now))
-  if (run.begun == null) {
+  if (!run || run.value != null || run.stage !== 'input' || r.pausedAt != null)
+    return
+  if (run.k === 0 && action === 'Stop') return agentLock(needleAt(run, now))
+  if (run.k !== 1) return
+  if (action === 'Start' && run.begun == null) {
     run.begun = now
     return agentRedraw()
   }
-  // A double tap is a slip, not an answer.
-  if (now - run.begun > 400) agentLock((now - run.begun) / 1000)
+  if (action === 'Stop' && run.begun != null)
+    agentLock(Math.max(0, now - run.begun) / 1000)
 }
 function agentKey(key) {
   const run = agentRun
@@ -151,10 +153,11 @@ function agentLock(value) {
 // connection is safe.
 function agentFlush() {
   if (agentRun?.value == null || pending || actionLock || retryCode) return
-  if (!['warm', 'play'].includes(agentAction(r))) return
-  agentSend(agentRun.value, agentRun.k)
+  if (agentAction(r) !== 'play') return
+  agentSend(agentRun.value)
 }
 function agentDraw() {
+  if (r?.phase !== 'play' || r.pausedAt != null) return
   const run = agentRun
   if (!run || run.startAt == null || run.value != null) return
   const now = gameNow()
@@ -169,20 +172,6 @@ function agentDraw() {
   }
   const needle = $('.needleTrack i')
   if (needle) needle.style.left = needleAt(run, now) + '%'
-  agentNoise(run, now)
-}
-// On the counting job every Job # keeps changing. Only a mole's last digit
-// means anything, and from across the table they all look alike.
-function agentNoise(run, now) {
-  const label = $('.jobNo b')
-  if (!label || run.k !== 1 || run.begun == null) return
-  if (r.mole) {
-    const digit = Math.floor((now - run.begun) / 1000) % 10
-    label.textContent = r.jobNo.slice(0, 6) + digit
-  } else if (now > (run.flickAt ?? run.begun)) {
-    run.flickAt = now + 400 + Math.random() * 1300
-    label.textContent = r.jobNo.slice(0, 6) + Math.floor(Math.random() * 10)
-  }
 }
 function agentAnimate() {
   if (agentLoop) return
@@ -193,13 +182,12 @@ function agentAnimate() {
 }
 // Runs with the room tick. Never remounts anything under a finger.
 function agentTick() {
-  if (r?.g !== 7 || r.waiting || r.end) return
+  if (r?.g !== 7 || r.waiting || r.end || r.pausedAt != null) return
   const left = Math.max(0, r.voteDeadline - gameNow())
   const run = agentRun
   if (run && run.value == null && agentAction(r) === 'play' && left < 700) {
     // Time is nearly up. Send whatever is there.
     if (run.entry) agentKey('ok')
-    else if (run.begun != null) agentHit()
   }
   agentDraw()
   agentFlush()
@@ -224,14 +212,17 @@ function agentTick() {
 
 function agentHeader() {
   const title =
-    r.phase === 'warmup'
-      ? 'Warm-up'
-      : r.phase === 'role'
-        ? 'Your role'
-        : r.phase === 'accuse'
-          ? 'Point the finger'
-          : `Job ${r.job + 1} of 6${r.job === 5 ? ' · Double depth' : ''}`
-  return `<div class="agentBar"><b>${title}</b><span class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span></div>`
+    r.phase === 'role'
+      ? 'Your role'
+      : r.phase === 'accuse'
+        ? 'Point the finger'
+        : `Job ${r.job + 1} of 6${r.job === 5 ? ' · Double depth' : ''}`
+  // Neither a phone nor the shared display should give away elapsed seconds.
+  const clock =
+    r.phase === 'play' && r.k === 1
+      ? ''
+      : '<span class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span>'
+  return `<div class="agentBar"><b>${title}</b>${clock}</div>`
 }
 function agentRace(fresh) {
   const gains = r.phase === 'reveal' ? r.history.at(-1).gains : [0, 0]
@@ -255,31 +246,12 @@ function agentColumns(row) {
 const agentRow = (j, note, end = '', cls = '', style = '') =>
   `<div class="crewRow ${cls}${j === r.me ? ' own' : ''}" style="${style}"><span><b>${agentName(j)}</b><small>${note}</small></span>${end === '' ? '' : `<strong>${end}</strong>`}</div>`
 
-function agentWarmup() {
-  const done = display ? 4 : r.warm[r.me].length
-  if (done === 4)
-    return `<h3>${display ? 'Everyone is warming up' : 'Warmed up'}</h3><p>These scores are your honest baseline. Everyone sees them later.</p>${display ? '' : r.warm[r.me].map((w, k) => `<div class="crewRow"><span><b>${agentJobs[k].name}</b><small>${agentResult(k, w)}</small></span><strong>${w.score}</strong></div>`).join('')}<small class="agentWait"></small>`
-  const last = r.warm[r.me].at(-1)
-  return (
-    `<small>Try ${done + 1} of 4${last ? ` · Last try · ${agentResult(done - 1, last)}, ${last.score} points` : ' · No roles yet, so play it straight'}</small>` +
-    agentTask(
-      `${r.session}.${r.round}.${r.step}.${done}`,
-      done,
-      r.tasks[done],
-      null,
-    )
-  )
-}
 function agentRole() {
   const crew = crews[r.team[r.me]]
   return `<div class="agentRole"><small>You’re on the ${crew}</small><strong>${r.mole ? 'Mole' : 'Loyal'}</strong><p>${
     r.mole
       ? `Make the ${crew} lose without getting named. Choke when it counts, and play well enough to be trusted.`
       : `Help the ${crew} win. Work out whether a teammate is choking on purpose, then name them at the end.`
-  }</p><p>${
-    r.mole
-      ? 'Your job number hides clues. The last two digits give the dot count. The last digit tracks seconds. The whole number is the code.'
-      : 'Your Job # is only noise. A mole’s can hide the answer, so they can miss by a believable amount every time.'
   }</p></div>`
 }
 function agentRoles() {
@@ -317,16 +289,13 @@ function agentPickView() {
   const mine = agentAction(r) === 'pick'
   const job = agentJobs[r.k]
   const lines = agentColumns((j, t) => {
-    const warm = r.warm[j][r.k]
-    const note =
-      (warm ? 'Warm-up ' + warm.score : 'No warm-up') +
-      (r.captains[t] === j ? ' · Captain' : '')
+    const note = r.captains[t] === j ? 'Captain' : ''
     if (mine && t === r.team[r.me]) {
       const off = !r.choices[t].includes(j)
       return btn(
         `<span><b>${agentName(j)}</b><small>${off ? 'Drilled last time' : note}</small></span>`,
         agentTap(j),
-        'crewRow',
+        j === r.me ? 'crewRow own' : 'crewRow',
         off,
       )
     }
@@ -351,9 +320,9 @@ function agentPlay() {
     .join('')
   const head = `<div class="drillers">${drill}</div>`
   if (display || r.mine != null)
-    return `${head}<h3>${agentJobs[r.k].name}</h3><p>${display ? agentJobs[r.k].rule : 'Locked in. No excuses yet.'}</p><small class="agentWait"></small>`
+    return `${head}<h3>${agentJobs[r.k].name}</h3><p>${display ? agentJobs[r.k].rule : r.k === 1 ? 'Stopped. Waiting for the others.' : 'Locked in. No excuses yet.'}</p><small class="agentWait"></small>`
   const startAt = r.voteDeadline - (r.voteSeconds - r.agentLead) * 1000
-  return `${head}${agentTask(r.session + '.' + r.round + '.' + r.step, r.k, r.target, startAt)}<small class="jobNo">Job #<b>${r.jobNo}</b></small>`
+  return `${head}${agentTask(r.session + '.' + r.round + '.' + r.step, r.k, r.target, startAt)}`
 }
 function agentReveal(fresh) {
   const { k, results, drillers } = r.history.at(-1)
@@ -363,10 +332,9 @@ function agentReveal(fresh) {
     .sort((a, b) => drillers.includes(a) - drillers.includes(b))
   const table = agentColumns((j) => {
     const x = results[j]
-    const warm = r.warm[j][k]
     return agentRow(
       j,
-      agentResult(k, x) + (warm ? `<br>Warm-up ${warm.score}` : ''),
+      agentResult(k, x),
       (drillers.includes(j) ? '⛏ ' : '') + (x.away ? '–' : x.score),
       drillers.includes(j) ? 'driller' : '',
       `--row:${order.indexOf(j)}`,
@@ -425,14 +393,13 @@ function agentVerdict() {
   const gain = (pay[r.me] > 0 ? '+' : '') + pointCount(pay[r.me])
   return [title, `${race} · <b>${gain}</b>`]
 }
-// Their lowest score, beside what they did before they had a reason to miss.
+// Show the mole’s weakest job.
 function agentChoke(j) {
   const worst = r.history
     .filter((h) => !h.results[j].away)
     .sort((a, b) => a.results[j].score - b.results[j].score)[0]
   if (!worst) return ''
-  const warm = r.warm[j][worst.k]
-  return `<small>Worst choke · ${agentJobs[worst.k].name}, ${agentResult(worst.k, worst.results[j]).toLowerCase()}${warm ? `. Warm-up · ${agentResult(worst.k, warm).toLowerCase()}` : ''}.</small>`
+  return `<small>Worst choke · ${agentJobs[worst.k].name}, ${agentResult(worst.k, worst.results[j]).toLowerCase()}.</small>`
 }
 function agentEnd() {
   const { moles, caught, named, pay } = r.result
@@ -469,7 +436,6 @@ function agent() {
   const fresh = r.phase === 'reveal' && agentShown !== id
   if (fresh) agentShown = id
   const body = {
-    warmup: agentWarmup,
     role: agentRoles,
     choose: agentChoose,
     pick: agentPickView,

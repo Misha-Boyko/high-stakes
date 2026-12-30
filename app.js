@@ -46,7 +46,7 @@ let r,
   preferredGame = -1
 let serverOffset = 0
 function gameNow() {
-  return Date.now() + serverOffset
+  return r?.pausedAt ?? Date.now() + serverOffset
 }
 const pointValue = (n) => (n < 0 ? '−' : '') + Number(Math.abs(n).toFixed(2))
 const pointCount = (n) => pointValue(n) + (Math.abs(n) === 1 ? ' pt' : ' pts')
@@ -207,7 +207,12 @@ function header() {
     : r.quickPair
       ? 'Two players'
       : `<button id="queueTag" class="${r.waitingNames?.length ? 'hasQueue' : ''}" aria-label="View players" onclick="playersPanel()">${queueLabel()}</button>`
-  const subtitle = r.g < 0 ? '' : `<small>${room} · ${roundLabel}</small>`
+  const subtitle =
+    r.g < 0
+      ? ''
+      : r.g === 7 && r.phase === 'play'
+        ? `<small>${roundLabel}</small>`
+        : `<small>${room} · ${roundLabel}</small>`
   const chat =
     !display && !r.sharedWheel && r.g > 0 && (![4, 7].includes(r.g) || r.end)
   return `<header><div class="gameTools">${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}${logButton}</div>
@@ -223,12 +228,15 @@ function roomMenu() {
       : r.sharedWheel || r.quickPair
         ? 'Two players'
         : 'Room ' + r.code,
-    (!r.practice && !r.sharedWheel
-      ? btn(
-          'Players · <span id="menuPlayers">' + partyCount() + '</span>',
-          'playersPanel()',
-        )
+    (playing && !r.end && (host || r.sharedWheel)
+      ? btn('Pause game', act('pause'), 'pauseGame')
       : '') +
+      (!r.practice && !r.sharedWheel
+        ? btn(
+            'Players · <span id="menuPlayers">' + partyCount() + '</span>',
+            'playersPanel()',
+          )
+        : '') +
       (playing
         ? btn('How to play', 'help(r.g)') +
           (r.g === 1
@@ -398,8 +406,17 @@ function lobby() {
   return `<section class="lobby">${partyStrip(true)}${games}</section>`
 }
 function myAction(state) {
-  if (!state || state.waiting || state.g < 0 || state.end || state.me < 0)
+  if (
+    !state ||
+    state.pausedAt != null ||
+    state.waiting ||
+    state.g < 0 ||
+    state.end ||
+    state.me < 0
+  )
     return ''
+  if (state.g === 6 && !state.voteDeadline)
+    return state.me === state.guide && state.voted == null ? 'vote' : ''
   if (state.g === 1 || state.g === 6)
     return state.voted == null &&
       (!state.voteDeadline || gameNow() < state.voteDeadline)
@@ -411,8 +428,14 @@ function myAction(state) {
       ? 'answer'
       : ''
   if (state.g === 0) return ''
-  if (state.g === 5)
-    return state.me === state.turn ? 'clue' : state.guess == null ? 'guess' : ''
+  if (state.g === 5) {
+    if (!state.clueLocked) return state.me === state.turn ? 'clue' : ''
+    return state.me !== state.turn &&
+      state.guess == null &&
+      gameNow() < state.voteDeadline
+      ? 'guess'
+      : ''
+  }
   if (state.g === 2 && landedSpin) return ''
   if (state.me !== state.turn) return ''
   return state.g === 2 ? 'spin' : 'move'
@@ -435,11 +458,23 @@ function updateTurn(old) {
     answer: 'Write one word',
     spin: 'Your turn to spin',
     move: 'Your turn',
-    clue: 'Give a clue out loud',
+    clue: 'Give a clue out loud, then lock it in',
     guess: 'Guess the secret spot',
     ...agentPrompts,
   }[action]
   $('#turnAnnounce').textContent = message
+}
+function pauseView() {
+  const host = r.me === 0 || r.sharedWheel
+  const action = host
+    ? btn('Resume game', act('resume', r.pausedAt), 'primary resumeGame')
+    : `<p>Waiting for ${esc(r.names[0])} to resume.</p>`
+  return `<section class="game pauseView">
+    <span aria-hidden="true">${art(r.g)}</span>
+    <small>${names[r.g]} · Round ${r.round}</small>
+    <h3 role="status">Game paused</h3>
+    ${action}
+  </section>`
 }
 function render() {
   if (!r) return home()
@@ -448,6 +483,10 @@ function render() {
     '--accent',
     colors[r.g] || (r.imposterLobby ? colors[0] : 'var(--signal)'),
   )
+  if (r.pausedAt != null) {
+    app.innerHTML = pauseView()
+    return
+  }
   const content = r.waiting
     ? waitingRoom()
     : r.g < 0
@@ -651,17 +690,17 @@ const tips = [
     'Capitalization, periods and simple plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
   ],
   [
-    'One person sees a secret spot between two extremes. Say an example that fits that spot, without saying the number.',
-    'Everyone else drags to their best guess and locks it in. The target appears when everyone has guessed.',
+    'Only the clue giver sees the target. Say an example out loud without giving away the number, then tap Lock in clue.',
+    'Everyone else has 30 seconds to lock in a guess. The target appears when everyone guesses or time runs out.',
     'Guess within 3 on either side for 3 points. Farther guesses earn 0. The clue giver earns the average points of everyone who guessed. Missed guesses don’t count. Two players share a score.',
   ],
   [
     'One player leads the whole game. The host can choose a leader or let the game pick one.',
-    'The leader secretly picks A or B. Everyone else guesses the leader’s choice. Your first tap locks it in.',
-    'Each correct guess earns 1 point. The leader also earns 1 if anyone matches. If the leader misses the timer, nobody scores.',
+    'The leader takes as long as they need to pick A or B in secret. That starts the timer for everyone else to guess.',
+    'Your first tap locks in your pick. Each correct guess earns 1 point. The leader earns 1 if anyone matches.',
   ],
   [
-    'Try four quick challenges, then check your secret role. Help your crew drill the farthest or quietly hold them back as the mole.',
+    'Check your secret role. Help your crew drill the farthest or quietly hold them back as the mole.',
     'Play six jobs. The captain chooses a Driller whose score counts extra. The last job counts double.',
     'Win 3 points for your crew or 1 for a tie. Identifying the mole earns 2. A false accusation costs 1. A mole who stays hidden and makes their crew lose earns 6.',
   ],
@@ -854,7 +893,13 @@ async function request(payload) {
     // A live Wheel spin belongs to the room. Other moves animate locally.
     const liveWheel = s.g === 2 && !s.waiting && !s.practice && !s.sharedWheel
     const watchSpin =
-      liveWheel && (newRound || s.spin?.id !== old?.spin?.id) && isLiveSpin(s)
+      liveWheel &&
+      s.pausedAt == null &&
+      (newRound ||
+        old?.pausedAt != null ||
+        s.spin?.id !== old?.spin?.id ||
+        s.spin?.at !== old?.spin?.at) &&
+      isLiveSpin(s)
     const animatedMove = [
       'spin',
       'pass',
@@ -865,7 +910,11 @@ async function request(payload) {
       'rotate',
       'guestMove',
     ].includes(a)
-    if (changed) {
+    if (changed || s.pausedAt != null) {
+      if (s.pausedAt != null) {
+        agentPeek = false
+        openRole = false
+      }
       chatClose()
       closeM()
     } else if (
@@ -949,10 +998,15 @@ async function request(payload) {
 function tick() {
   agentTick()
   updateVoteClock()
-  if (!document.hidden) advanceWheel()
+  if (!document.hidden && r?.pausedAt == null) advanceWheel()
   if (pending || document.hidden) return
   if (retryCode) {
     if (Date.now() >= retryAt) send(display ? 'tv' : 'poll', null, retryCode)
+    return
+  }
+  if (r?.pausedAt != null) {
+    if (!r.practice && !r.sharedWheel && Date.now() - lastPoll >= 500)
+      send(display ? 'tv' : 'poll')
     return
   }
   if (r?.practice && r.g === 3 && !r.end && r.turn !== r.me) {
@@ -960,7 +1014,7 @@ function tick() {
     return
   }
   if (
-    [1, 4, 6, 7].includes(r?.g) &&
+    [1, 4, 5, 6, 7].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline

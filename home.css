@@ -677,8 +677,14 @@ header:has(.homeShortcut) .icon:last-child {
   left: -7px;
   transform: rotate(-23deg);
 }
-.playerChip.mine .avatar {
-  outline: 2px solid var(--paper);
+.playerChip.mine .chipName,
+.memberRow.mine .memberName b {
+  color: var(--signal);
+  font-weight: bold;
+}
+.playerChip.mine .avatar,
+.memberRow.mine .avatar {
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 .playerChip.away .avatar {

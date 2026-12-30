@@ -185,9 +185,12 @@
   margin: 0;
   text-wrap: balance;
 }
-.waveFooter .lockSpot {
+.waveFooter .primary {
   width: min(100%, 315px);
   font-size: 19px;
+}
+.waveFooter .voteStatus {
+  color: var(--soft);
 }
 .mode-5.ended {
   --pin: var(--signal);
@@ -371,7 +374,7 @@
   .waveFooter small {
     font-size: 12px;
   }
-  .waveFooter .lockSpot {
+  .waveFooter .primary {
     min-height: 42px;
     padding: 6px;
   }
@@ -412,7 +415,7 @@
     gap: 6px;
     --track: 32px;
   }
-  .waveFooter .lockSpot {
+  .waveFooter .primary {
     min-height: 44px;
     padding: 8px;
   }

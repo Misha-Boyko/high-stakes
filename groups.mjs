@@ -596,6 +596,75 @@ async function makeLiveRoom(count, game) {
   round = state.round
   return state
 }
+// Pausing is authoritative for every game, including a phone that did not
+// receive the pause before tapping. Pin time so we can cross every deadline.
+const originalNow = Date.now
+let roomTime = Date.now()
+try {
+  Date.now = () => roomTime
+  for (const [g, [a, x]] of [
+    ['reveal'],
+    ['vote', 1],
+    ['spin'],
+    ['rotate'],
+    ['answer', 'Frozen'],
+    ['guess', 44],
+    ['vote', 0],
+    ['agent', { step: 1, v: true }],
+  ].entries()) {
+    let live = await makeLiveRoom(4, g)
+    if (g === 5) live = await play(0, 'lockClue')
+    if (g === 6) {
+      assert.equal(live.voteDeadline, null)
+      roomTime += 120000
+      assert.equal((await play(0, 'poll')).end, false)
+      live = await play(live.guide, 'vote', 1)
+    }
+    const actor = g === 5 ? 1 : g === 6 ? (live.guide + 1) % 4 : 0
+    const snapshot = await play(actor, 'poll')
+    if ([1, 4, 5, 6].includes(g))
+      assert.equal(live.voteDeadline - roomTime, 30000)
+    assert((await play(1, 'pause', { negativeTest: true })).error)
+    roomTime += 2400
+    const paused = await play(0, 'pause')
+    assert.equal(paused.pausedAt, roomTime)
+    roomTime += 92000
+    assert.equal((await play(7, 'tv')).pausedAt, paused.pausedAt)
+    assert((await play(1, 'resume', { negativeTest: true })).error)
+    assert.equal(
+      (await play(0, 'resume', paused.pausedAt - 1)).pausedAt,
+      paused.pausedAt,
+    )
+    const blocked = await play(actor, a, x)
+    assert.equal(blocked.pausedAt, paused.pausedAt)
+    for (const field of [
+      'end',
+      'votes',
+      'total',
+      'step',
+      'voted',
+      'guess',
+      'score',
+      'answered',
+      'spin',
+      'log',
+      'turn',
+      'phase',
+      'voteDeadline',
+    ])
+      assert.deepEqual(blocked[field], snapshot[field], g + ' ' + field)
+    const resumed = await play(0, 'resume', paused.pausedAt)
+    assert.equal(resumed.pausedAt, undefined)
+    if (live.voteDeadline != null)
+      assert.equal(resumed.voteDeadline, live.voteDeadline + 92000)
+    assert(!resumed.end)
+  }
+} finally {
+  Date.now = originalNow
+}
+console.log(
+  'Leader-only pause, frozen actions and clock recovery passed across eight games',
+)
 for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   const count = game < 2 ? 3 : 2
   const initial = await makeLiveRoom(count, game)
@@ -624,6 +693,7 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
     'vote',
     'peek',
     'answer',
+    'lockClue',
     'guess',
     'chat',
     'spin',
@@ -666,10 +736,13 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
     live = await play(1, 'answer', 'secret')
     assert(live.activity.some((item) => item.text.includes('secret')))
   }
-  if (game === 5) live = await play(1, 'guess', 50)
+  if (game === 5) {
+    await play(0, 'lockClue')
+    live = await play(1, 'guess', 50)
+  }
   if (game === 6) {
-    await play(0, 'vote', 0)
-    live = await play(1, 'vote', 0)
+    await play(live.guide, 'vote', 0)
+    live = await play(1 - live.guide, 'vote', 0)
     assert.deepEqual(live.score, [1, 1])
   }
   assert(live.end)
@@ -823,6 +896,7 @@ const patch = (diff) =>
     .prepare('UPDATE rooms SET data=? WHERE code=?')
     .run(JSON.stringify({ ...read(), ...diff }), code)
 patch({ scaleTarget: 50 })
+await play(0, 'lockClue')
 for (const [j, n] of [47, 53, 46, 54].entries()) await play(j + 1, 'guess', n)
 const wave = await play(0, 'poll')
 assert.deepEqual(wave.result.awards, [1.5, 3, 3, 0, 0])
@@ -844,6 +918,21 @@ assert.equal(wheelEnd.playDrinks.sips, 4)
 assert.equal(wheelEnd.score[0], -3)
 assert.deepEqual(wheelEnd.tally, { shots: 0, sips: 3 })
 
+// A lobby from the last release gets the new defaults. Hosts can still
+// deliberately choose a shorter timer and keep it across rounds.
+await makeLiveRoom(3, 6)
+patch({
+  rules: { writeSeconds: 10, followSeconds: 10 },
+  voteSeconds: 10,
+  voteDeadline: Date.now() - 1,
+})
+const upgraded = await play(0, 'poll')
+assert.equal(upgraded.voteDeadline, null)
+assert.equal(upgraded.voteSeconds, 30)
+assert.equal(upgraded.rules.writeSeconds, 30)
+await play(0, 'rules', { followSeconds: 10, writeSeconds: 10 })
+assert.equal((await play(0, 'poll')).rules.followSeconds, 10)
+
 const followRoom = await makeLiveRoom(3, 6)
 assert(!followRoom.followDeck && !followRoom.deck)
 assert(read().followDeck && !read().deck)
@@ -851,8 +940,18 @@ const packs = ['questions', 'questions-spicy'].flatMap((f) =>
   readFileSync(f, 'utf8').trim().split(/\r?\n/),
 )
 assert(packs.includes(followRoom.q.join('|')))
-for (let i = 0; i < 3; i++)
-  await play(i, 'vote', i === followRoom.guide ? 0 : 1)
+assert.equal(followRoom.voteDeadline, null)
+assert.equal(followRoom.voteSeconds, 30)
+const follower = (followRoom.guide + 1) % 3
+assert.equal((await play(follower, 'vote', 0)).total, 0)
+const picked = await play(followRoom.guide, 'vote', 0)
+assert.equal(picked.total, 1)
+assert(picked.voteDeadline > picked.serverTime + 29000)
+assert.equal(
+  (await play(followRoom.guide, 'vote', 1)).voteDeadline,
+  picked.voteDeadline,
+)
+for (let i = 0; i < 3; i++) if (i !== followRoom.guide) await play(i, 'vote', 1)
 const noMatch = await checkTally()
 assert.equal(noMatch.roundDrinks.sips, 1)
 assert.deepEqual(noMatch.score, [0, 0, 0])

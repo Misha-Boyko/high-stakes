@@ -22,7 +22,7 @@ function voteHeader() {
 // Reuse the room tick. Changing the clock must never remount a choice.
 function updateVoteClock() {
   if (
-    ![1, 4, 6].includes(r?.g) ||
+    ![1, 4, 5, 6].includes(r?.g) ||
     r.end ||
     r.voteDeadline == null ||
     !r.voteSeconds
@@ -33,7 +33,13 @@ function updateVoteClock() {
   const remaining = r.voteDeadline - gameNow()
   if (remaining <= 0) {
     $('.game .voteStatus').textContent =
-      r.g === 4 ? 'Time’s up' : 'Voting closed'
+      r.g === 4 || r.g === 5 ? 'Time’s up' : 'Voting closed'
+    if (r.g === 5) {
+      document.querySelectorAll('#spot, .lockSpot').forEach((control) => {
+        control.disabled = true
+      })
+      return
+    }
     document.querySelectorAll('.brainForm > *').forEach((field) => {
       field.disabled = true
     })

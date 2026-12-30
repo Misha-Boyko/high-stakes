@@ -83,7 +83,7 @@ function playerRows() {
   return partyNames()
     .map((name, j) => {
       const role = memberRole(j)
-      return `<div class="memberRow">${memberFace(name, j)}
+      return `<div class="memberRow${j === r.me ? ' mine' : ''}">${memberFace(name, j)}
       <div class="memberName"><b>${esc(name)}</b>${role ? '<small>' + role + '</small>' : ''}</div>
       ${r.me === 0 && j > 0 ? `<button class="kick" aria-label="Kick ${esc(name)}" onclick="confirmKick(${j})">Kick</button>` : ''}
     </div>`
@@ -117,7 +117,7 @@ function confirmKick(j) {
   panel(
     'Kick player?',
     `
-    <div class="memberRow">${memberFace(name, j)}<b class="memberName">${esc(name)}</b></div>
+    <div class="memberRow${j === r.me ? ' mine' : ''}">${memberFace(name, j)}<b class="memberName">${esc(name)}</b></div>
     <div>They won’t be able to rejoin this room from this browser.</div>
     ${r.g >= 0 && j < activeSize() ? '<b class="gameWarning">This ends the game and takes everyone back to the lobby.</b>' : ''}
     <div class="row kickActions">${btn('Cancel', 'playersPanel()')}<button class="confirmKick">Kick player</button></div>`,
@@ -242,10 +242,10 @@ function editRules(g, task = 'save') {
         options.followRounds ?? 5,
       ) +
       optionRow(
-        'Seconds to pick',
+        'Seconds to guess',
         'followSeconds',
         [10, 15, 30, 60],
-        options.followSeconds ?? 10,
+        options.followSeconds ?? 30,
       ) +
       spiceRow(options.spice)
   } else if (g === 2) {
@@ -260,7 +260,7 @@ function editRules(g, task = 'save') {
         ? '<small>Match to stay safe. Different words get an optional drink prompt. Three misses end the game.</small>'
         : '<small>Pairs are safe and earn 1 point each. Solo and 3+ get an optional sip.</small>') +
       `<label class="bar rule">Suggest a shot instead of a sip<input id="brainShot" type="checkbox" ${options.brainShot ? 'checked' : ''}></label>` +
-      `<label class="bar rule">Writing time<select id="writeSeconds">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 10) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
+      `<label class="bar rule">Writing time<select id="writeSeconds">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 30) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
       spiceRow(options.spice) +
       (pair
         ? ''

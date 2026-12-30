@@ -260,6 +260,9 @@ function dealScale(r) {
   const [left, right, clue, example] = scaleCards[card]
   r.scale = [left, right]
   r.guesses = r.p.map(() => null)
+  // Only the speaker can start the clock. Practice shows the clue immediately.
+  r.voteSeconds = 30
+  r.voteDeadline = r.practice ? Date.now() + r.voteSeconds * 1000 : null
   if (r.practice) {
     // The real player always guesses. A different guest reads the example each round.
     r.turn = 1 + ((r.round - 1) % (r.p.length - 1))
@@ -267,7 +270,7 @@ function dealScale(r) {
     r.scaleTarget = example
   } else r.scaleTarget = rand(101)
 }
-function settleScale(r) {
+function settleScale(r, timedOut = false) {
   const target = r.scaleTarget
   const guesses = r.guesses
   let count = 0
@@ -277,10 +280,11 @@ function settleScale(r) {
     const distance = Math.abs(guess - target)
     return distance <= 3 ? 3 : 0
   })
-  if (!count) return
+  if (!count && !timedOut) return
+  r.voteDeadline = null
   // The speaker earns the average of the submitted guesses. In a pair,
   // both players therefore earn the same points for the shared score.
-  awards[r.turn] = awards.reduce((a, b) => a + b, 0) / count
+  if (count) awards[r.turn] = awards.reduce((a, b) => a + b, 0) / count
   // Sixtieths represent every possible average of 1–6 guesses. Sum in
   // those units so fractions accumulate without losing a point.
   r.score = r.score.map((score, j) => Math.round((score + awards[j]) * 60) / 60)
@@ -308,6 +312,8 @@ function settleScale(r) {
 }
 function guessScale(r, i, guess) {
   if (
+    !r.voteDeadline ||
+    Date.now() >= r.voteDeadline ||
     i === r.turn ||
     r.guesses[i] != null ||
     !Number.isInteger(guess) ||
@@ -398,6 +404,7 @@ function rulesFor(r, input = {}) {
           ),
         )
       : 1,
+    timerVersion: 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
     driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
@@ -405,13 +412,13 @@ function rulesFor(r, input = {}) {
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
       ? v.followSeconds
-      : 10,
+      : 30,
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
     contracts: v.contracts === true,
     writeSeconds: [10, 20, 30, 45, 60].includes(v.writeSeconds)
       ? v.writeSeconds
-      : 10,
+      : 30,
     spice: [0, 1, 2].includes(v.spice)
       ? v.spice
       : r.sharedWheel || r.quickPair
@@ -545,9 +552,11 @@ function next(r) {
     r.turn = r.guide
     r.voteRounds = r.rules.followRounds
     r.voteSeconds = r.rules.followSeconds
-    r.voteDeadline = Date.now() + r.voteSeconds * 1000
     r.q = drawCard(r, 'followDeck', qs)[0].split('|')
     if (r.practice) for (const j of ids.slice(1)) r.votes[j] = rand(2)
+    // The leader can think for as long as they like. In solo the guest already picked.
+    r.voteDeadline =
+      r.votes[r.guide] == null ? null : Date.now() + r.voteSeconds * 1000
   }
   if (r.g == 1) {
     // Unseen offers survive a fast host. Cleared offers block a second
@@ -720,8 +729,9 @@ function roundPrompts(r, j) {
     }
     if (r.g === 5)
       sips = +(
-        (r.turn === j || result.guesses[j] != null) &&
-        result.awards[j] === 0
+        (r.turn === j
+          ? result.guesses.some((n) => n != null)
+          : result.guesses[j] != null) && result.awards[j] === 0
       )
     if (r.g === 7) sips = +(result.pay[j] <= 0)
     if (r.g === 6 && result.pick != null && r.votes[j] != null)
@@ -832,10 +842,14 @@ function move(r, i, a, x) {
   if (r.end) return
   if (r.g === 0) return
   if (r.g === 5) {
+    if (a === 'lockClue' && i === r.turn && r.voteDeadline == null)
+      r.voteDeadline = Date.now() + r.voteSeconds * 1000
     if (a === 'guess') guessScale(r, i, x)
     return
   }
   if (a === 'vote' && r.g === 6 && r.votes[i] == null && [0, 1].includes(x)) {
+    if (i === r.guide) r.voteDeadline = Date.now() + r.voteSeconds * 1000
+    else if (r.votes[r.guide] == null) return
     r.votes[i] = x
     if (Object.keys(r.votes).length === n) settleFollow(r)
     return
@@ -1109,7 +1123,7 @@ function view(r, i) {
       if (r.contracts) s.target = curse[i]
     }
   }
-  if ([1, 2, 4, 6, 7].includes(r.g)) s.serverTime = Date.now()
+  if ([1, 2, 4, 5, 6, 7].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -1147,6 +1161,7 @@ function view(r, i) {
   s.total = Object.keys(votes || {}).length
   if (r.g === 7) agentView(r, i, s)
   if (r.g === 5) {
+    s.clueLocked = r.end || r.voteDeadline != null
     if (r.end || i === r.turn) s.target = scaleTarget
     if (i >= 0) s.guess = guesses[i]
     s.total = guesses.filter((guess) => guess != null).length
@@ -1176,6 +1191,8 @@ const actions = new Set([
   'chat',
   'start',
   'rules',
+  'pause',
+  'resume',
   'passCard',
   'reveal',
   'next',
@@ -1189,6 +1206,7 @@ const actions = new Set([
   'giveDrink',
   'clearDrink',
   'answer',
+  'lockClue',
   'guess',
   'agent',
   'merge',
@@ -1339,6 +1357,8 @@ export default {
             'pass',
             'next',
             'rules',
+            'pause',
+            'resume',
             'finishGame',
             'replayGame',
           ].includes(a))
@@ -1361,6 +1381,27 @@ export default {
         if (r.end) payMinority(r)
       }
       if (r.g === 1) r.voteRounds ??= rulesFor(r).voteRounds
+      // Older rooms stored the previous ten-second defaults as if the host
+      // had chosen them. Upgrade once and respect later host changes.
+      if (r.rules && !r.rules.timerVersion) {
+        if (r.rules.writeSeconds === 10) r.rules.writeSeconds = 30
+        if (r.rules.followSeconds === 10) r.rules.followSeconds = 30
+        r.rules.timerVersion = 1
+        if (r.g === 6 && !r.end && r.votes[r.guide] == null)
+          r.voteSeconds = r.rules.followSeconds ?? 30
+      }
+      // Older rooms started the clock before the leader chose.
+      if (r.g === 6 && !r.end && r.votes[r.guide] == null) r.voteDeadline = null
+      // Keep active rounds from before the timer update playable after a refresh.
+      if (r.g === 5 && !r.end && !r.voteSeconds && (i >= 0 || a === 'tv')) {
+        r.voteSeconds = 30
+        r.voteDeadline =
+          r.practice || r.guesses.some((n) => n != null)
+            ? Date.now() + r.voteSeconds * 1000
+            : null
+        if (!(await saveRoom(db, r, row.rev))) continue
+        row.rev++
+      }
       if (r.g >= 0 && !r.priorPrompts) upgradePoints(r)
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
       if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
@@ -1381,9 +1422,18 @@ export default {
         if (await saveRoom(db, r, row.rev)) return Response.json(view(r, 1))
         continue
       }
+      // Move any open pre-update practice phase straight to the private roles.
+      if (r.g === 7 && r.phase === 'warmup' && (i >= 0 || a === 'tv')) {
+        delete r.warmTasks
+        delete r.warm
+        agentPhase(r, 'role')
+        if (!(await saveRoom(db, r, row.rev))) continue
+        row.rev++
+      }
       // The first request after the deadline settles the vote exactly once.
       if (
-        [1, 4, 6, 7].includes(r.g) &&
+        [1, 4, 5, 6, 7].includes(r.g) &&
+        r.pausedAt == null &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
@@ -1391,10 +1441,21 @@ export default {
       ) {
         if (r.g === 7) agentAdvance(r)
         else if (r.g === 4) settleAnswers(r)
+        else if (r.g === 5) settleScale(r, true)
         else if (r.g === 6) settleFollow(r)
         else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
-        if (['poll', 'tv', 'vote', 'answer', 'agent'].includes(a))
+        if (
+          [
+            'poll',
+            'tv',
+            'vote',
+            'answer',
+            'guess',
+            'lockClue',
+            'agent',
+          ].includes(a)
+        )
           return Response.json(view(r, a === 'tv' ? -1 : i))
         row.rev++
       }
@@ -1457,6 +1518,25 @@ export default {
         if (a === 'poll' && !(await saveRoom(db, r, row.rev))) continue
       }
       if (a === 'poll') return Response.json(view(r, i))
+      if (a === 'pause' || a === 'resume') {
+        if (i !== 0) return fail('Only the party leader can do that.')
+        if (r.g < 0 || r.end || session !== r.session || round !== r.round)
+          return Response.json(view(r, i))
+        const now = Date.now()
+        if (a === 'pause' && r.pausedAt == null) {
+          r.pausedAt = now
+        } else if (a === 'resume' && r.pausedAt != null && x === r.pausedAt) {
+          // Shift the original clock, including a job's lead-in or a live spin.
+          const delay = Math.max(0, now - r.pausedAt)
+          if (r.voteDeadline != null) r.voteDeadline += delay
+          if (r.g === 2 && r.spin?.at) r.spin.at += delay
+          delete r.pausedAt
+        } else return Response.json(view(r, i))
+        if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
+        continue
+      }
+      // Even a tap from a phone that hasn't seen the pause yet cannot play.
+      if (r.pausedAt != null) return Response.json(view(r, i))
       if (a === 'kick') {
         if (i !== 0 || r.practice)
           return fail('Only the party leader can do that.')
@@ -1688,6 +1768,7 @@ export default {
         [
           'vote',
           'answer',
+          'lockClue',
           'guess',
           'peek',
           'show',

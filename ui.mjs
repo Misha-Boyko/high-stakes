@@ -1361,7 +1361,7 @@ async function testPracticeLauncher() {
           assert.equal(w.document.querySelectorAll('.spotResults li').length, 7)
           assert.equal($('.lockSpot'), null)
         } else if (game === 6) {
-          assert(w.eval('r.guide > 0 && r.voteSeconds === 10'))
+          assert(w.eval('r.guide > 0 && r.voteSeconds === 30'))
           assert($('.followBar svg') && $('.voteTimer b'))
           await tap('.duel button:nth-child(' + round + ')')
           assert.equal(w.eval('r.voted'), round - 1)
@@ -1445,9 +1445,18 @@ async function testPartyControls() {
     await sync(leader)
     assert.equal(leader.$('#inviteRoster .partyCount b').textContent, '2/7')
     assert(leader.$('#inviteRoster .leaderCrown'))
+    for (const [phone, name] of [
+      [leader, 'Misha'],
+      [guest, 'Taylor'],
+    ]) {
+      const chip = phone.$('.playerChip.mine .chipName')
+      assert.equal(chip.textContent, name)
+      assert.equal(phone.w.getComputedStyle(chip).color, 'rgb(255, 189, 80)')
+    }
     assert(leader.$('#qr svg'))
     await click(guest, '.managePlayers')
     assert(!guest.$('.kick'))
+    assert.equal(guest.$('.memberRow.mine b').textContent, 'Taylor')
     assert.match(guest.$('#playerRows').textContent, /Party leader/)
     guest.w.closeM()
     await click(leader, '#inviteRoster .managePlayers')
@@ -1731,7 +1740,7 @@ async function testFollowPhones() {
     host.$('.tile-6').click()
     assert.equal(host.$('#guideSeat').options.length, 4)
     host.$('#guideSeat').value = '1'
-    assert.equal(host.$('#followSeconds').value, '10')
+    assert.equal(host.$('#followSeconds').value, '30')
     host.$('#applyRules').click()
     await host.wait()
     const tv = makePhone('?tv=' + code)
@@ -1744,14 +1753,25 @@ async function testFollowPhones() {
     assert.equal(get(guide, 'r.leader'), 0)
     assert.equal(get(host, 'r.guide'), 1)
     assert(tv.$('.duel button').disabled)
-    const card = host.$('.duel button')
+    for (const phone of phones) {
+      assert(!phone.$('.voteTimer'))
+      assert.equal(get(phone, 'r.voteDeadline'), null)
+      assert.equal(phone.$('.duel button').disabled, phone !== guide)
+    }
+    await host.w.send('vote', 1)
+    assert.equal(get(host, 'r.voted'), null)
     guide.$('.duel button').click()
     await guide.wait()
     assert(guide.$('.duel button').disabled)
     await guide.w.send('vote', 1)
     assert.equal(get(guide, 'r.voted'), 0)
     await syncAll()
-    assert.equal(card, host.$('.duel button'))
+    const card = host.$('.duel button')
+    assert(!card.disabled)
+    for (const phone of phones) {
+      assert.match(phone.$('.voteTimer').textContent, /0:(30|29) left/)
+      assert.equal(get(phone, 'r.voteDeadline'), get(guide, 'r.voteDeadline'))
+    }
     for (const viewer of [host, friend, tv])
       assert(
         get(
@@ -1760,6 +1780,8 @@ async function testFollowPhones() {
         ),
       )
     await friend.w.send('vote', 1)
+    await sync(host)
+    assert.equal(card, host.$('.duel button'))
     card.click()
     await host.wait()
     await syncAll()
@@ -1780,8 +1802,8 @@ async function testFollowPhones() {
       assert.equal(get(host, 'r.guide'), 1)
       assert.equal(get(host, 'r.round'), round)
       questions.add(get(host, 'r.q.join()'))
-      await host.w.send('vote', 1)
-      await friend.w.send('vote', 1)
+      assert.equal(get(guide, 'r.voteDeadline'), null)
+      await guide.w.send('vote', round === 2 ? 0 : 1)
       if (round === 3) {
         const state = JSON.parse(
           db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
@@ -1792,9 +1814,13 @@ async function testFollowPhones() {
           code,
         )
         await sync(tv)
-        assert.equal(get(tv, 'r.result.pick'), null)
-        await guide.w.send('vote', 1)
-      } else await guide.w.send('vote', round === 2 ? 0 : 1)
+        assert.equal(get(tv, 'r.result.pick'), 1)
+        await friend.w.send('vote', 1)
+        assert.equal(get(friend, 'r.voted'), null)
+      } else {
+        await host.w.send('vote', 1)
+        await friend.w.send('vote', 1)
+      }
       await syncAll()
       assert(get(host, 'r.end'))
       if (round <= 3) assert.equal(get(host, 'r.score.join()'), '1,1,0')
