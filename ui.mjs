@@ -440,6 +440,7 @@ for (const phone of [host, alex, host]) {
 }
 assert.equal($('.hub b').textContent, '1/1')
 assert.equal(w.eval('r.result.hits.length'), 1)
+checkCartridges(w)
 assert(await w.send('lobby'))
 console.log(
   'Two independent phones traded spins and played head-to-head Roulette',
@@ -492,6 +493,8 @@ assert.equal($('.legend'), null)
 assert.doesNotMatch($('.mode-3').textContent, /\$|round ends/i)
 w.help(3)
 assert.match($('#modal').textContent, /3\/3/)
+assert($('#modal svg.cartridge'))
+assert.match($('#modal').textContent, /Loaded/)
 assert.doesNotMatch($('#modal').textContent, /\$/)
 w.editRules(3)
 assert.equal($('#credits option').textContent, '6')
@@ -613,10 +616,14 @@ w.fetch = liveFetch
 assert.equal(w.eval('r.credit[0]'), 4)
 assert.equal(w.eval('r.private.filter(v=>v!=null).length'), 1)
 assert($('.personal.mineSeat'))
+const loaded = w.eval('r.private[0]')
+assert.equal(Boolean($('.personal .cartridge')), loaded)
 await sync(alex)
 assert.equal(alex.$('.personal'), null)
+assert.equal(alex.$('.cartridge'), null)
 assert(alex.$('.current.mineSeat'))
 alex.$('.seat').click()
+assert.doesNotMatch(alex.$('.movePrompt').textContent, /Loaded|Clear/)
 alex.$('.move-swap').click()
 alex.w.document.querySelectorAll('.seat')[1].click()
 alex.$('.move-swap').click()
@@ -625,6 +632,17 @@ assert.equal(alex.w.eval('r.credit[1]'), 2)
 console.log(
   'Private chat, group drafts, reconnect, private peek and swap passed',
 )
+
+function checkCartridges(w) {
+  const hits = w.eval('r.result.hits')
+  const seats = w.document.querySelectorAll('.cylinder .seat')
+  seats.forEach((seat, index) => {
+    const hit = hits.includes(index)
+    assert.equal(Boolean(seat.querySelector('b svg.cartridge')), hit)
+    assert.match(seat.getAttribute('aria-label'), hit ? /Loaded/ : /Clear/)
+    if (!hit) assert.equal(seat.querySelector('b').textContent, '✓')
+  })
+}
 
 for (let round = 1; round <= 5; round++) {
   await sync(host)
@@ -639,6 +657,12 @@ for (let round = 1; round <= 5; round++) {
       out,
     )
     const board = player.$('.cylinder')
+    if (round === 1 && i === 1) {
+      assert.equal(player, host)
+      $('.personal').click()
+      assert.match($('.movePrompt').textContent, loaded ? /Loaded/ : /Clear/)
+      $('.movePrompt button').click()
+    }
     player.$('.moves .primary').click()
     assert.equal(player.$('.cylinder'), board)
     player.$('.move-rotate').click()
@@ -646,6 +670,7 @@ for (let round = 1; round <= 5; round++) {
     if (player !== host) await sync(host)
   }
   assert.equal(w.eval('r.result.hits.length'), 2)
+  checkCartridges(w)
   assert.equal($('.hub b').textContent, '3/3')
   $('.finish .primary').click()
   await wait()
@@ -1288,6 +1313,7 @@ async function testPracticeLauncher() {
             await tap('.move-rotate')
           }
           assert(w.eval('r.result.hits.length') > 0)
+          checkCartridges(w)
         }
         assert(w.eval('r.end'))
         await tap('.finish .primary')

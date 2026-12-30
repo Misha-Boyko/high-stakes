@@ -113,23 +113,23 @@
     margin-left: 0.28em;
   }
 }
-.cylinder .seat.hot b,
 .cylinder .seat.safe b {
   font:
     bold clamp(18px, 7cqw, 45px) / 1 DM,
     sans-serif;
-}
-.cylinder .seat.safe b {
   background: linear-gradient(145deg, #29554f 40%, #173837 41%);
   color: #a0ffde;
   border: 2px solid var(--accent);
 }
-.cylinder .seat.hot b {
-  background:
-    radial-gradient(circle, #ff7365 40%, #481d25 42% 46%, transparent 48%),
-    linear-gradient(145deg, #fff1cf 30%, #ffbd50 31% 70%, #bb6430 71%);
-  border: 2px solid #ffcf7c;
-  color: #32121f;
+.cartridge {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.38em;
+}
+.cylinder .cartridge {
+  width: var(--seatSize);
+  height: var(--seatSize);
+  pointer-events: none;
 }
 .cylinder .seat.current b {
   box-shadow:

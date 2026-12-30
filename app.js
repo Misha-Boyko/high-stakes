@@ -157,7 +157,7 @@ function help(g, play = false) {
       .map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`)
       .join('') +
       (g === 3
-        ? '<small>? Hidden · ✓ Clear · ✹ Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>'
+        ? `<small>? Hidden · ✓ Clear · ${cartridge} Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>`
         : '') +
       (play
         ? primary('Play', 'launch(' + g + ')')
