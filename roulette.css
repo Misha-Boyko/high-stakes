@@ -5,23 +5,23 @@
   margin: 5px auto 3px;
   background: radial-gradient(
     closest-side,
-    #212632 62%,
-    #0b101a 95%,
+    #25243a 62%,
+    #100f1a 95%,
     transparent 96%
   );
 }
 .cylinder #disc {
   pointer-events: none;
-  filter: drop-shadow(0 3px 0 #0a0d17) drop-shadow(0 5px 6px #06070ea6);
+  filter: drop-shadow(0 3px 0 #100f1a) drop-shadow(0 6px 7px #08071399);
 }
 .cylinder .hub {
   font:
     9cqw / 1 Big,
     sans-serif;
-  color: #ffdd97;
+  color: #ffcf7c;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 3px #090b11;
+  text-shadow: 0 2px 0 #080713;
 }
 .cylinder .hub b {
   font-weight: normal;
@@ -58,11 +58,11 @@
   align-items: baseline;
   border-radius: 30px;
   padding: 3px 6px;
-  color: #e8edf7;
-  background: #101622;
+  color: var(--paper);
+  background: #100f1a;
   box-shadow:
-    inset 0 0 0 1px #6e829885,
-    0 2px 3px #080d16a8;
+    inset 0 0 0 1px #7f94b280,
+    0 2px 0 #100f1a99;
   top: calc(100% + 2px);
   font-size: clamp(11px, 3.7cqw, 14px);
   font-variant-numeric: tabular-nums;
@@ -84,44 +84,45 @@
     sans-serif;
 }
 .cylinder .seat.safe b {
-  background: radial-gradient(circle at 40% 20%, #315846, #152930);
-  color: #a5ffe4;
-  border: 2px solid #79dac6;
+  background: linear-gradient(145deg, #29554f 40%, #173837 41%);
+  color: #a0ffde;
+  border: 2px solid var(--accent);
 }
 .cylinder .seat.hot b {
   background:
-    radial-gradient(circle, #fd9f88 40%, #8c3a26 42% 45%, transparent 48%),
-    linear-gradient(145deg, #f9ecab, #cf8846 56%, #ffe9ad);
-  border: 2px solid #f8d093;
-  color: #46151b;
+    radial-gradient(circle, #ff7365 40%, #481d25 42% 46%, transparent 48%),
+    linear-gradient(145deg, #fff1cf 30%, #ffbd50 31% 70%, #bb6430 71%);
+  border: 2px solid #ffcf7c;
+  color: #32121f;
 }
 .cylinder .seat.current b {
   box-shadow:
     0 0 0 3px var(--accent),
-    0 0 12px #82f2c799;
+    0 0 10px #64e4bf77;
 }
 .cylinder .seat.current.mineSeat b {
   box-shadow:
-    0 0 0 2px #1f2e1b,
-    0 0 0 5px var(--lime),
-    0 0 19px #d4ff6170;
+    0 0 0 2px #100f1a,
+    0 0 0 5px var(--signal),
+    0 0 0 7px #100f1a;
 }
 .cylinder .seat.current span {
   color: var(--bg);
   background: var(--accent);
-  box-shadow: 0 2px 5px #07111caa;
+  box-shadow: 0 0 0 2px #100f1a;
 }
 .cylinder .seat.current.mineSeat span {
-  background: var(--lime);
+  background: var(--signal);
   top: calc(100% + 5px);
 }
 .cylinder .seat.sel b {
-  outline: 3px solid #ffca58;
+  outline: 3px solid #bea3ff;
   outline-offset: 2px;
 }
-.cylinder .seat.sel span {
-  background: #ffca58;
-  color: #1d1720;
+.cylinder .seat.sel span,
+.cylinder .seat.sel b:after {
+  background: #bea3ff;
+  color: #100f1a;
 }
 .cylinder.in-motion .seat {
   pointer-events: none;
@@ -141,7 +142,7 @@
   color: #ffa58b;
 }
 .mode-3 .status {
-  color: #bbc0cf;
+  color: var(--soft);
   text-wrap: balance;
 }
 @media (max-width: 380px) {
@@ -185,8 +186,8 @@
 }
 .cylinder button.hiddenChamber b {
   color: var(--paper);
-  border: 1.5px solid #91edca85;
-  background: radial-gradient(ellipse at top, #91edca2a, transparent);
+  border: 1.5px solid #64e4bf85;
+  background: linear-gradient(150deg, #64e4bf26 35%, #64e4bf0d 36%);
 }
 .cylinder .personal b::before {
   content: '';
@@ -194,8 +195,8 @@
   height: 7px;
   border-radius: 50%;
   position: absolute;
-  background: #c9a1ff;
-  box-shadow: 0 0 0 2px #171621;
+  background: #bea3ff;
+  box-shadow: 0 0 0 2px #100f1a;
   bottom: 0;
   right: 24%;
 }
@@ -307,8 +308,8 @@
   background: #493924;
 }
 .mode-3 .moves .row .move-swap:only-child {
-  color: #1c1521;
-  background: #ffca58;
+  color: #100f1a;
+  background: #ffbd50;
 }
 .mode-3 .status,
 .mode-3.ended p {
