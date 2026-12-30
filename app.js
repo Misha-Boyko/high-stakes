@@ -34,6 +34,7 @@ function gameNow() {
   return Date.now() + serverOffset
 }
 const cash = (n) => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US')
+const pointCount = (n) => n + (n === 1 ? ' pt' : ' pts')
 const esc = (s) =>
   String(s)
     .replaceAll('&', '&amp;')
@@ -142,7 +143,7 @@ function help(g, play = false) {
       ? [
           'One chamber is loaded. Keep yours clear.',
           tips[3][1],
-          'The first player to reach $0 triggers the reveal. The clear chamber wins.',
+          'At 1/1, one player has run out of action points. The clear chamber wins.',
         ]
       : g === 4 && r?.names.length === 2
         ? [
@@ -155,7 +156,7 @@ function help(g, play = false) {
       .map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`)
       .join('') +
       (g === 3
-        ? '<small>Peek privately for $2 or reveal to everyone for $1. Swap two chambers for $4. Rotate one step for $2 or two for $3. All dollars are play money.</small>'
+        ? '<small>? Hidden · ✓ Clear · ✹ Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>'
         : '') +
       (play
         ? primary('Play', 'launch(' + g + ')')
@@ -427,7 +428,7 @@ const tips = [
   [
     'Make deals, then vote in secret. The smaller side earns points. Ties, unanimous votes and missed votes earn zero.',
     'Win alone for 3 points, in a pair for 2 each, or in a trio for 1 each. Your points carry over.',
-    'After a vote, send a sip for 1 point or a shot for 5. One sent and one received per round. Any drink counts and passing is free.',
+    'Pick friends to send one sip each for 1 point apiece, or send one person a shot for 5. Each person can receive one offer per round. Drinks are optional.',
   ],
   [
     'Tap a slice to preview it. Spin for free or use a pass and pay $50 in play money to skip.',
@@ -435,9 +436,9 @@ const tips = [
     'Highest balance after eight spins wins. A pass earned on your last turn is worth $100 in play money.',
   ],
   [
-    'Two chambers are loaded. Keep the one by your name clear.',
-    'Tap a chamber to peek or reveal it. Swap trades two chambers. Rotate moves all of them clockwise.',
-    'The round ends when three players have $0. Survive for one point. A completed contract earns one more.',
+    'Two chambers are loaded. Score a point for staying clear. With contracts on, score another if your target gets hit.',
+    'Your name shows your action points. Tap a chamber to peek, reveal or swap. Rotate moves all chambers clockwise.',
+    'The center counts players out of action points. At 3/3 the chambers are revealed and the round ends.',
   ],
   [
     'Fill in the blank and tap Lock it in before time runs out. Chat opens after the reveal.',
@@ -631,6 +632,7 @@ async function request(payload) {
         respond($('.outcome'), [{ opacity: 0.15 }, { opacity: 1 }], 250, 65)
       }
       if (modal.open && $('#passPlay')) updateDealMode()
+      if (modal.open && $('#drinkPicker')) enableDrinks()
       updateTurn(old)
     }
     if (changed || JSON.stringify(r.messages) !== JSON.stringify(old?.messages))

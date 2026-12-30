@@ -46,7 +46,7 @@ function rouletteActions() {
     cost > budget
       ? ''
       : btn(
-          `${text} ${cash(cost)}${note ? '<small>' + note + '</small>' : ''}`,
+          `${text} <span class="moveCost">${pointCount(cost)}</span>${note ? '<small>' + note + '</small>' : ''}`,
           action,
           'move-' + a,
         )
@@ -60,17 +60,17 @@ function rouletteActions() {
     const ready = selected.length === 2
     prompt = ready
       ? selected.map(chamberName).join(' ↔ ')
-      : 'Tap the second chamber ' + arrow
+      : 'Tap a second chamber ' + arrow
     buttons = ready
       ? price('swap', 'Confirm swap', 4)
       : '<small class="swapSource">Swap · ' +
         chamberName(selected[0]) +
-        ' · $4</small>'
+        ' · 4 pts</small>'
   } else if (selected.length) {
     prompt =
       selected[0] === r.me
-        ? 'Choose your move'
-        : 'Choose a move for ' + chamberName(selected[0])
+        ? 'Your chamber'
+        : chamberName(selected[0]) + '’s chamber'
     buttons =
       price('peek', 'Peek', 2, 'Only you') +
       price('show', 'Reveal', 1, 'Everyone') +
@@ -80,7 +80,7 @@ function rouletteActions() {
     buttons =
       budget >= 2
         ? primary('Rotate ↻', "startMove('rotate')")
-        : '<small>Reveal for $1</small>'
+        : '<small>Reveal · 1 pt</small>'
   }
   const choosing = selected.length || moveMode
   return `<div class="movePrompt${choosing ? '' : ' moveStart'}"><p role="status">${prompt}</p>${choosing ? cancel : ''}</div><div class="row">${buttons}</div>`
@@ -98,6 +98,10 @@ function roulette() {
       const personal = !r.end && r.public[j] == null && r.private?.[j] != null
       const cls = [
         'seat',
+        Math.cos(angle) > 0.01 && 'above',
+        n === 7 && j === 2 && 'rightFlank',
+        n === 7 && j === 5 && 'leftFlank',
+        !r.end && !r.credit[j] && 'emptySeat',
         personal && 'personal',
         j === r.turn && !r.end && 'current',
         j === r.me && 'mineSeat',
@@ -114,10 +118,10 @@ function roulette() {
         ' · ' +
         state +
         (personal ? ' · Private' : '') +
-        (r.end ? '' : ' · ' + cash(r.credit[j]))
-      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
+        (r.end ? '' : ' · ' + pointCount(r.credit[j]))
+      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" title="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
       <b>${value == null ? '?' : value ? '✹' : '✓'}</b>
-      <span><em>${name}</em>${r.end ? '' : '<i> · ' + cash(r.credit[j]) + '</i>'}</span>
+      <span><em>${name}</em>${r.end ? '' : '<i>' + r.credit[j] + '</i>'}</span>
     </${tag}>`
     })
     .join('')
@@ -127,23 +131,24 @@ function roulette() {
   const remaining = r.credit[r.me]
   const active = r.end
     ? 'Hit · ' + hits
-    : (remaining === 0 ? '$0 left · ' : '') +
+    : (remaining === 0 ? 'Out of points · ' : '') +
       esc(r.names[r.turn]) +
       ' is choosing'
-  const title = turnLabel('Your turn · ' + cash(remaining ?? 0), active)
+  const title = turnLabel('Your turn · ' + pointCount(remaining ?? 0), active)
   const target =
     r.target == null
       ? ''
       : `<small class="target">Secret target · ${esc(r.names[r.target])}</small>`
   const threshold = n === 2 ? 1 : 3
-  const center = r.end
-    ? '✦'
-    : '<b>' + zero + '/' + threshold + '</b><small>at $0</small>'
-  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div><div class="hub">${center}</div>${seats}</div>
-    <div class="legend"><span>? Hidden</span><span>✓ Clear</span><span>✹ Loaded</span></div>`
+  const progress = `${zero} of ${threshold} players out of action points`
+  const center = `<div class="hub" role="progressbar" aria-label="Players out of action points" aria-valuenow="${zero}" aria-valuemin="0" aria-valuemax="${threshold}" title="${progress}">
+    <b>${zero}/${threshold}</b>
+    <div class="ticks">${many(threshold, (i) => `<i class="${i < zero ? 'filled' : ''}"></i>`)}</div>
+  </div>`
+  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div>${center}${seats}</div>`
   const warning =
     zero === threshold - 1 && mine && remaining <= 4
-      ? 'Spending your last dollar ends the round.'
+      ? 'Spend your last point to end the round.'
       : ''
   const log = r.log.length
     ? r.ownMove
@@ -154,9 +159,7 @@ function roulette() {
             ? ' · Loaded'
             : ' · Clear')
       : esc(r.log[0])
-    : n === 2
-      ? 'One is loaded. The first player at $0 ends the round.'
-      : 'Two are loaded. The round ends when three players hit $0.'
+    : ''
   const stage = r.end
     ? '<h3>' +
       (display
@@ -171,8 +174,10 @@ function roulette() {
     : mine
       ? `<div class="moves">${rouletteActions()}</div>`
       : `<p class="status">${log}</p>`
-  const note = mine ? `<p class="status">${warning || log}</p>` : ''
-  return `${title}<div class="moveStage">${stage}</div>${board}${target}${note}`
+  const note =
+    mine && (warning || log) ? `<p class="status">${warning || log}</p>` : ''
+  const info = r.end ? '' : `<div class="roundInfo">${target}${note}</div>`
+  return `${title}<div class="moveStage">${stage}</div>${board}${info}`
 }
 
 // The flutes, bevels and extractor follow the cylinder. Player names never rotate.

@@ -138,6 +138,7 @@ for (let g of [0, 1, 2, 3]) {
   assert.equal(await balance(0), 3)
   assert.equal(await balance(1), 0)
   await give(0, 1, 5)
+  await give(0, [1, 2, 3, 4], 1)
   assert.equal(await balance(0), 3)
   state = await send('next')
   await give(0, 1, 1)
@@ -146,6 +147,9 @@ for (let g of [0, 1, 2, 3]) {
   assert.equal(await balance(0), 5)
   assert.equal(await balance(1), 2)
   for (const target of [-1, 0, 7, 1.5, '2', null]) await give(0, target, 1)
+  for (const target of [[], [1, 1], [1, 0], [1, 7], [1, '2'], [1, [2]]])
+    assert((await give(0, target, 1)).error)
+  await give(0, [1, 2], 1, { round: 1 })
   for (const price of [-1, 0, 2, '1', null]) await give(0, 2, price)
   await give(0, 2, 1, { round: 1 })
   await give(0, 2, 1, { session: 'old' })
@@ -154,6 +158,7 @@ for (let g of [0, 1, 2, 3]) {
   assert.equal(await balance(0), 5)
   const shot = await give(0, 2, 5)
   assert.deepEqual(shot.sentDrink, { to: 2, cost: 5 })
+  assert.deepEqual(shot.sentDrinks, [shot.sentDrink])
   assert.equal(await balance(0), 0)
   const offer = { from: 0, cost: 5, round: 2 }
   assert.deepEqual((await send('poll', null, 2)).incomingDrink, offer)
@@ -172,20 +177,44 @@ for (let g of [0, 1, 2, 3]) {
   assert.equal(await balance(1), 3, 'A pending drink cannot be replaced')
   await action(2, 'clearDrink', 2)
   assert(!(await send('poll', null, 2)).incomingDrink)
-  assert.equal(await balance(2), 1, 'Passing costs nothing')
+  assert.equal(
+    await balance(2),
+    1,
+    'Acknowledging keeps the recipient’s points',
+  )
   const sip = await give(1, 3, 1)
   assert.deepEqual(sip.sentDrink, { to: 3, cost: 1 })
+  assert.deepEqual(sip.drinkTargets, [0, 2, 4, 5, 6])
   assert.equal(await balance(1), 2)
   await action(3, 'clearDrink', 3)
-  await give(1, 4, 1)
+  assert((await give(1, [4, 3], 1)).error)
   await give(0, 3, 1)
-  assert.equal(await balance(1), 2, 'No second send this round')
+  assert.equal(await balance(1), 2, 'A blocked seat cancels the whole batch')
+  assert(!(await send('poll', null, 4)).incomingDrink)
   assert.equal(
     await balance(0),
     1,
-    'No second drink for a recipient who passed',
+    'Acknowledging does not reopen a recipient this round',
   )
+  const batch = await give(1, [4, 5], 1)
+  assert.deepEqual(
+    batch.sentDrinks,
+    [3, 4, 5].map((to) => ({ to, cost: 1 })),
+  )
+  assert.equal(batch.score[1], 0)
+  assert(!batch.drinkTargets)
+  for (const seat of [4, 5]) {
+    const friend = await send('poll', null, seat)
+    assert.deepEqual(friend.incomingDrink, { from: 1, cost: 1, round: 3 })
+    assert.deepEqual(friend.sentDrinks, [])
+    assert.equal(friend.score[1], null)
+  }
+  assert(!(await send('tv')).sentDrinks)
+  await action(4, 'clearDrink', 3)
+  assert((await send('poll', null, 5)).incomingDrink)
   state = await send('next')
+  assert((await send('poll', null, 5)).incomingDrink)
+  await action(5, 'clearDrink', 3)
   await vote(7)
   assert.equal(await balance(0), 1, 'Unanimous votes do not pay')
   await send('next')
@@ -198,11 +227,29 @@ for (let g of [0, 1, 2, 3]) {
   )
   assert((await send('poll')).end)
   assert.equal(await balance(0), 1, 'A tie does not pay')
-  assert.equal(await balance(1), 2)
+  assert.equal(await balance(1), 0)
   assert.equal(await balance(6), 0)
+  // Enough saved points to try two shots, a mixed spend and a duplicate tap.
+  for (let i = 0; i < 3; i++) {
+    state = await send('next')
+    await vote(1)
+  }
+  assert.equal(await balance(0), 10)
+  assert((await give(0, [1, 2], 5)).error)
+  const attempts = await Promise.all([give(0, [1, 2], 1), give(0, [1, 2], 1)])
+  assert.equal(attempts.filter((s) => !s.error).length, 1)
+  assert((await give(0, 3, 5)).error)
+  assert.equal(await balance(0), 8)
+  state = await send('next')
+  await vote(1)
+  const single = await give(0, 3, 5)
+  assert(!single.drinkTargets)
+  assert((await give(0, 4, 5)).error)
+  assert((await give(0, [4, 5], 1)).error)
+  assert.equal(await balance(0), 6)
   await send('lobby')
   console.log(
-    'Majority points, private sips, shots, passes and duplicate protection passed',
+    'Majority points, multi-sip privacy, shots, acknowledgements and duplicate protection passed',
   )
 }
 await send('create')

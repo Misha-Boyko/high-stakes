@@ -2,7 +2,6 @@
 .mode-3 .cylinder {
   isolation: isolate;
   container-type: inline-size;
-  margin: 5px auto 3px;
   background: radial-gradient(
     closest-side,
     #25243a 62%,
@@ -19,25 +18,31 @@
     9cqw / 1 Big,
     sans-serif;
   color: #ffcf7c;
-  pointer-events: none;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 #080713;
 }
 .cylinder .hub b {
   font-weight: normal;
 }
-.cylinder .hub small {
-  display: block;
-  margin: 2px auto 0;
-  letter-spacing: 0.12em;
-  font:
-    3.4cqw / 1 DM,
-    sans-serif;
-  color: #bdcadd;
+.cylinder .ticks {
+  display: flex;
+  width: 14cqw;
+  gap: 1cqw;
+  margin: 1.6cqw auto 0;
+}
+.cylinder .ticks i {
+  flex: 1;
+  height: max(3px, 1.1cqw);
+  border-radius: 1em;
+  background: #45475d;
+}
+.cylinder .ticks .filled {
+  background: var(--signal);
+  box-shadow: 0 0 1.2cqw #ffbd5055;
 }
 .mode-3 .cylinder .seat {
   --seatSize: 14.5cqw;
-  width: 26.5%;
+  width: 24%;
   height: var(--seatSize);
   min-height: 0;
   line-height: 1;
@@ -46,7 +51,7 @@
   width: var(--seatSize);
   aspect-ratio: 1;
   font-family: Big, sans-serif;
-  font-size: clamp(20px, 8.3cqw, 35px);
+  font-size: clamp(20px, 8cqw, 52px);
   font-weight: normal;
   background: transparent;
   border: 0;
@@ -57,15 +62,27 @@
   display: flex;
   align-items: baseline;
   border-radius: 30px;
-  padding: 3px 6px;
+  padding: 0.75cqw 1.9cqw;
   color: var(--paper);
   background: #100f1a;
   box-shadow:
     inset 0 0 0 1px #7f94b280,
     0 2px 0 #100f1a99;
-  top: calc(100% + 2px);
-  font-size: clamp(11px, 3.7cqw, 14px);
+  top: calc(100% + 2.3cqw);
+  font-size: clamp(11px, 3.5cqw, 20px);
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+/* Keep labels outside the circle of chambers and away from the hub. */
+.mode-3 .cylinder .seat.above span {
+  top: auto;
+  bottom: calc(100% + 2.3cqw);
+}
+.cylinder .seat.rightFlank span {
+  left: 18%;
+}
+.cylinder .seat.leftFlank span {
+  right: 18%;
 }
 .cylinder .seat em {
   font-style: normal;
@@ -74,13 +91,32 @@
 }
 .cylinder .seat i {
   font-style: normal;
-  white-space: pre;
   flex: none;
+  margin-left: 0.45em;
+  padding-left: 0.45em;
+  border-left: 1px solid #bdcadd52;
+  color: #94e9d1;
+}
+.cylinder .seat.emptySeat i {
+  color: #ffa58b;
+}
+.cylinder .seat:is(.current, .sel) i {
+  color: inherit;
+  border-color: #100f1a55;
+}
+@container (width < 300px) {
+  .cylinder .seat span {
+    padding: 1px 4px;
+  }
+  .cylinder .seat i {
+    padding-left: 0.28em;
+    margin-left: 0.28em;
+  }
 }
 .cylinder .seat.hot b,
 .cylinder .seat.safe b {
   font:
-    bold clamp(18px, 7.2cqw, 29px) / 1 DM,
+    bold clamp(18px, 7cqw, 45px) / 1 DM,
     sans-serif;
 }
 .cylinder .seat.safe b {
@@ -113,7 +149,6 @@
 }
 .cylinder .seat.current.mineSeat span {
   background: var(--signal);
-  top: calc(100% + 5px);
 }
 .cylinder .seat.sel b {
   outline: 3px solid #bea3ff;
@@ -134,56 +169,6 @@
 .cylinder.in-motion .seat b:after {
   display: none;
 }
-.mode-3 .legend {
-  gap: clamp(14px, 5vw, 25px);
-  font-size: 14px;
-}
-.mode-3 .legend span:last-child {
-  color: #ffa58b;
-}
-.mode-3 .status {
-  color: var(--soft);
-  text-wrap: balance;
-}
-@media (max-width: 380px) {
-  .mode-3 .moves .row button {
-    padding: 8px 6px;
-    font-size: 13px;
-  }
-}
-@media (max-height: 680px) {
-  .mode-3 .cylinder {
-    margin: 2px auto;
-  }
-  .cylinder .seat span {
-    font-size: 11px;
-    padding: 2px 4px;
-  }
-  .mode-3 .status {
-    font-size: 13px;
-  }
-}
-
-/* The cylinder stays on its axle, even when the action row changes. */
-@media (orientation: portrait), (min-height: 571px) {
-  .game.mode-3 {
-    margin-block: max(0px, (100dvh - 780px) / 2) auto;
-  }
-}
-.mode-3 .turn {
-  height: 40px;
-  line-height: 1.16;
-  font-variant-numeric: tabular-nums;
-}
-.mode-3 .target {
-  display: block;
-  margin-top: 5px;
-  color: #ffdc84;
-  line-height: 1.25;
-}
-.mode-3 .cylinder .seat span {
-  top: calc(100% + 3px);
-}
 .cylinder button.hiddenChamber b {
   color: var(--paper);
   border: 1.5px solid #64e4bf85;
@@ -200,72 +185,99 @@
   bottom: 0;
   right: 24%;
 }
-.mode-3 .legend {
-  margin-bottom: 0;
+
+/* Reserve the same space before and after every move. The cylinder gets
+   the remaining height, measured inside the header and safe areas. */
+.game.mode-3 {
+  --actions: 114px;
+  --footer: 80px;
+  container-type: size;
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  display: grid;
+  align-content: center;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 44px var(--actions) auto var(--footer);
+  margin: 0 auto;
 }
-/* Use one fixed slot between the turn label and the board for moves,
-   waiting and the result. Selecting a chamber changes just this slot. */
+.game.mode-3 .cylinder {
+  width: min(100%, 100cqh - 44px - var(--actions) - var(--footer));
+  margin: auto;
+}
+.mode-3 .turn {
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.mode-3 .finish {
+  margin: 0;
+}
+.mode-3 .target {
+  display: block;
+  color: #ffdc84;
+}
+.mode-3 .roundInfo {
+  align-self: start;
+  padding-top: 10px;
+}
+.mode-3 .status {
+  color: var(--soft);
+  text-wrap: balance;
+  line-height: 1.35;
+  min-height: 0;
+  margin: 4px auto 0;
+}
+.mode-3.ended .moveStage p {
+  margin: 6px 0 0;
+}
 .mode-3 .moveStage {
+  container-type: inline-size;
+  width: min(100%, 450px);
+  margin: 0 auto;
   display: grid;
   align-content: center;
   justify-items: center;
   grid-template-columns: minmax(0, 1fr);
-  height: 108px;
-}
-.mode-3 .moveStage .status {
-  margin: 0;
-  min-height: 0;
+  height: var(--actions);
 }
 .mode-3 .moves {
-  width: min(100%, 390px);
-  margin: 0 auto;
+  width: 100%;
 }
 .mode-3 .moves:has(.moveStart) {
   display: flex;
-  width: min(100%, 340px);
-  gap: 10px;
+  gap: clamp(12px, 5cqw, 24px);
   align-items: center;
   justify-content: center;
-}
-.mode-3 .moves .moveStart p {
-  max-width: none;
-  color: var(--paper);
-}
-.mode-3 .toBoard {
-  display: inline-block;
-  color: var(--accent);
-  font-size: 1.18em;
-  font-weight: bold;
-}
-.mode-3 .moveStart + .row .primary {
-  min-width: 0;
-  padding: 0 16px;
-  height: 44px;
-  min-height: 44px;
-  background: #233b37;
-  color: var(--accent);
-  border: 1px solid #91edca55;
-}
-.mode-3 .swapSource {
-  color: #ffe09c;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .mode-3 .movePrompt {
   display: grid;
   position: relative;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   height: 46px;
   color: var(--accent);
 }
 .mode-3 .movePrompt p {
   margin: 0;
-  max-width: calc(100% - 64px);
-  font-size: clamp(14px, 4vw, 17px);
+  max-width: calc(100% - 76px);
+  font-size: clamp(14px, 4.65cqw, 19px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.mode-3 .moves .moveStart p {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  max-width: none;
+  color: var(--paper);
+}
+.mode-3 .toBoard {
+  color: var(--accent);
+  font-size: 1.2em;
+  font-weight: bold;
 }
 .mode-3 .movePrompt .icon {
   position: absolute;
@@ -278,22 +290,43 @@
 .mode-3 .moves .row {
   height: 56px;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: clamp(5px, 2.5cqw, 12px);
 }
 .mode-3 .moves .row button {
   flex: 1;
   white-space: nowrap;
   height: 100%;
-  max-width: 185px;
+  max-width: 190px;
   padding: 0 2px;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(13px, 3.6vw, 16px);
+  font-size: clamp(13px, 3.8cqw, 17px);
   line-height: 1.2;
 }
 .mode-3 .moves .row button small {
   display: block;
-  margin-top: 3px;
-  font-size: clamp(11px, 3.1vw, 13px);
+  margin-top: 4px;
+  font-size: clamp(12px, 3.4cqw, 14px);
+}
+.mode-3 .moves .moveCost {
+  display: inline-block;
+  font-size: 0.88em;
+  margin-left: 0.22em;
+}
+.mode-3 .moveStart + .row .primary {
+  min-width: 0;
+  padding: 0 clamp(12px, 5cqw, 24px);
+  min-height: 44px;
+  height: 46px;
+  font-size: clamp(14px, 4.5cqw, 18px);
+  background: #233b37;
+  color: var(--accent);
+  border: 1px solid #91edca55;
+}
+.mode-3 .swapSource {
+  color: #ffe09c;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .mode-3 .moves .row .move-peek {
   background: #3d3357;
@@ -311,17 +344,10 @@
   color: #100f1a;
   background: #ffbd50;
 }
-.mode-3 .status,
-.mode-3.ended p {
-  margin: 10px auto 0;
-  line-height: 1.28;
-}
-.mode-3.ended .moveStage h3 {
-  margin-top: 0;
-}
 @media (max-height: 680px) {
-  .mode-3 .moveStage {
-    height: 94px;
+  .game.mode-3 {
+    --actions: 96px;
+    --footer: 68px;
   }
   .mode-3 .movePrompt {
     height: 42px;
@@ -330,45 +356,94 @@
     height: 48px;
   }
   .mode-3 .status {
-    margin-top: 7px;
+    font-size: 13px;
   }
-  .mode-3 .turn {
-    min-height: 37px;
-  }
-}
-@media (orientation: portrait) and (max-height: 630px) {
-  .mode-3 .cylinder {
-    width: min(
-      100%,
-      44dvh,
-      calc(
-        100dvh - 318px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-      )
-    );
+  .mode-3 .roundInfo {
+    padding-top: 4px;
   }
 }
-@media (orientation: landscape) and (max-height: 570px) {
+@media (min-width: 1024px), (orientation: landscape) and (min-width: 420px) {
+  main:has(.mode-3) {
+    max-width: min(1340px, 100dvh + 520px);
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  main:has(.mode-3) header {
+    max-width: min(100% - 3vw, 1150px);
+  }
   .game.mode-3 {
-    flex: 1;
-    margin-block: 0;
-    grid-template-rows: 40px auto 26px auto auto auto;
+    --actions: clamp(106px, 23dvh, 168px);
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--actions) minmax(0, 1fr);
+    column-gap: 3%;
+    max-width: none;
+  }
+  .game.mode-3 > * {
+    grid-column: 2;
   }
   .game.mode-3 .cylinder {
+    grid-column: 1;
     grid-row: 1 / -1;
+    width: min(100%, 100cqh - 8px);
   }
-  .mode-3 .moves .row button {
-    font-size: 13px;
+  .mode-3 .turn {
+    align-self: end;
+    font-size: clamp(15px, 2vw, 20px);
+  }
+  .mode-3 .moves:has(.moveStart) {
+    flex-direction: column;
+    gap: clamp(4px, 1.2dvh, 14px);
+  }
+  .mode-3 .moves .moveStart p {
+    flex-direction: row-reverse;
+    font-size: clamp(16px, 6.2cqw, 28px);
   }
   .mode-3 .toBoard {
     transform: rotate(90deg);
   }
-  .mode-3 .moves .moveStart p {
-    font-size: 14px;
-  }
-  .mode-3 .moves .row button small {
-    font-size: 11px;
+  .mode-3 .roundInfo,
+  .mode-3 .finish {
+    align-self: start;
+    padding-top: 0;
   }
   .mode-3 .status {
-    font-size: 12px;
+    max-width: min(100%, 415px);
+    font-size: clamp(14px, 1.35vw, 17px);
+  }
+}
+@media (min-width: 930px) and (min-height: 550px) and (orientation: landscape) {
+  .mode-3 .now {
+    font-size: 19px;
+    padding: 9px 22px;
+  }
+  .mode-3 .moves .row {
+    height: 66px;
+  }
+  .mode-3 .movePrompt {
+    height: 58px;
+  }
+  .mode-3 .moveStart + .row .primary {
+    height: 52px;
+    padding: 0 32px;
+  }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  .game.mode-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mode-3 .moves .row button {
+    min-height: 44px;
+  }
+  .mode-3 .finish button {
+    padding: 6px 9px;
+    font-size: 14px;
+  }
+}
+@container (width < 300px) {
+  .mode-3 .moves .moveCost {
+    display: block;
+  }
+  .mode-3 .moves .row button small {
+    display: none;
   }
 }

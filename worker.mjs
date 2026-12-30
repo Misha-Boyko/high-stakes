@@ -450,22 +450,34 @@ function payMinority(r) {
   for (const [j, v] of Object.entries(r.votes))
     if (v === w) r.score[j] += r.result.award
 }
-function sentDrink(r, i) {
+function sentDrinks(r, i) {
+  const sent = []
   for (const [to, offer] of Object.entries(r.drinks))
     if (offer.round === r.round && offer.from === i)
-      return { to: Number(to), cost: offer.cost }
-  return null
+      sent.push({ to: Number(to), cost: offer.cost })
+  return sent
 }
 function giveDrink(r, i, x) {
   if (!r.end) return 'Wait for the results.'
   const { to, cost } = x ?? {}
-  if (!Number.isInteger(to) || !r.p[to] || to === i)
-    return 'Choose another player.'
-  if (![1, 5].includes(cost) || r.score[i] < cost) return 'Check your points.'
-  if (sentDrink(r, i)) return 'You already sent one this round.'
-  if (r.drinks[to]) return 'Already picked. Choose someone else.'
-  r.score[i] -= cost
-  r.drinks[to] = { from: i, cost, round: r.round }
+  const seats = Array.isArray(to) ? to : [to]
+  if (
+    !seats.length ||
+    seats.length >= r.p.length ||
+    new Set(seats).size !== seats.length ||
+    seats.some((j) => !Number.isInteger(j) || !r.p[j] || j === i)
+  )
+    return 'Choose different friends.'
+  if (![1, 5].includes(cost) || r.score[i] < cost * seats.length)
+    return 'Check your points.'
+  const sent = sentDrinks(r, i)
+  if (sent[0]?.cost === 5 || (cost === 5 && (sent.length || seats.length > 1)))
+    return 'Choose sips or one shot per round.'
+  // Recheck the whole selection on each room revision before spending.
+  if (seats.some((j) => r.drinks[j]))
+    return 'Someone was already picked. No points spent.'
+  r.score[i] -= cost * seats.length
+  for (const j of seats) r.drinks[j] = { from: i, cost, round: r.round }
 }
 function move(r, i, a, x) {
   let ids = indices(r.p),
@@ -689,8 +701,9 @@ function view(r, i) {
       const offer = drinks[i]
       if (offer && !offer.cleared) s.incomingDrink = offer
       if (r.end) {
-        s.sentDrink = sentDrink(r, i)
-        if (!s.sentDrink && r.score[i] > 0)
+        s.sentDrinks = sentDrinks(r, i)
+        s.sentDrink = s.sentDrinks[0] ?? null // Older clients show one receipt.
+        if (s.sentDrink?.cost !== 5 && r.score[i] > 0)
           s.drinkTargets = indices(p).filter((j) => j !== i && !drinks[j])
       }
     }
@@ -953,7 +966,7 @@ export default {
           const error = giveDrink(r, i, x)
           if (error) return fail(error)
         } else if (r.drinks[i]?.round === x && Number.isInteger(x)) {
-          // Passing and accepting look identical to everyone else.
+          // Acknowledgement leaves the seat reserved until the next round.
           if (x === r.round) r.drinks[i].cleared = true
           else delete r.drinks[i]
         }
