@@ -21,6 +21,7 @@ page = page
       'brain.css',
       'wavelength.css',
       'follow.css',
+      'agent.css',
       'wheel.css',
       'imposter.css',
       'chat.css',
@@ -39,6 +40,7 @@ page = page
       'brain.js',
       'wavelength.js',
       'follow.js',
+      'agent.js',
       'roulette.js',
       'wheel-art.js',
       'wheel.js',
@@ -123,6 +125,8 @@ write(
     ',qs=' +
     JSON.stringify(qs) +
     ';\n' +
+    file('agent.mjs') +
+    '\n' +
     file('worker.mjs'),
 )
 cpSync('drizzle', 'dist/server/drizzle', { recursive: true })

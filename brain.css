@@ -32,7 +32,7 @@
     0 5px var(--ink);
   color: var(--ink);
   text-shadow: 2px 2px #fff1cf;
-  font-size: clamp(30px, 10.8vw, 56px);
+  font-size: clamp(24px, 10.6vw, 56px);
   white-space: nowrap;
 }
 .mode-4 .cue i {

@@ -169,7 +169,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 7)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 8)
 assert.equal($('.tile-5 strong').textContent, 'Wavelength')
 assert.equal($('.tile-4 svg').getAttribute('viewBox'), '0 0 280 200')
 // Each phone owns a different session and uses the real worker and room.
@@ -251,9 +251,9 @@ async function spinWheel(phone, design, pass = false, slot = null) {
     pass ? '.wheelActions button:nth-child(2)' : '.wheelActions .primary',
   )
   assert(button && !button.disabled)
-  if (pass) assert.match(button.textContent, /Pass · \$50/)
+  if (pass) assert.match(button.textContent, /Pass · 1 pt/)
   // Force each slot once in the first shared round so all three
-  // replacement paths run even when other spins land on cash.
+  // replacement paths run even when other spins land on points.
   const random = Math.random
   try {
     if (slot != null) Math.random = () => (slot + 0.5) / 8
@@ -368,8 +368,8 @@ async function watchWheel() {
       }
     })
     const pass = $('.wheelActions button:nth-child(2)')
-    assert.match(pass.textContent, /Pass · \$50/)
-    assert.equal(w.eval('r.passCost'), 50)
+    assert.match(pass.textContent, /Pass · 1 pt/)
+    assert.equal(w.eval('r.passCost'), 1)
     pass.click()
     await wait()
     await tickAt(now + 1000)
@@ -377,7 +377,7 @@ async function watchWheel() {
       const state = w.eval('r')
       assert.equal(state.turn, 1)
       assert.equal(state.passes[0], 0)
-      assert.equal(state.score[0], 450)
+      assert.equal(state.score[0], 0)
       assert.equal(state.spinsLeft, 8)
       assert.equal(state.spin, null)
     }
@@ -1081,13 +1081,13 @@ for (let round = 1; round <= 5; round++) {
   assert.equal(start.spinsLeft, 8)
   const pass = shared.$('.wheelActions button:nth-child(2)')
   if (start.score[start.turn] >= start.passCost) {
-    assert.match(pass.textContent, /Pass · \$50/)
+    assert.match(pass.textContent, /Pass · 1 pt/)
     pass.click()
     await shared.wait()
     assert.equal(shared.w.eval('r.turn'), 1 - start.turn)
     assert.equal(
       shared.w.eval('r.score')[start.turn],
-      start.score[start.turn] - 50,
+      start.score[start.turn] - 1,
     )
   } else assert(!pass || pass.disabled)
   assert.equal(shared.w.eval('r.spinsLeft'), 8)
@@ -1283,7 +1283,7 @@ async function testPracticeLauncher() {
   }
   try {
     for (const game of [0, 1, 2, 3, 4, 5, 6]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 7)
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 8)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)
@@ -1801,6 +1801,17 @@ async function testFollowPhones() {
     }
     assert.equal(questions.size, 5)
     assert.equal(get(host, 'r.score.join()'), '3,3,2')
+    assert.equal(host.$('.finish .primary').textContent, 'Final tally')
+    host.$('.finish .primary').click()
+    await host.wait()
+    await syncAll()
+    assert.equal(host.$('.drinkTotals').textContent, '0 shots1 sip')
+    assert.equal(
+      friend.$('.earlierDrinks').textContent,
+      'Earlier prompts · 2 sips',
+    )
+    assert(!tv.$('.drinkTotals'))
+    assert(!get(tv, 'r.priorPrompts || r.tally || r.playDrinks'))
     assert.equal(host.$('.finish .primary').textContent, 'Play again')
     host.$('.finish .primary').click()
     await host.wait()

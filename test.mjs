@@ -424,10 +424,10 @@ let s = await send('start', { g: 2, settings: { spice: 0 } })
 const kinds = s.wheelKinds
 assert.deepEqual(kinds.filter(Boolean).sort(), ['dare', 'forfeit', 'wild'])
 for (const effect of [
-  '+$200',
-  '−$100',
+  '+2 pts',
+  '−1 pt',
   'Extra pass',
-  'Jackpot +$400',
+  'Jackpot +4 pts',
   'Swap scores with the next player',
 ])
   assert.equal(kinds[s.wheel.indexOf(effect)], null)
@@ -469,11 +469,11 @@ for (let lap = 0; lap < 20; lap++) {
   }
   await spinAt(kinds.indexOf('forfeit'))
   await spinAt(kinds.indexOf('forfeit'))
-  await spinAt(s.wheel.indexOf('+$200'))
+  await spinAt(s.wheel.indexOf('+2 pts'))
   const who = s.turn,
     score = s.score[who]
   await spinAt(s.wheel.indexOf('Extra pass'))
-  assert.equal(s.score[who], score + 100)
+  assert.equal(s.score[who], score + 1)
   assert.equal(s.spinsLeft, 0)
   assert(s.end)
   const lastWheel = s.wheel
@@ -489,13 +489,13 @@ const saved = JSON.parse(
 delete saved.wheelKinds
 delete saved.spinsLeft
 delete saved.lastPass
-saved.wheel = [s.wheel[kinds.indexOf('dare')], '+$200']
+saved.wheel = [s.wheel[kinds.indexOf('dare')], '+2 pts']
 db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
   JSON.stringify(saved),
   code,
 )
 s = await send('poll')
-assert.equal(s.passCost, 50)
+assert.equal(s.passCost, 1)
 assert.equal(s.spinsLeft, 2)
 assert.equal(s.wheel.length, 8)
 assert.deepEqual((await send('poll', null, 1)).wheel, s.wheel)
@@ -510,7 +510,7 @@ s = await send('start', { g: 2 })
 const poor = JSON.parse(
   db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
 )
-poor.score = [49, 50, 500]
+poor.score = [0, 1, 5]
 poor.passes = [1, 1, 0]
 db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
   JSON.stringify(poor),
@@ -518,13 +518,13 @@ db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
 )
 s = await send('pass', { cost: 0 })
 assert.equal(s.turn, 0)
-assert.equal(s.score[0], 49)
+assert.equal(s.score[0], 0)
 assert.equal(s.passes[0], 1)
 assert.equal(s.lastPass, null)
 assert.equal(s.log.length, 0)
 const choose = Math.random
 try {
-  Math.random = () => (s.wheel.indexOf('+$200') + 0.5) / 8
+  Math.random = () => (s.wheel.indexOf('+2 pts') + 0.5) / 8
   s = await send('spin')
 } finally {
   Math.random = choose
@@ -532,12 +532,12 @@ try {
 const previousSpin = s.spin
 s = await send('pass', { cost: 0 }, 1)
 assert.equal(s.turn, 2)
-assert.deepEqual(s.score, [249, 0, 500])
+assert.deepEqual(s.score, [2, 0, 5])
 assert.deepEqual(s.passes, [1, 0, 0])
-assert.deepEqual(s.lastPass, { name: 'test1', cost: 50 })
+assert.deepEqual(s.lastPass, { name: 'test1', cost: 1 })
 assert.deepEqual(s.spin, previousSpin)
 assert.equal(s.spinsLeft, 7)
-assert.equal(s.log[0], 'test1 passed · −$50')
+assert.equal(s.log[0], 'test1 passed · −1 pt')
 // A duplicate from the previous player and a pass without a token are both ignored.
 for (const player of [1, 2]) {
   const blocked = await send('pass', null, player)
@@ -739,7 +739,7 @@ await spinAt(quietSlot)
 assert.equal(s.penalty, null)
 assert.equal(s.spin.penalty, null)
 s = await send('rules', { spice: 2 })
-while (!s.end) await spinAt(s.wheel.indexOf('+$200'))
+while (!s.end) await spinAt(s.wheel.indexOf('+2 pts'))
 const quietBoard = s.wheel
 s = await send('next')
 assert.equal(s.rules.spice, 2)

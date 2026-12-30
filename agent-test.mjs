@@ -1,0 +1,497 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import worker from './dist/server/index.js'
+import assert from 'node:assert/strict'
+const db = new DatabaseSync(':memory:')
+db.exec(readFileSync('drizzle/0000_rooms.sql', 'utf8'))
+const env = {
+  DB: {
+    prepare: (q) => ({
+      bind: (...v) => ({
+        first: () => db.prepare(q).get(...v),
+        run: () => ({ meta: db.prepare(q).run(...v) }),
+      }),
+    }),
+    batch: (b) => b.map((a) => a.run()),
+  },
+}
+const keys = Array.from({ length: 7 }, () => crypto.randomUUID())
+let code
+async function raw(a, x, i = 0) {
+  const res = await worker.fetch(
+    new Request('https://demo/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ a, x, code, key: keys[i], name: 'P' + i }),
+    }),
+    env,
+  )
+  return res.json()
+}
+async function play(...args) {
+  const s = await raw(...args)
+  assert(!s.error, s.error)
+  code = s.code
+  return s
+}
+const load = () =>
+  JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
+const patch = (changes) =>
+  db
+    .prepare('UPDATE rooms SET data=? WHERE code=?')
+    .run(JSON.stringify({ ...load(), ...changes }), code)
+const act = (v, i, extra) =>
+  play('agent', { step: load().step, v, ...extra }, i)
+const seats = () => load().p.map((_, j) => j)
+async function open(count, settings) {
+  await play('create')
+  for (let i = 1; i < count; i++) await play('join', null, i)
+  return play('start', { g: 7, settings })
+}
+// Skip the countdown.
+const unlock = () => patch({ voteDeadline: Date.now() + 5000 })
+const expire = () => patch({ voteDeadline: Date.now() - 1 })
+const exact = (j) => load().targets[j]
+async function warmUp() {
+  for (const i of seats())
+    for (let k = 0; k < 4; k++) await act(load().warmTasks[i][k], i, { k })
+}
+async function ready() {
+  for (const i of seats()) await act(true, i)
+}
+async function choose(k = 0) {
+  const r = load()
+  if (r.phase === 'choose') await act(k, r.captains[r.chooser])
+}
+async function pickDrillers() {
+  await choose()
+  for (const t of [0, 1]) {
+    const r = load()
+    const s = await play('poll', null, r.captains[t])
+    await act(s.choices[t][0], r.captains[t])
+  }
+}
+// Everyone on a silent crew freezes, and everyone else is perfect.
+async function job(silent) {
+  await pickDrillers()
+  assert.equal(load().phase, 'play')
+  unlock()
+  for (const i of seats()) if (load().team[i] !== silent) await act(exact(i), i)
+  if (silent != null) {
+    expire()
+    await play('poll')
+  }
+  assert.equal(load().phase, 'reveal')
+}
+
+// Crews, moles and what each phone may know.
+for (let n = 1; n < 4; n++) {
+  await play('create')
+  for (let i = 1; i < n; i++) await play('join', null, i)
+  assert((await raw('start', { g: 7 })).error)
+}
+const moleCounts = new Set()
+for (let k = 0; k < 24; k++) {
+  const n = 4 + (k % 4)
+  await open(n)
+  const { team, moles, sureMoles } = load()
+  const size = team.filter((t) => t === 0).length
+  assert(Math.abs(n - 2 * size) <= 1)
+  assert.equal(new Set(moles.map((j) => team[j])).size, moles.length)
+  assert.equal(sureMoles, n >= 6)
+  if (n >= 6) assert.equal(moles.length, 2)
+  else moleCounts.add(moles.length)
+}
+assert(moleCounts.size > 1, 'Small rooms cannot be sure of a mole')
+
+let s = await open(7)
+assert.equal(s.phase, 'warmup')
+assert(!('mole' in s), 'No role during the warm-up')
+for (const name of ['moles', 'targets', 'warmTasks', 'acts', 'jobNos'])
+  assert(!(name in s), name)
+assert.match((await raw('chat', { to: [1], body: 'x' })).error, /out loud/)
+await act(5, 0, { k: 2 })
+assert.equal(load().warm[0].length, 0, 'Warm-ups go in order')
+await warmUp()
+assert.equal(load().phase, 'role')
+assert(
+  load()
+    .warm.flat()
+    .every((w) => w.score === 100),
+)
+const { moles, team } = load()
+for (const i of seats())
+  assert.equal((await play('poll', null, i)).mole, moles.includes(i))
+assert(!('mole' in (await play('tv'))))
+await ready()
+
+// The captain decides, and only a legal choice counts.
+let r = load()
+assert.equal(r.phase, 'pick')
+assert.equal(r.job, 0)
+const [cap] = r.captains
+const mates = seats().filter((j) => team[j] === 0)
+await act(
+  mates[0],
+  mates.find((j) => j !== cap),
+)
+await act(team.indexOf(1), cap)
+await act('0', cap)
+assert.equal(load().drillers[0], null)
+await act(cap, cap)
+assert.equal(load().drillers[0], cap)
+await act(r.captains[1], r.captains[1])
+r = load()
+assert.equal(r.phase, 'play')
+await act(r.targets[0], 0)
+assert.deepEqual(load().acts, {}, 'Nobody answers during the countdown')
+for (const k of [2, 3]) {
+  patch({ k, phase: 'pick', drillers: [null, null] })
+  await act(cap, cap)
+  await act(r.captains[1], r.captains[1])
+  r = load()
+  for (const i of seats()) {
+    const own = await play('poll', null, i)
+    const text = String(r.targets[i])
+    assert.match(own.jobNo, /^\d{7}$/)
+    if (moles.includes(i)) assert(own.jobNo.endsWith(text))
+    assert(!JSON.stringify(await play('tv')).includes(own.jobNo))
+  }
+}
+// The Driller counts three times. Late, stale and silly answers do not count.
+unlock()
+r = load()
+for (const bad of [null, {}, 'abc', 7, '12345678']) await act(bad, cap)
+assert.deepEqual(load().acts, {})
+const wrong = r.targets[cap].replace(/^./, (d) => (d === '9' ? '1' : '9'))
+for (const i of seats()) await act(i === cap ? wrong : r.targets[i], i)
+await play('agent', { step: r.step, v: r.targets[cap] }, cap)
+r = load()
+assert.equal(r.phase, 'reveal')
+assert.equal(r.history[0].results[cap].score, 75)
+assert.deepEqual(r.history[0].gains, [
+  Math.round((75 * 3 + 100 * (mates.length - 1)) / (mates.length + 2)),
+  100,
+])
+await ready()
+assert(
+  !(await play('poll', null, load().captains[0])).choices[0].includes(cap),
+  'Nobody drills twice in a row',
+)
+
+// Two missed jobs mark a phone as away. It stops costing its crew anything.
+await job(1)
+await ready()
+await job(1)
+assert.equal(
+  (await play('poll')).idleSeats.length,
+  seats().length - mates.length,
+)
+for (const i of mates) await act(true, i)
+assert.equal(load().job, 3, 'Nobody waits for a dead phone')
+patch({ idle: seats().map(() => 0), depth: [300, 100] })
+await job()
+await ready()
+r = load()
+assert.equal(r.phase, 'choose')
+assert.equal(r.chooser, 1, 'The crew behind chooses')
+await act(2, r.captains[0])
+assert.equal(load().phase, 'choose')
+await job()
+await ready()
+await job()
+assert.deepEqual(load().history.at(-1).gains, [200, 200])
+assert.equal(load().history.length, 6)
+await ready()
+assert.equal(load().phase, 'accuse')
+
+// Payouts.
+async function verdict(depth, votes) {
+  patch({
+    depth,
+    phase: 'accuse',
+    end: false,
+    acts: {},
+    score: seats().map(() => 0),
+  })
+  patch({ voteDeadline: Date.now() + 5000, idle: seats().map(() => 0) })
+  for (const i of seats()) await act(votes(i), i)
+  const out = load()
+  assert(out.end)
+  assert.deepEqual(out.score, out.result.pay)
+  return out.result
+}
+const moleOf = (i) => moles.find((j) => team[j] === team[i])
+const loyalMate = (i) =>
+  seats().find((j) => team[j] === team[i] && j !== i && j !== moleOf(i))
+let result = await verdict([400, 300], (i) =>
+  i === moleOf(i) ? loyalMate(i) : moleOf(i),
+)
+assert.equal(result.winner, 0)
+assert.deepEqual([...result.caught].sort(), [...moles].sort())
+for (const i of seats())
+  assert.equal(
+    result.pay[i],
+    moles.includes(i) ? 0 : team[i] ? 2 : 5,
+    'Seat ' + i,
+  )
+result = await verdict([400, 300], loyalMate)
+assert.deepEqual(result.caught, [])
+assert.equal(result.pay[moles.find((j) => team[j] === 1)], 6)
+assert.equal(result.pay[moles.find((j) => team[j] === 0)], 0)
+const total = (t) =>
+  result.pay.reduce((sum, v, j) => sum + (team[j] === t ? v : 0), 0)
+assert.equal(total(0), 3 * (mates.length - 1), 'A wrong name moves one point')
+result = await verdict([300, 300], (i) =>
+  i === moleOf(i) ? loyalMate(i) : moleOf(i),
+)
+assert.equal(result.winner, -1)
+// No self votes, no rivals, and no "nobody" when a mole is certain.
+patch({ phase: 'accuse', end: false, acts: {} })
+for (const bad of [-1, 0, team.findIndex((t) => t !== team[0]), 99, '1', null])
+  await act(bad, 0)
+assert.deepEqual(load().acts, {})
+patch({ sureMoles: false, moles: [] })
+result = await verdict([0, 1], () => -1)
+assert(result.pay.every((v, j) => v === (team[j] ? 5 : 2)))
+const after = await play('next')
+assert.equal(after.phase, 'warmup')
+assert.equal(after.history.length, 0)
+assert.deepEqual(after.score, result.pay, 'Points carry over')
+
+// With nobody touching a phone, the clock alone reaches the end.
+await open(4)
+for (let k = 0; k < 40 && !load().end; k++) {
+  expire()
+  await play(k % 2 ? 'poll' : 'tv')
+}
+assert(load().end)
+console.log('Double Agent crews, secrets, scoring, payouts and timeouts passed')
+
+// Joining mid-game waits for the next warm-up. The waiting screen cannot
+// inspect a team, view a target or submit answers before the next deal.
+await open(4)
+const queued = await play('join', null, 4)
+assert(queued.waiting)
+for (const field of [
+  'tasks',
+  'jobNo',
+  'history',
+  'team',
+  'moles',
+  'warm',
+  'mole',
+  'idleSeats',
+  'target',
+  'mine',
+  'score',
+])
+  assert(!(field in queued), field)
+assert((await raw('agent', { step: 1, k: 0, v: 1 }, 4)).error)
+assert.equal(load().p.length, 4)
+assert.equal(load().warm.length, 4)
+assert.deepEqual((await play('poll')).away, [false, false, false, false, false])
+for (let k = 0; k < 40 && !load().end; k++) {
+  expire()
+  await play('tv')
+}
+assert.equal(load().history.length, 6)
+assert(load().end)
+assert.equal((await play('poll', null, 4)).waiting, true)
+await play('next')
+const newcomer = await play('poll', null, 4)
+assert.equal(newcomer.phase, 'warmup')
+assert.equal(newcomer.names.length, 5)
+assert.equal(newcomer.score[4], 0)
+assert.equal(newcomer.tasks.length, 4)
+assert.equal(newcomer.mole, undefined)
+assert(!newcomer.waiting)
+
+// Simulated phones with independent browser storage and clocks.
+const errors = []
+const vc = new VirtualConsole()
+for (const type of ['jsdomError', 'error'])
+  vc.on(type, (e) => {
+    console.log(e)
+    errors.push(e)
+  })
+const html = await (await worker.fetch(new Request('https://demo/'))).text()
+function phone(query = '') {
+  const { window: w } = new JSDOM(html, {
+    url: 'https://demo/' + query,
+    pretendToBeVisual: true,
+    runScripts: 'dangerously',
+    virtualConsole: vc,
+    beforeParse(w) {
+      w.fetch = (p, o) => worker.fetch(new Request('https://demo/', o), env)
+      w.matchMedia = () => ({ matches: false })
+      w.setInterval = () => {}
+      w.AbortSignal = AbortSignal
+      w.HTMLCanvasElement.prototype.getContext = () => null
+      w.HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
+      w.HTMLDialogElement.prototype.close = function () {
+        this.open = false
+        this.dispatchEvent(new w.Event('close'))
+      }
+    },
+  })
+  const $ = (q) => w.document.querySelector(q)
+  const wait = async () => {
+    await w.eval('queue')
+    await w.eval('queue')
+    assert.equal(errors.length, 0)
+  }
+  // Move this phone's clock without waiting for it.
+  const at = (ms) => {
+    w.eval(`gameNow = () => ${ms}`)
+    w.agentTick()
+  }
+  const tap = (text) => {
+    const b = [...w.document.querySelectorAll('button')].find(
+      (b) => b.textContent.includes(text) && !b.disabled,
+    )
+    assert(b, text + ' in ' + $('#app').textContent)
+    b.click()
+  }
+  const sync = async () => {
+    w.send(w.eval('display') ? 'tv' : 'poll', null, w.eval('r.code'))
+    await wait()
+  }
+  return { w, $, wait, at, tap, sync }
+}
+async function perform(p, begin) {
+  const { k, target } = p.w.eval('agentRun')
+  if (k === 0) {
+    p.at(begin + 650 * (target / 100))
+    p.$('.agentTrigger').click()
+  } else if (k === 1) {
+    p.at(begin + 10)
+    p.$('.agentTrigger').click()
+    p.at(begin + 10 + target * 1000)
+    p.$('.agentTrigger').click()
+  } else {
+    p.at(begin + 100)
+    if (k === 2)
+      assert.equal(
+        p.w.document.querySelectorAll('.agentDots circle').length,
+        target,
+      )
+    else assert.equal(p.$('.agentCode').textContent, target)
+    p.at(begin + 2300)
+    assert(!p.$('.agentDots') && !p.$('.agentCode'))
+    for (const d of String(target)) p.w.agentKey(d)
+    p.tap('OK')
+  }
+  await p.wait()
+}
+const direct = phone('?play=solo&game=agent')
+await direct.wait()
+assert.equal(direct.w.eval('r.g'), 7)
+assert(direct.$('.agentStage'))
+direct.w.close()
+const solo = phone('?play=solo')
+solo.$('.tile-7').click()
+await solo.wait()
+for (let k = 0; k < 4; k++) {
+  solo.at(1000)
+  solo.tap(k === 1 ? 'Ready' : 'Go')
+  await perform(solo, 1000)
+  if (k < 3) assert.match(solo.$('#app').textContent, /100 points/)
+}
+assert.equal(solo.w.eval('r.phase'), 'role')
+assert(!/Mole|Loyal/.test(solo.$('#app').textContent), 'The role starts hidden')
+solo.$('.agentCard').click()
+assert(solo.$('.agentRole'))
+solo.tap('I know my role')
+await solo.wait()
+const real = Date.now
+for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
+  const phase = solo.w.eval('r.phase')
+  if (phase === 'choose') solo.$('.agentList button').click()
+  else if (phase === 'pick') solo.$('button.crewRow:not(:disabled)').click()
+  else if (phase === 'reveal') {
+    assert.equal(solo.w.document.querySelectorAll('.reveal .crewRow').length, 7)
+    solo.$('.game .primary').click()
+  } else if (phase === 'accuse') solo.$('.agentList button').click()
+  else {
+    const begin = solo.w.eval(
+      'r.voteDeadline - (r.voteSeconds - r.agentLead) * 1000',
+    )
+    solo.at(begin - 2500)
+    assert.equal(solo.$('.agentCount').textContent, '3')
+    // The server clock has to agree that the countdown is over.
+    Date.now = () => begin + 50
+    await perform(solo, begin)
+    assert.equal(solo.w.eval('r.history.at(-1).results[0].score'), 100)
+    Date.now = real
+    continue
+  }
+  await solo.wait()
+}
+assert(solo.w.eval('r.end'))
+assert.equal(solo.w.document.querySelectorAll('.unmasked').length, 2)
+assert(solo.$('.finish .primary'))
+const suggested = solo.w.eval(
+  'r.history.filter(job => job.results[0].v!=null && job.gains[r.team[0]] < job.gains[1-r.team[0]]).length + Number(r.result.pay[0]<=0)',
+)
+solo.$('.finish .primary').click()
+await solo.wait()
+assert(solo.$('.drinkTotals'))
+assert.equal(solo.w.eval('r.playDrinks.sips'), suggested)
+solo.$('.finish .primary').click()
+await solo.wait()
+assert.equal(solo.w.eval('r.phase'), 'warmup')
+assert.equal(solo.w.eval('r.score[0]'), 0)
+
+// Four phones and a TV. Others finishing never redraws a job in progress.
+const party = Array.from({ length: 4 }, () => phone())
+const [host, ana] = party
+for (const [i, p] of party.entries()) {
+  p.w.localStorage.nick = ['<b>Al</b>', 'Ana', 'Ben', 'Cy'][i]
+  await p.w.send(i ? 'join' : 'create', null, host.w.eval('r?.code'))
+}
+await host.sync()
+host.$('.tile-7').click()
+assert(host.$('#driller') && host.$('#talkSeconds'))
+host.$('#applyRules').click()
+await host.wait()
+code = host.w.eval('r.code')
+const tv = phone('?tv=' + code)
+await tv.wait()
+await Promise.all(party.map((p) => p.sync()))
+assert(!host.$('#chat'))
+ana.at(1000)
+ana.tap('Go')
+const stage = ana.$('.agentStage')
+host.at(1000)
+host.tap('Go')
+await perform(host, 1000)
+await ana.sync()
+assert.equal(ana.$('.agentStage'), stage)
+for (const phase of ['role', 'pick', 'play', 'reveal']) {
+  expire()
+  await tv.sync()
+  await Promise.all(party.map((p) => p.sync()))
+  if (phase === 'pick') {
+    ana.tap('Check my role')
+    assert(ana.$('#modal .agentRole'))
+  }
+  assert.equal(host.w.eval('r.phase'), phase)
+  assert(!ana.$('#app').innerHTML.includes('<b>Al</b>'))
+  assert(!tv.$('.game button'))
+}
+assert(!ana.$('#modal').open, 'A job closes the role')
+for (let k = 0; k < 40 && !load().end; k++) {
+  expire()
+  await tv.sync()
+}
+await Promise.all(party.map((p) => p.sync()))
+assert(tv.$('.unmasked') && ana.$('.unmasked') && ana.$('#chat'))
+for (const p of [...party, tv, solo]) p.w.close()
+console.log(
+  'Double Agent phones played every job, kept roles hidden and finished',
+)
+process.exit(0)

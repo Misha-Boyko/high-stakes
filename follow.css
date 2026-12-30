@@ -1,36 +1,3 @@
-/* A short seventh cover keeps the existing six covers paired. */
-.grid {
-  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(38px, 0.6fr);
-}
-.grid .tile-6 {
-  --base: #223325;
-  --tint: #517926;
-  --tilt: -8deg;
-  --origin-x: 32%;
-  --origin-y: 50%;
-  grid-column: 1/-1;
-  flex-direction: row;
-  justify-content: center;
-  gap: clamp(8px, 1.8vw, 20px);
-  padding: 0 4px 2px;
-}
-.tile-6 svg {
-  position: static;
-  width: min(22%, 104px);
-  height: 100%;
-  max-height: none;
-}
-.tile-6 .tileText {
-  width: auto;
-}
-.tile-6 .tileText strong {
-  white-space: nowrap;
-  font-size: min(7.5cqw, 59cqh, 44px);
-  transform: rotate(-1deg) skew(-5deg);
-}
-.tile-6 small {
-  display: none;
-}
 header:has(+ .mode-6) h2 {
   font-size: clamp(18px, 5.6vw, 32px);
   line-height: 1;

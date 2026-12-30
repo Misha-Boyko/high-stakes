@@ -114,7 +114,7 @@ body:not(:has(.home)) .tableArt {
   height: min(58dvh, 62vw, 570px);
   min-height: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: clamp(14px, 2.35dvh, 22px) clamp(14px, 2vw, 24px);
   margin: 0 auto var(--space);
 }
@@ -122,6 +122,16 @@ body:not(:has(.home)) .tableArt {
   margin: 18px auto 9px;
 }
 /* A different ink and paper tint for each cover. */
+.tile-6 {
+  --base: #223325;
+  --tint: #517926;
+  --tilt: -8deg;
+}
+.tile-7 {
+  --base: #392338;
+  --tint: #a5574b;
+  --tilt: 4deg;
+}
 .tile-3 {
   --base: #103438;
   --tint: #16856d;
@@ -532,6 +542,37 @@ header:has(.homeShortcut) .icon:last-child {
   }
 }
 
+/* Size the title to its actual cover, including in the compact lobby. */
+@media (max-width: 650px) and (min-height: 511px) {
+  .grid .tile strong {
+    font-size: min(17cqw, 27cqh, 38px);
+    white-space: nowrap;
+  }
+  .grid .tile:is(.tile-1, .tile-5, .tile-7) strong {
+    font-size: min(14.8cqw, 26cqh, 32px);
+  }
+  .grid .tile.tile-6 strong {
+    font-size: min(12cqw, 25cqh, 29px);
+  }
+}
+@media (min-width: 651px), (max-height: 510px) {
+  .grid .tile .tileText strong {
+    font-size: min(11.2cqw, 30cqh, 52px);
+    text-wrap: balance;
+  }
+  .grid .tile.tile-5 strong {
+    font-size: min(9.2cqw, 30cqh, 46px);
+    white-space: nowrap;
+  }
+  .grid .tile.tile-6 strong {
+    font-size: min(9.8cqw, 30cqh, 46px);
+    text-wrap: wrap;
+  }
+  .grid .tile .tileText small {
+    font-size: min(3.3cqw, 13cqh, 13px);
+    margin-top: min(6cqh, 10px);
+  }
+}
 /* The same group is visible from the lobby, invite and game menu. */
 .partyStrip {
   width: 100%;

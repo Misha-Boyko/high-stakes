@@ -74,6 +74,26 @@ try {
   await Promise.all([alex.sync(), sam.sync()])
   const { target } = host.state()
   assert(Number.isInteger(target))
+  const label = alex.$('.needle output')
+  const ticks = Array.from(alex.w.document.querySelectorAll('.scaleTicks span'))
+  assert.deepEqual(
+    ticks.map((t) => t.textContent),
+    ['0', '25', '50', '75', '100'],
+  )
+  for (const tick of ticks) {
+    assert.equal(tick.style.left, tick.textContent + '%')
+    const style = alex.w.getComputedStyle(tick)
+    assert.equal(style.whiteSpace, 'nowrap')
+    assert.equal(style.width, 'max-content')
+  }
+  assert.equal(alex.w.getComputedStyle(label).whiteSpace, 'nowrap')
+  assert.equal(alex.w.getComputedStyle(label).width, '50px')
+  for (let value = 0; value <= 100; value++) {
+    alex.move(value)
+    assert.equal(alex.$('.needle output'), label)
+    assert.equal(label.textContent, String(value))
+    assert.equal(alex.$('.tuner').style.getPropertyValue('--spot'), value + '%')
+  }
   assert(host.$('.mode-5 .secretSpot'))
   for (const viewer of [host, tv]) assert(!viewer.$('#spot, .lockSpot'))
 
@@ -86,6 +106,8 @@ try {
   assert(!alex.$('.lockSpot:enabled'))
   await Promise.all([host.sync(), sam.sync(), tv.sync()])
   assert.equal(sam.$('#spot').value, '100')
+  assert.equal(sam.$('.needle output').textContent, '100')
+  assert.equal(sam.$('.lockSpot').textContent, 'Lock in 100')
   for (const viewer of [alex, sam, tv]) {
     assert(viewer.state().target == null)
     assert(!viewer.$('.secretSpot'))
@@ -101,6 +123,15 @@ try {
   for (const viewer of screens) {
     assert(viewer.$('.mode-5 .spotResults'))
     assert.equal(viewer.state().result.target, target)
+    const pin = viewer.$('.needle output')
+    assert.equal(pin.textContent, String(target))
+    assert.equal(viewer.w.getComputedStyle(pin).whiteSpace, 'nowrap')
+    const [speaker, a, b] = viewer.state().result.awards
+    assert.equal(speaker, (a + b) / 2)
+    assert.match(
+      viewer.$('.spotResults li:last-child').textContent,
+      /Clue · avg/,
+    )
     assert.deepEqual(Array.from(viewer.state().result.guesses), [null, 0, 100])
   }
 

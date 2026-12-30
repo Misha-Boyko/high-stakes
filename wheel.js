@@ -24,13 +24,13 @@ function clearLanding() {
   render()
 }
 function wheelMessage(item, late = false) {
-  if (/^Jackpot/.test(item)) return 'Jackpot! You win $400.'
+  if (/^Jackpot/.test(item)) return 'Jackpot! You win 4 points.'
   if (/^\+/.test(item)) return 'Win ' + item.slice(1) + '.'
   if (/^[−-]/.test(item)) return 'Lose ' + item.slice(1) + '.'
   if (item === 'Extra pass')
-    return late ? 'No more turns. Take $100 instead.' : 'Get one extra pass.'
+    return late ? 'No more turns. Take 1 point instead.' : 'Get one extra pass.'
   if (item === 'Swap scores with the next player')
-    return 'Trade balances with the next player.'
+    return 'Swap points with the next player.'
   if (item === 'Optional sip or water')
     return 'Take a sip of any drink, or skip it.'
   if (item === 'Lose a pass') return 'Lose your passes.'
@@ -54,20 +54,22 @@ function wheelOutcome(state, spin) {
       other === state.me && !state.sharedWheel ? 'you' : state.names[other]
     return wheelCopy(
       actor + ' landed on Swap',
-      'Traded balances with ' + who + '.',
+      'Swapped points with ' + who + '.',
     )
   }
   if (spin.s === 'Extra pass')
     return wheelCopy(
       actor + ' landed on +1 Pass',
       (spin.cashedIn ?? state.log[0]?.includes('cashed in'))
-        ? 'Last turn bonus · +$100'
+        ? 'Last turn bonus · +1 pt'
         : 'One more pass available.',
     )
+  if (spin.s === '−1 pt')
+    return wheelCopy(actor + ' · −1 pt', '1 sip · Optional')
   const jackpot = /^Jackpot/.test(spin.s)
   return wheelCopy(
     actor + ' landed on ' + (jackpot ? 'Jackpot' : spin.s),
-    (jackpot ? '+$400 · ' : '') + cash(state.score[seat]) + ' total',
+    (jackpot ? '+4 pts · ' : '') + pointCount(state.score[seat]) + ' total',
   )
 }
 function previewWedge(index) {
@@ -108,14 +110,14 @@ function wheel() {
           ' · ' +
           (8 - r.spinsLeft) +
           ' of 8'
-        : 'Balance'
+        : 'Points'
       : mine
         ? 'Your spin'
         : active + ' to spin'
   const amount =
     display || (online && landedSpin)
       ? ''
-      : ' · ' + cash(done ? high : r.score[r.me])
+      : ' · ' + pointCount(done ? high : r.score[r.me])
   const top = r.sharedWheel
     ? sharedWheelStatus(winners)
     : done || landedSpin
@@ -147,7 +149,7 @@ function wheel() {
     const tip = !passes
       ? ''
       : !affordable
-        ? 'Need ' + cash(r.passCost) + ' to pass.'
+        ? 'Need ' + pointCount(r.passCost) + ' to pass.'
         : r.practice
           ? 'Pass lets ' + r.names[1] + ' take the spin.'
           : passes + ' pass' + (passes === 1 ? '' : 'es') + ' left.'
@@ -155,20 +157,23 @@ function wheel() {
       ? wheelOutcome(r, r.spin)
       : r.lastPass
         ? wheelCopy(
-            r.lastPass.name + ' paid ' + cash(r.lastPass.cost) + ' to pass',
+            r.lastPass.name +
+              ' paid ' +
+              pointCount(r.lastPass.cost) +
+              ' to pass',
             'Your turn · Tap a slice to preview it.',
           )
         : wheelCopy(
             r.spinsLeft === 1
               ? 'Last spin!'
-              : r.spinsLeft + ' spins left · Highest balance wins',
+              : r.spinsLeft + ' spins left · Most points win',
             (tip ? tip + ' ' : '') + 'Tap a slice to preview it.',
           )
     controls =
       primary('Spin', act('spin')) +
       (passes
         ? btn(
-            'Pass · ' + cash(r.passCost),
+            'Pass · ' + pointCount(r.passCost),
             act('pass'),
             'wheelPass',
             !affordable,
@@ -184,11 +189,8 @@ function wheel() {
               (r.spinsLeft === 1 ? ' spin left' : ' spins left'),
             r.log[0],
           )
-        : wheelCopy(
-            'Highest balance wins',
-            'Eight spins. Dares refresh when hit.',
-          )
-    controls = `<small>${display ? r.spinsLeft + ' spins left' : 'Your balance · ' + cash(r.score[r.me])}</small>`
+        : wheelCopy('Most points win', 'Eight spins. Dares refresh when hit.')
+    controls = `<small>${display ? r.spinsLeft + ' spins left' : 'Your points · ' + pointCount(r.score[r.me])}</small>`
   }
   const items = landedSpin?.before ?? r.wheel
   return (
@@ -211,7 +213,7 @@ function sharedWheelStatus(winners) {
         ? landedSpin.name === name
         : !r.end && index === r.turn
       const caption = esc(name) + (active && !landedSpin ? '’s turn' : '')
-      return `<div${active ? ' class="takingSpin" aria-current="step"' : ''}><span>${caption}</span><b>${cash(r.score[index])}</b></div>`
+      return `<div${active ? ' class="takingSpin" aria-current="step"' : ''}><span>${caption}</span><b>${pointCount(r.score[index])}</b></div>`
     })
     .join('')
   const result =

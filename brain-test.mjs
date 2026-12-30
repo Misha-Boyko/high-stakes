@@ -94,7 +94,7 @@ for (const [i, word] of ['balls', 'MAN', 'man', 'm-an', 'flake'].entries())
   s = await play('answer', word, i + 1)
 assert(s.end)
 assert.deepEqual(sizes(s), [2, 3, 1])
-assert.deepEqual(s.score, [300, 300, 0, 0, 0, 0])
+assert.deepEqual(s.score, [1, 1, 0, 0, 0, 0])
 await play('chat', { to: [1], body: 'now we can talk' })
 
 // The leader settles disputes. Every correction starts from the old balances.
@@ -145,12 +145,12 @@ s = await play('answer', 'ball', 2)
 assert(s.end)
 assert.equal(s.answered, null)
 assert.deepEqual(s.result.missed, [2, 3, 4, 5])
-assert.deepEqual(s.score, [300, 300, 0, 0, 0, 0])
+assert.deepEqual(s.score, [1, 1, 0, 0, 0, 0])
 
 // A shared lead at the goal plays on. A single leader wins and resets.
 const nobody = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1']
 await play('next')
-patch({ base: { score: [1500, 1500, 0, 0, 0, 0], best: 0 } })
+patch({ base: { score: [5, 5, 0, 0, 0, 0], best: 0 } })
 s = await round(nobody)
 assert(!s.over && s.winner == null)
 await play('next')
@@ -168,10 +168,10 @@ assert.deepEqual(s.score, [0, 0, 0, 0, 0, 0])
 // The deck survives a trip through the lobby and refills when empty.
 const left = load().cueDeck.length
 await play('lobby')
-s = await play('start', { g: 4, settings: { writeSeconds: 45, goal: 2500 } })
+s = await play('start', { g: 4, settings: { writeSeconds: 45, goal: 8 } })
 assert.equal(load().cueDeck.length, left - 1)
 assert.equal(s.voteSeconds, 45)
-assert.equal(s.goal, 2500)
+assert.equal(s.goal, 8)
 await round(nobody)
 // Each pack refills by itself, and the host's choice of cues is respected.
 for (const [spice, size] of [

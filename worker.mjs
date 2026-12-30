@@ -1,13 +1,14 @@
 const rand = (n) => Math.floor(Math.random() * n),
   pick = (a) => a[rand(a.length)],
   indices = (a) => a.map((_, i) => i)
-const passCost = 50
+const passCost = 1
+const wheelStart = 1
 const wheelEffects = [
-  '+$200',
-  '−$100',
+  '+2 pts',
+  '−1 pt',
   'Swap scores with the next player',
   'Extra pass',
-  'Jackpot +$400',
+  'Jackpot +4 pts',
 ]
 const forfeits = [
   { label: 'SIP TAX', title: 'Sip Tax', text: 'Take three sips.' },
@@ -195,7 +196,7 @@ function groupAnswers(r) {
 // answers, or undo a merge, without paying anyone twice.
 function payAnswers(r) {
   const { groups } = r.result
-  for (const g of groups) g.pay = g.seats.length === 2 ? 300 : 0
+  for (const g of groups) g.pay = g.seats.length === 2 ? 1 : 0
   groups.sort((a, b) => b.pay - a.pay || b.seats.length - a.seats.length)
   r.over = false
   r.winner = null
@@ -274,13 +275,15 @@ function settleScale(r) {
     if (guess == null) return 0
     count++
     const distance = Math.abs(guess - target)
-    return distance <= 5 ? 3 : distance <= 15 ? 2 : distance <= 25 ? 1 : 0
+    return distance <= 3 ? 3 : 0
   })
   if (!count) return
   // The speaker earns the average of the submitted guesses. In a pair,
   // both players therefore earn the same points for the shared score.
-  awards[r.turn] = Math.round(awards.reduce((a, b) => a + b, 0) / count)
-  r.score = r.score.map((score, j) => score + awards[j])
+  awards[r.turn] = awards.reduce((a, b) => a + b, 0) / count
+  // Sixtieths represent every possible average of 1–6 guesses. Sum in
+  // those units so fractions accumulate without losing a point.
+  r.score = r.score.map((score, j) => Math.round((score + awards[j]) * 60) / 60)
   r.result = { target, guesses, awards }
   for (const j of indices(r.p)) {
     if (j !== r.turn)
@@ -292,7 +295,15 @@ function settleScale(r) {
           : 'Guessed ' + guesses[j] + ' · +' + awards[j],
       )
   }
-  recordTurn(r, r.turn, r.scale.join(' ↔ ') + ' · Target ' + target)
+  recordTurn(
+    r,
+    r.turn,
+    r.scale.join(' ↔ ') +
+      ' · Target ' +
+      target +
+      ' · Average +' +
+      Number(awards[r.turn].toFixed(2)),
+  )
   r.end = true
 }
 function guessScale(r, i, guess) {
@@ -310,7 +321,7 @@ function guessScale(r, i, guess) {
       if (j !== r.turn)
         r.guesses[j] = Math.max(
           0,
-          Math.min(100, r.scaleTarget + rand(36) - rand(36)),
+          Math.min(100, r.scaleTarget + rand(10) - rand(10)),
         )
   }
   if (r.guesses.every((n, j) => j === r.turn || n != null)) settleScale(r)
@@ -342,6 +353,7 @@ function lobbyState(r, imposterLobby) {
     code: r.code,
     used: r.used,
     deck: r.deck,
+    followDeck: r.followDeck,
     challengeDeck: r.challengeDeck,
     cueDeck: r.cueDeck,
     scaleDeck: r.scaleDeck,
@@ -388,6 +400,8 @@ function rulesFor(r, input = {}) {
       : 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
+    driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
+    talkSeconds: [10, 20, 40].includes(v.talkSeconds) ? v.talkSeconds : 20,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
       ? v.followSeconds
@@ -404,13 +418,16 @@ function rulesFor(r, input = {}) {
         ? 0
         : 1,
     brainShot: v.brainShot === true,
-    goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
+    goal: [3, 5, 8].includes(v.goal) ? v.goal : 5,
   }
 }
 function deal(r) {
   // Only a fresh deal can change who receives cards or how they are viewed.
   // The host can safely prepare different rules while this hand is in play.
   r.passPlay = r.rules.passPlay
+  const previous = new Map(
+    r.p.map((player, j) => [player.key || 'local:' + player.name, r.score[j]]),
+  )
   r.p = connected(r)
   if (r.practice) r.p = practiceSeats(r.p[0], r.passPlay ? r.rules.players : 7)
   else if (r.passPlay) {
@@ -420,7 +437,11 @@ function deal(r) {
       r.p.push({ name: 'Player ' + id, offline: true })
     }
   }
-  r.score = r.p.map(() => 0)
+  r.score = r.p.map(
+    (player) => previous.get(player.key || 'local:' + player.name) ?? 0,
+  )
+  for (const j of Object.keys(r.priorPrompts))
+    if (!r.p[j]) delete r.priorPrompts[j]
   r.turn = 0
   const pool = r.rules.categories
   let fresh = pool.filter((c) => words[c].some((w) => !r.used.includes(w)))
@@ -444,10 +465,17 @@ function deal(r) {
 // belonging to a live card, guess, message or payout moves in the process.
 function admitWaiting(r) {
   if (!r.waitlist?.length) return
+  const oldCount = connected(r).length
+  if (r.g === 0)
+    for (const j of indices(r.p).slice(oldCount)) delete r.priorPrompts[j]
   const wasPair = r.p.length === 2
   r.p = roster(r)
   delete r.waitlist
-  r.score = r.p.map((_, j) => r.score[j] ?? (r.g === 2 ? 500 : 0))
+  r.score = r.p.map((_, j) =>
+    r.g === 0 && j >= oldCount
+      ? 0
+      : (r.score[j] ?? (r.g === 2 ? wheelStart : 0)),
+  )
   if (r.g === 4 && r.coop) {
     // A pair counts matches together. Larger groups start with individual balances.
     delete r.coop
@@ -470,6 +498,9 @@ function start(r, g, settings = {}) {
   r.score = ids.map(() => 0)
   r.msg = []
 
+  r.priorPrompts = {}
+  r.firstRound = 1
+  r.finished = false
   if (g === 1) {
     r.drinks = {}
     r.over = false
@@ -483,7 +514,7 @@ function start(r, g, settings = {}) {
   }
   // Two people cannot compete to match each other, so they play as a team.
   if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
-  if (g === 2) r.score.fill(500)
+  if (g === 2) r.score.fill(wheelStart)
   next(r)
 }
 function next(r) {
@@ -509,12 +540,13 @@ function next(r) {
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
   if (r.g === 5) dealScale(r)
+  if (r.g === 7) setupAgent(r)
   if (r.g === 6) {
     r.turn = r.guide
     r.voteRounds = r.rules.followRounds
     r.voteSeconds = r.rules.followSeconds
     r.voteDeadline = Date.now() + r.voteSeconds * 1000
-    r.q = drawCard(r, 'deck', qs)[0].split('|')
+    r.q = drawCard(r, 'followDeck', qs)[0].split('|')
     if (r.practice) for (const j of ids.slice(1)) r.votes[j] = rand(2)
   }
   if (r.g == 1) {
@@ -530,6 +562,8 @@ function next(r) {
   if (r.g === 4) {
     if (r.over) {
       r.score.fill(0)
+      r.priorPrompts = {}
+      r.firstRound = r.round
       if (r.coop) r.coop = { matches: 0, streak: 0, misses: 0 }
     }
     r.over = false
@@ -546,6 +580,7 @@ function next(r) {
     if (r.practice) r.guesses = guesses
   }
   if (r.g == 2) {
+    r.wheelSips = ids.map(() => 0)
     r.spin = null
     r.lastPass = null
     r.spinsLeft = 8
@@ -629,6 +664,101 @@ function finishMajority(r) {
   r.completedRounds = r.end ? r.round : r.round - 1
   r.end = r.over = true
   r.voteDeadline = null
+}
+// Rooms open during the points rollout keep the board, turn and score order.
+function upgradePoints(r) {
+  r.priorPrompts = {}
+  if (r.g === 2) {
+    const names = {
+      '+$200': '+2 pts',
+      '−$100': '−1 pt',
+      'Jackpot +$400': 'Jackpot +4 pts',
+    }
+    const label = (item) => names[item] ?? item
+    if (r.wheel) r.wheel = r.wheel.map(label)
+    if (r.spin) {
+      r.spin.s = label(r.spin.s)
+      r.spin.before = r.spin.before?.map(label)
+    }
+    if (r.lastPass) r.lastPass.cost = passCost
+    r.score = r.score.map((n) => Math.round(n / 100))
+  }
+  if (r.g === 4 && !r.coop) {
+    const pairs = (score) => score.map((n) => Math.floor(n / 300))
+    r.score = pairs(r.score)
+    if (r.base) r.base.score = pairs(r.base.score)
+    for (const group of r.result?.groups ?? [])
+      group.pay = Number(group.seats.length === 2)
+    r.goal = rulesFor(r).goal
+  }
+}
+// Recompute the current round from its public outcome. Polling and correcting
+// word groups cannot count an instruction twice. Never infer consumption.
+function roundPrompts(r, j) {
+  let sips = 0,
+    shots = 0
+  const result = r.result
+  if (r.g === 2) sips = r.wheelSips?.[j] ?? 0
+  else if (r.end && result) {
+    if (r.g === 0 && result.side)
+      sips = +(result.spies.includes(j) !== (result.side === 'spies'))
+    if (r.g === 1) {
+      sips = +(result.w >= 0 && r.votes[j] != null && r.votes[j] !== result.w)
+      const offer = r.drinks[j]
+      if (offer?.round === r.round) {
+        if (offer.cost === 5) shots++
+        else sips++
+      }
+    }
+    if (r.g === 3) sips = +result.hits.includes(j)
+    if (r.g === 4) {
+      const group = result.groups.find((g) => g.seats.includes(j))
+      if (group && group.seats.length !== 2) {
+        if (r.brainShot) shots = 1
+        else sips = 1
+      }
+    }
+    if (r.g === 5)
+      sips = +(
+        (r.turn === j || result.guesses[j] != null) &&
+        result.awards[j] === 0
+      )
+    if (r.g === 7) sips = +(result.pay[j] <= 0)
+    if (r.g === 6 && result.pick != null && r.votes[j] != null)
+      sips = +(r.guide === j
+        ? !result.matches.length
+        : !result.matches.includes(j))
+  }
+  return { sips, shots }
+}
+function promptTotal(r, j) {
+  const now = roundPrompts(r, j)
+  const before = r.priorPrompts?.[j]
+  const jobs =
+    r.g === 7
+      ? r.history.reduce((total, job) => total + jobSips(r, job, j), 0)
+      : 0
+  return {
+    sips: (before?.sips ?? 0) + now.sips + jobs,
+    shots: (before?.shots ?? 0) + now.shots,
+  }
+}
+function tallyPoints(score) {
+  const points = score < 0 ? -2 * score : score
+  return { shots: Math.floor(points / 10), sips: Math.floor((points % 10) / 2) }
+}
+function scoreImposter(r, side) {
+  if (!r.end || r.g !== 0 || r.result.side || !['crew', 'spies'].includes(side))
+    return
+  r.result.side = side
+  for (const j of indices(r.p)) {
+    if (r.spies.includes(j) === (side === 'spies')) r.score[j]++
+  }
+  recordTurn(
+    r,
+    null,
+    (side === 'spies' ? 'Imposters' : 'Crew') + ' won · +1 pt each',
+  )
 }
 function sentDrinks(r, i) {
   const sent = []
@@ -736,12 +866,8 @@ function move(r, i, a, x) {
       r.passes[i]--
       r.score[i] -= passCost
       r.lastPass = { name, cost: passCost }
-      r.log.unshift(name + ' passed · −$' + passCost)
-      recordTurn(
-        r,
-        i,
-        'Passed to ' + r.p[(i + 1) % n].name + ' · −$' + passCost,
-      )
+      r.log.unshift(name + ' passed · −1 pt')
+      recordTurn(r, i, 'Passed to ' + r.p[(i + 1) % n].name + ' · −1 pt')
     } else if (a == 'spin') {
       const k = rand(r.wheel.length),
         before = r.wheel.slice(),
@@ -762,6 +888,18 @@ function move(r, i, a, x) {
       r.spinsLeft--
       const kind = r.wheelKinds[k]
       const penalty = kind === 'forfeit' && penaltyFor(s)
+      // Conditional challenges and partner choices happen out loud.
+      // Only count a fixed instruction for the spinner here.
+      const sips =
+        s === '−1 pt'
+          ? 1
+          : penalty?.label === 'SIP TAX'
+            ? 3
+            : penalty?.label === 'DOUBLE'
+              ? 2
+              : 0
+      r.wheelSips ??= ids.map(() => 0)
+      r.wheelSips[i] += sips
       let result = penalty ? penalty.title + ' · Optional · ' + s : s
       if (kind) r.wheel[k] = drawPrompt(r, kind)
       else if (s === 'Swap scores with the next player')
@@ -770,11 +908,10 @@ function move(r, i, a, x) {
         if (r.spinsLeft >= n) r.passes[i]++
         else {
           r.spin.cashedIn = true
-          r.score[i] += 100
-          result = 'Extra pass cashed in · +$100'
+          r.score[i] += 1
+          result = 'Extra pass cashed in · +1 pt'
         }
-      } else
-        r.score[i] += { '+$200': 200, '−$100': -100, 'Jackpot +$400': 400 }[s]
+      } else r.score[i] += { '+2 pts': 2, '−1 pt': -1, 'Jackpot +4 pts': 4 }[s]
       r.log.unshift(name + ' · ' + result)
       recordTurn(
         r,
@@ -931,6 +1068,7 @@ function view(r, i) {
     known,
     votes,
     deck,
+    followDeck,
     challengeDeck,
     penaltyDeck,
     wheelSpice,
@@ -939,6 +1077,8 @@ function view(r, i) {
     scaleTarget,
     answers,
     drinks,
+    priorPrompts,
+    wheelSips,
     guesses,
     base,
     used,
@@ -969,7 +1109,7 @@ function view(r, i) {
       if (r.contracts) s.target = curse[i]
     }
   }
-  if ([1, 2, 4, 6].includes(r.g)) s.serverTime = Date.now()
+  if ([1, 2, 4, 6, 7].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -977,20 +1117,26 @@ function view(r, i) {
     // Keep the card that actually landed attached to that spin.
     if (r.spin) s.spin = { ...r.spin, penalty: penaltyFor(r.spin.s) }
   }
+  if (r.g >= 0 && i >= 0 && r.end) {
+    s.roundDrinks = roundPrompts(r, s.me)
+    s.playDrinks = promptTotal(r, s.me)
+    if (r.finished || (r.g === 1 && r.over))
+      s.tally = tallyPoints(r.score[s.me])
+    if (r.sharedWheel || (r.g === 0 && r.passPlay && i === 0)) {
+      s.sharedTallies = indices(p).map((j) => ({
+        now: roundPrompts(r, j),
+        earlier: promptTotal(r, j),
+        tally: r.finished ? tallyPoints(r.score[j]) : undefined,
+      }))
+    }
+  }
   if (r.g === 1) {
     s.leaderboard = majorityRanks(r)
     s.score = r.score.map((v, j) => (j === i ? v : null))
     if (i >= 0) {
       const offer = drinks[i]
       if (offer && !offer.cleared) s.incomingDrink = offer
-      if (r.over) {
-        // Double the size of a deficit once, then use the same conversion.
-        const points = r.score[i] < 0 ? -2 * r.score[i] : r.score[i]
-        s.tally = {
-          shots: Math.floor(points / 10),
-          sips: Math.floor((points % 10) / 2),
-        }
-      } else if (r.end) {
+      if (!r.over && r.end) {
         s.sentDrinks = sentDrinks(r, i)
         s.sentDrink = s.sentDrinks[0] ?? null // Older clients show one receipt.
         if (s.sentDrink?.cost !== 5 && r.score[i] > 0)
@@ -999,6 +1145,7 @@ function view(r, i) {
     }
   }
   s.total = Object.keys(votes || {}).length
+  if (r.g === 7) agentView(r, i, s)
   if (r.g === 5) {
     if (r.end || i === r.turn) s.target = scaleTarget
     if (i >= 0) s.guess = guesses[i]
@@ -1033,6 +1180,9 @@ const actions = new Set([
   'reveal',
   'next',
   'finishMajority',
+  'scoreImposter',
+  'finishGame',
+  'replayGame',
   'replayMajority',
   'lobby',
   'vote',
@@ -1040,6 +1190,7 @@ const actions = new Set([
   'clearDrink',
   'answer',
   'guess',
+  'agent',
   'merge',
   'unmerge',
   'peek',
@@ -1129,7 +1280,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4, 5, 6].includes(x?.g))
+        if (![0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
@@ -1181,7 +1332,16 @@ export default {
         return fail('This test is private.')
       if (
         r.sharedWheel &&
-        (i !== 0 || !['poll', 'spin', 'pass', 'next', 'rules'].includes(a))
+        (i !== 0 ||
+          ![
+            'poll',
+            'spin',
+            'pass',
+            'next',
+            'rules',
+            'finishGame',
+            'replayGame',
+          ].includes(a))
       )
         return fail('This game is played on one phone.')
       if (r.solo && r.g !== 0)
@@ -1201,6 +1361,7 @@ export default {
         if (r.end) payMinority(r)
       }
       if (r.g === 1) r.voteRounds ??= rulesFor(r).voteRounds
+      if (r.g >= 0 && !r.priorPrompts) upgradePoints(r)
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
       if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
         // Older rooms keep the same positions, balances and turns.
@@ -1222,17 +1383,18 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        [1, 4, 6].includes(r.g) &&
+        [1, 4, 6, 7].includes(r.g) &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
-        if (r.g === 4) settleAnswers(r)
+        if (r.g === 7) agentAdvance(r)
+        else if (r.g === 4) settleAnswers(r)
         else if (r.g === 6) settleFollow(r)
         else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
-        if (['poll', 'tv', 'vote', 'answer'].includes(a))
+        if (['poll', 'tv', 'vote', 'answer', 'agent'].includes(a))
           return Response.json(view(r, a === 'tv' ? -1 : i))
         row.rev++
       }
@@ -1360,6 +1522,9 @@ export default {
           'reveal',
           'next',
           'finishMajority',
+          'scoreImposter',
+          'finishGame',
+          'replayGame',
           'replayMajority',
           'lobby',
           'merge',
@@ -1368,7 +1533,27 @@ export default {
         i !== 0
       )
         return fail('Only the party leader can do that.')
+      if (r.finished && !['replayGame', 'lobby', 'chat'].includes(a))
+        return Response.json(view(r, i))
       if (i == 0) {
+        if (a === 'finishGame' || a === 'replayGame') {
+          if (
+            r.g < 0 ||
+            r.g === 1 ||
+            !r.end ||
+            (r.g === 0 && !r.result.side) ||
+            session !== r.session ||
+            round !== r.round
+          )
+            return fail('Finish this round first.')
+          if (a === 'finishGame') {
+            r.finished = true
+            r.completedRounds = r.round - (r.firstRound ?? 1) + 1
+          } else if (r.finished) {
+            delete r.completedRounds
+            start(r, r.g)
+          }
+        }
         if (a === 'finishMajority' || a === 'replayMajority') {
           if (r.g !== 1 || session !== r.session || round !== r.round)
             return fail('This game has changed.')
@@ -1387,6 +1572,11 @@ export default {
           (i === r.turn || r.guesses[i] != null)
         )
           settleScale(r)
+        if (a === 'scoreImposter') {
+          if (session !== r.session || round !== r.round)
+            return fail('The round changed.')
+          scoreImposter(r, x)
+        }
         if (a === 'merge') mergeAnswers(r, x)
         if (a === 'unmerge' && r.g === 4 && r.end) {
           groupAnswers(r)
@@ -1427,7 +1617,7 @@ export default {
         if (
           a === 'start' &&
           r.g === -1 &&
-          [0, 1, 2, 3, 4, 5, 6].includes(x?.g)
+          [0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g)
         ) {
           const settings =
             x.g === 0
@@ -1443,6 +1633,8 @@ export default {
               )
             start(r, 0, settings)
           } else {
+            if (x.g === 7 && r.p.length < 4)
+              return fail('At least four players are needed.')
             if (r.p.length < (x.g === 1 ? 3 : 2))
               return fail(
                 x.g === 1
@@ -1457,6 +1649,9 @@ export default {
           else if (r.g === 1 && r.round >= r.voteRounds) {
             finishMajority(r)
           } else {
+            r.priorPrompts = Object.fromEntries(
+              indices(r.p).map((j) => [j, promptTotal(r, j)]),
+            )
             admitWaiting(r)
             if (r.g === 0) r.rules = rulesFor(r, imposterSettings(x))
             else if (x?.settings) r.rules = rulesFor(r, x.settings)
@@ -1471,6 +1666,7 @@ export default {
           }
         }
       }
+      if (a === 'agent') agentMove(r, i, x)
       if (
         a == 'chat' &&
         typeof x?.body == 'string' &&
@@ -1481,6 +1677,8 @@ export default {
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
         if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
+        if (r.g === 7 && !r.end)
+          return fail('Say it out loud. Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')
         let body = x.body.trim().slice(0, 220)

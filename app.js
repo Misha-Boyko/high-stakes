@@ -10,6 +10,7 @@ const names = [
     'Same Brain',
     'Wavelength',
     'Follow the Leader',
+    'Double Agent',
   ],
   colors = [
     '#bea3ff',
@@ -19,6 +20,7 @@ const names = [
     '#78ccff',
     '#ff9cc7',
     '#c6ed76',
+    '#ffc698',
   ],
   ink = '#100f1a',
   cream = '#fff1cf'
@@ -30,6 +32,7 @@ const modes = [
   'Read minds',
   'Tune in',
   'Guess their pick',
+  'Find the mole',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -45,9 +48,8 @@ let serverOffset = 0
 function gameNow() {
   return Date.now() + serverOffset
 }
-const cash = (n) => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US')
-const pointCount = (n) =>
-  (n < 0 ? '−' : '') + Math.abs(n) + (Math.abs(n) === 1 ? ' pt' : ' pts')
+const pointValue = (n) => (n < 0 ? '−' : '') + Number(Math.abs(n).toFixed(2))
+const pointCount = (n) => pointValue(n) + (Math.abs(n) === 1 ? ' pt' : ' pts')
 const esc = (s) =>
   String(s)
     .replaceAll('&', '&amp;')
@@ -98,10 +100,10 @@ function panel(title, content) {
   )
 }
 function grid() {
-  const order = [3, 0, 1, 2, 4, 5, 6]
+  const order = [3, 0, 1, 2, 4, 5, 6, 7]
   return (
     '<div class="grid">' +
-    (preferredGame < 0 || preferredGame === 6 || !r
+    (preferredGame < 0 || !r
       ? order
       : [preferredGame, ...order.filter((g) => g !== preferredGame)]
     )
@@ -110,12 +112,15 @@ function grid() {
           r &&
           r.names.length < 3 &&
           (g === 1 || (g === 0 && !r.rules?.passPlay))
-        const subtitle = needsThird
-          ? '3+ players'
-          : r && g === 0
-            ? 'Out loud'
-            : modes[g]
-        return `<button ${needsThird ? 'disabled' : ''} class="tile tile-${g}" style="--c:${colors[g]}" onclick="pickGame(${g})">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span></button>`
+        const needsFour = r && r.names.length < 4 && g === 7
+        const subtitle = needsFour
+          ? '4+ players'
+          : needsThird
+            ? '3+ players'
+            : r && g === 0
+              ? 'Out loud'
+              : modes[g]
+        return `<button ${needsThird || needsFour ? 'disabled' : ''} class="tile tile-${g}" style="--c:${colors[g]}" onclick="pickGame(${g})">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span></button>`
       })
       .join('') +
     '</div>'
@@ -172,6 +177,9 @@ function help(g, play = false) {
       (g === 3
         ? `<small>? Hidden · ✓ Clear · ${cartridge} Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>`
         : '') +
+      (g === 1
+        ? ''
+        : '<small class="pointRules">Drink prompts are optional. At the end, every 10 points counts as a shot, then every 2 left counts as a sip. Negative points count double.</small>') +
       (play
         ? primary('Play', 'launch(' + g + ')')
         : primary('Got it', 'closeM()')),
@@ -181,7 +189,7 @@ function header() {
   if (r.waiting)
     return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
-    r.g === 1 && r.over
+    (r.g === 1 && r.over) || r.finished
       ? 'Game over'
       : 'Round ' +
         r.round +
@@ -200,7 +208,8 @@ function header() {
       ? 'Two players'
       : `<button id="queueTag" class="${r.waitingNames?.length ? 'hasQueue' : ''}" aria-label="View players" onclick="playersPanel()">${queueLabel()}</button>`
   const subtitle = r.g < 0 ? '' : `<small>${room} · ${roundLabel}</small>`
-  const chat = !display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end)
+  const chat =
+    !display && !r.sharedWheel && r.g > 0 && (![4, 7].includes(r.g) || r.end)
   return `<header><div class="gameTools">${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}${logButton}</div>
     <div class="title"><h2>${label}</h2>${subtitle}</div>
     ${chat ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
@@ -222,11 +231,9 @@ function roomMenu() {
       : '') +
       (playing
         ? btn('How to play', 'help(r.g)') +
-          (r.g === 0
-            ? ''
-            : r.g === 1
-              ? btn('Leaderboard', 'showMajorityRanks()')
-              : btn('Scores', 'historyView()')) +
+          (r.g === 1
+            ? btn('Leaderboard', 'showMajorityRanks()')
+            : btn('Scores', 'historyView()')) +
           btn('Turn log', 'turnLog()')
         : '') +
       (host && canRevealSpot()
@@ -249,11 +256,16 @@ function roomMenu() {
         ? btn('Choose another game', "closeM();send('lobby')")
         : '') +
       btn('Sound ' + (sound ? 'on' : 'off'), 'toggle()') +
+      (canFinishGame()
+        ? btn('Finish game · Final tally', 'confirmTally()')
+        : '') +
       (playing && host && r.g === 1 && !r.over && (r.end || r.round > 1)
         ? btn('Finish game', 'confirmTally()')
         : playing && host && !r.sharedWheel && !r.practice
           ? btn(
-              r.g === 1 && r.over ? 'Back to lobby' : 'End game for everyone',
+              (r.g === 1 && r.over) || r.finished
+                ? 'Back to lobby'
+                : 'End without tally',
               "closeM();send('lobby')",
             )
           : '') +
@@ -325,6 +337,20 @@ function historyView() {
   panel(
     'Scores',
     scoreboard() +
+      (r.sharedTallies && !r.finished
+        ? r.sharedTallies
+            .map(
+              ({ now }, j) =>
+                `<small>${esc(r.names[j])} · ${drinkCount(now)} this round</small>`,
+            )
+            .join('')
+        : '') +
+      (r.end && r.playDrinks && !r.sharedTallies
+        ? `<small>Suggested during play · ${drinkCount(r.playDrinks)}</small>`
+        : '') +
+      (canFinishGame()
+        ? primary('Show final tally', "closeM();send('finishGame')")
+        : '') +
       (r.result?.contracts
         ?.map(
           (j, k) =>
@@ -348,7 +374,7 @@ function scoreboard() {
     ids
       .map(
         (j) =>
-          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${r.g === 2 || (r.g === 4 && !r.coop) ? cash(r.score[j]) : pointCount(r.score[j])}</b></div>`,
+          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${pointCount(r.score[j])}</b></div>`,
       )
       .join('') +
     '</div>'
@@ -379,6 +405,7 @@ function myAction(state) {
       (!state.voteDeadline || gameNow() < state.voteDeadline)
       ? 'vote'
       : ''
+  if (state.g === 7) return agentAction(state)
   if (state.g === 4)
     return state.answered == null && gameNow() < state.voteDeadline
       ? 'answer'
@@ -410,6 +437,7 @@ function updateTurn(old) {
     move: 'Your turn',
     clue: 'Give a clue out loud',
     guess: 'Guess the secret spot',
+    ...agentPrompts,
   }[action]
   $('#turnAnnounce').textContent = message
 }
@@ -424,7 +452,9 @@ function render() {
     ? waitingRoom()
     : r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow][r.g]()}${r.end ? finish() : ''}</section>`
+      : r.finished
+        ? endScreen()
+        : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow, agent][r.g]()}${r.end ? finish() : ''}</section>`
   app.innerHTML = header() + (ranked ? majorityTable(content) : content)
   if (ranked) refreshMajorityRanks()
   updateBadge()
@@ -432,16 +462,68 @@ function render() {
   refreshLog()
   if (retryCode) connectionStatus(true)
 }
+function canFinishGame() {
+  return (
+    r.g >= 0 &&
+    r.g !== 1 &&
+    !r.finished &&
+    r.end &&
+    !r.waiting &&
+    (r.me === 0 || r.sharedWheel) &&
+    (r.g !== 0 || r.result.side) &&
+    !landedSpin
+  )
+}
+function drinkCount({ sips, shots }) {
+  return (
+    [
+      shots && (shots === 1 ? '1 shot' : shots + ' shots'),
+      sips && (sips === 1 ? '1 sip' : sips + ' sips'),
+    ]
+      .filter(Boolean)
+      .join(' + ') || '0 sips'
+  )
+}
+function endScreen() {
+  const host = r.sharedWheel || r.me === 0
+  const actions = host
+    ? primary('Play again', act('replayGame')) +
+      (r.practice || r.sharedWheel
+        ? btn('All games', 'exitRoom()')
+        : btn('Lobby', act('lobby')))
+    : '<small>Waiting for the host</small>'
+  return `<section class="game gameTally">${finalTally()}${display ? '' : `<div class="finish">${actions}</div>`}</section>`
+}
 function finish() {
-  if ([5, 6].includes(r.g) && display) return ''
   if (r.g === 1) return majorityFinish()
   if (r.g === 2 && landedSpin) return ''
-  if (r.g === 0)
-    return r.me === 0
-      ? `<div class="finish">${primary('Deal again', act('next'))}${btn('Rules', "editRules(0,'next')")}</div>`
-      : '<small>Waiting for the party leader</small>'
-
-  return `<div class="finish">${r.sharedWheel || r.me === 0 ? primary(r.over ? 'Play again' : 'Next round', act('next')) : '<small>Waiting for the next round</small>'}${btn('Scores', 'historyView()')}</div>`
+  const host = r.sharedWheel || r.me === 0
+  if (display)
+    return [2, 3].includes(r.g)
+      ? '<div class="finish"><small>Check your phones</small></div>'
+      : ''
+  if (r.g === 0 && !r.result.side)
+    return host
+      ? `<div class="judgeSide"><b>Who won?</b><div class="row">${btn('Crew', act('scoreImposter', 'crew'))}${btn('Imposters', act('scoreImposter', 'spies'))}</div></div>
+      <div class="finish">${primary('Deal again', act('next'))}${btn('Rules', "editRules(0,'next')")}</div>`
+      : '<small>Waiting for the host to mark the winner</small>'
+  const final = r.over || r.g === 7
+  const next = host
+    ? final
+      ? primary('Final tally', act('finishGame'))
+      : primary(r.g === 0 ? 'Deal again' : 'Next round', act('next'))
+    : '<small>Waiting for the host</small>'
+  const count = r.sharedTallies ? 'Group scores' : drinkCount(r.roundDrinks)
+  const note = r.g === 2 ? 'Round' : 'Optional'
+  const total = r.sharedTallies
+    ? 'View tally'
+    : pointCount(r.score[r.me]) + ' ›'
+  const status = btn(
+    `<b>${count}</b><small>${r.sharedTallies ? '' : note + ' · '}${total}</small>`,
+    'historyView()',
+    'drinkResult',
+  )
+  return `<div class="finish">${next}${status}</div>`
 }
 function pairEntry() {
   panel(
@@ -546,7 +628,7 @@ const tips = [
   [
     'Check your card privately. Imposters get no word and may get a category hint.',
     'Go around the room. Say one clue out loud without saying the word.',
-    'Guess the Imposters together. The party leader reveals the answer.',
+    'Guess out loud. After the reveal, the host marks the winning side. Each winner earns 1 point.',
   ],
   [
     'Vote in secret. Gain 2 in the minority or lose 1 in the majority. Ties, unanimous votes and missed votes leave scores unchanged.',
@@ -554,9 +636,9 @@ const tips = [
     'At the end, count 1 shot per 10 points, then 1 sip per 2 left. Below zero counts double. For example, −6 and +12 both mean 1 shot and 1 sip. Drinks are optional.',
   ],
   [
-    'Tap a slice to preview it. Spin for free or use a pass and pay $50 in play money to skip.',
+    'Start with 1 point. Tap a slice to preview it. Spin for free or spend a pass and 1 point to skip.',
     'All eight slices stay. Land on a dare and it gets a new prompt for the next spin. Dares are optional.',
-    'Highest balance after eight spins wins. A pass earned on your last turn is worth $100 in play money.',
+    'Most points after eight spins wins. A last-turn pass earns 1 point.',
   ],
   [
     'Two chambers are loaded. Score a point for staying clear. With contracts on, score another if your target gets hit.',
@@ -565,18 +647,23 @@ const tips = [
   ],
   [
     'Fill in the blank and tap Lock it in before time runs out. Chat opens after the reveal.',
-    'Exactly two matching answers are safe and earn $300 each. Solo or 3+ get an optional drink prompt. Missed answers are neutral.',
+    'Exactly two matching answers are safe and earn 1 point each. Solo or 3+ get an optional drink prompt. Missed answers are neutral.',
     'Capitalization, periods and simple plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
   ],
   [
     'One person sees a secret spot between two extremes. Say an example that fits that spot, without saying the number.',
     'Everyone else drags to their best guess and locks it in. The target appears when everyone has guessed.',
-    'Within 5 earns 3 points, within 15 earns 2, and within 25 earns 1. The clue giver gets the rounded average. Two players share a score.',
+    'Guess within 3 on either side for 3 points. Farther guesses earn 0. The clue giver earns the average points of everyone who guessed. Missed guesses don’t count. Two players share a score.',
   ],
   [
     'One player leads the whole game. The host can choose a leader or let the game pick one.',
     'The leader secretly picks A or B. Everyone else guesses the leader’s choice. Your first tap locks it in.',
     'Each correct guess earns 1 point. The leader also earns 1 if anyone matches. If the leader misses the timer, nobody scores.',
+  ],
+  [
+    'Try four quick challenges, then check your secret role. Help your crew drill the farthest or quietly hold them back as the mole.',
+    'Play six jobs. The captain chooses a Driller whose score counts extra. The last job counts double.',
+    'Win 3 points for your crew or 1 for a tie. Identifying the mole earns 2. A false accusation costs 1. A mole who stays hidden and makes their crew lose earns 6.',
   ],
 ]
 
@@ -647,7 +734,7 @@ function gameState(s) {
   if (myAction(s) === 'vote') delete game.total
   if (myAction(s) === 'guess') delete game.total
   // Likewise, a rival locking in must not remount a half-written word.
-  if (myAction(s) === 'answer') {
+  if (s.g === 7 || myAction(s) === 'answer') {
     delete game.total
     delete game.locked
   }
@@ -758,11 +845,12 @@ async function request(payload) {
     if (
       modal.open &&
       ((newRound && ($('#drinkPicker') || $('.confirmKick'))) ||
+        (s.finished && !old?.finished) ||
         (s.g === 1 && s.over && !old?.over))
     )
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
-    if (s.g === 4 && newRound && messenger.open) chatClose()
+    if ([4, 7].includes(s.g) && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.
     const liveWheel = s.g === 2 && !s.waiting && !s.practice && !s.sharedWheel
     const watchSpin =
@@ -859,6 +947,7 @@ async function request(payload) {
   }
 }
 function tick() {
+  agentTick()
   updateVoteClock()
   if (!document.hidden) advanceWheel()
   if (pending || document.hidden) return
@@ -871,7 +960,7 @@ function tick() {
     return
   }
   if (
-    [1, 4, 6].includes(r?.g) &&
+    [1, 4, 6, 7].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline
@@ -880,7 +969,8 @@ function tick() {
     return
   }
   const waitingForSpin = r?.g === 2 && !r.end && !landedSpin && r.turn !== r.me
-  const interval = waitingForSpin ? 450 : 850
+  const interval =
+    waitingForSpin || (r?.g === 7 && !r.waiting && !r.end) ? 450 : 850
   if (r && !r.practice && !r.sharedWheel && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }
@@ -921,6 +1011,7 @@ const url = new URLSearchParams(location.search),
     'brain',
     'wavelength',
     'follow',
+    'agent',
   ].indexOf(soloTest ? url.get('game') : url.get('play'))
 home()
 if (url.has('tv')) {

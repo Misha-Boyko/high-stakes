@@ -90,14 +90,14 @@ function brainVerdict() {
       title,
       (winner === me ? 'You win!' : esc(r.names[winner]) + ' wins!') +
         ' · ' +
-        cash(r.score[winner]),
+        pointCount(r.score[winner]),
     ]
   if (Math.max(...r.score) >= r.goal)
     return [title, 'Tiebreaker · Play another round']
   if (display) return [title, 'Pairs are safe · Drinks are optional']
   return [
     title,
-    reason + (safe ? ' · +' + cash(mine.pay) : mine ? ' · Optional' : ''),
+    reason + (safe ? ' · +' + pointCount(mine.pay) : mine ? ' · Optional' : ''),
   ]
 }
 function brainReveal() {

@@ -61,7 +61,7 @@ function spectrum(value, editable) {
       ${dots}${pin}
       ${editable ? `<input id="spot" type="range" min="0" max="100" value="${value}" aria-label="Your guess from ${left} to ${right}" oninput="tuneSpot(this)">` : ''}
     </div>
-    <div class="scaleTicks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    <div class="scaleTicks" aria-hidden="true">${[0, 25, 50, 75, 100].map((n) => `<span style="left:${n}%">${n}</span>`).join('')}</div>
   </div>`
 }
 function spotResults() {
@@ -73,7 +73,7 @@ function spotResults() {
   order.sort((a, b) => distance(a) - distance(b))
   const row = (j) => {
     const speaker = j === r.turn
-    const label = speaker ? 'Clue giver' : (guesses[j] ?? 'Missed')
+    const label = speaker ? 'Clue · avg' : (guesses[j] ?? 'Missed')
     return `<li class="${j === r.me ? 'ownSpot' : ''}">
       <span>${j === r.me ? 'You' : esc(r.names[j])}</span>
       <b>${label}</b><span>+${pointCount(awards[j])}</span>
@@ -110,12 +110,12 @@ function wavelength() {
       ? 'Give a clue out loud'
       : `${name} gives the clue`
   const note = speaker
-    ? 'Give an example that fits this spot. Keep the number secret.'
+    ? 'Give an example. Keep the number secret.'
     : display
       ? 'Everyone else guesses on their phone.'
       : locked
         ? 'Guess locked. Waiting for the others.'
-        : 'Drag to where the clue belongs.'
+        : 'Guess within ±3 for 3 points.'
   return `<div class="waveIntro">
     <div class="waveRole${speaker ? ' secretSpot' : ''}">${speaker ? 'Only you see the target' : r.practice ? name + '’s clue' : display ? 'Listen up' : locked ? 'Locked in' : 'Your guess'}</div>
     <h3>${cue}</h3>
@@ -124,6 +124,6 @@ function wavelength() {
   <div class="waveFooter">
     <p>${note}</p>
     ${interactive ? btn('Lock in 50', 'lockSpot()', 'primary lockSpot') : ''}
-    ${r.practice ? '<small>Within 5 → 3 pts · 15 → 2 pts · 25 → 1 pt</small>' : `<small class="spotCount" role="status">${spotCount()}</small>`}
+    ${r.practice ? '<small>Within ±3 earns 3 pts</small>' : `<small>${speaker ? 'You earn the average score · ' : ''}<span class="spotCount" role="status">${spotCount()}</span></small>`}
   </div>`
 }

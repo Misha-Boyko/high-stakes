@@ -2,8 +2,7 @@ const allCategories = '__CATEGORY_LIST__'
 let openRole = false,
   handoff = ''
 function optionRow(label, id, values, current) {
-  const money = id === 'goal'
-  return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${money ? cash(n) : n}</option>`).join('')}</select></label>`
+  return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${n}</option>`).join('')}</select></label>`
 }
 // One setting covers every game with written prompts.
 function spiceRow(current = 1) {
@@ -228,9 +227,11 @@ function editRules(g, task = 'save') {
       ) +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
       spiceRow(options.spice)
+  } else if (g === 7) {
+    content = agentRules(options)
   } else if (g === 6) {
     content =
-      '<small>One leader for the whole game. Match their pick and you both earn a point.</small>' +
+      '<small>Majority Loses questions. Match the same leader’s pick for 1 point each.</small>' +
       (task === 'play'
         ? `<label class="bar rule">Leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
         : '') +
@@ -249,7 +250,7 @@ function editRules(g, task = 'save') {
       spiceRow(options.spice)
   } else if (g === 2) {
     content =
-      '<small>Highest balance after eight spins wins. Each pass costs $50 in play money. Humor changes Dare and Wild.</small>' +
+      '<small>Start with 1 point. Pass for 1 point. Most points after eight spins wins. A loss suggests 1 optional sip.</small>' +
       optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1) +
       spiceRow(task === 'duo' ? 0 : options.spice)
   } else if (g === 4) {
@@ -257,18 +258,13 @@ function editRules(g, task = 'save') {
     content =
       (pair
         ? '<small>Match to stay safe. Different words get an optional drink prompt. Three misses end the game.</small>'
-        : '<small>Pairs are safe and earn $300 each. Solo and 3+ drink. Drinks are optional.</small>') +
+        : '<small>Pairs are safe and earn 1 point each. Solo and 3+ get an optional sip.</small>') +
       `<label class="bar rule">Suggest a shot instead of a sip<input id="brainShot" type="checkbox" ${options.brainShot ? 'checked' : ''}></label>` +
       `<label class="bar rule">Writing time<select id="writeSeconds">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 10) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
       spiceRow(options.spice) +
       (pair
         ? ''
-        : optionRow(
-            'First to',
-            'goal',
-            [1000, 1500, 2500],
-            options.goal ?? 1500,
-          ))
+        : optionRow('Points to win', 'goal', [3, 5, 8], options.goal ?? 5))
   } else {
     content =
       (r.names.length === 2
@@ -458,7 +454,7 @@ function spy() {
   const amount = r.count + ' Imposter' + (r.count === 1 ? '' : 's')
   const who = esc(r.names[r.first])
   if (r.end) {
-    return `<div class="roleIcon">${art(0)}</div><small>${r.result.spies.length === 1 ? 'Imposter' : 'Imposters'}</small><h3>${r.result.spies.map((j) => esc(r.names[j])).join(' & ')}</h3><p>The word was <b>${esc(r.result.word)}</b>.</p>`
+    return `<div class="roleIcon">${art(0)}</div><small>${r.result.spies.length === 1 ? 'Imposter' : 'Imposters'}</small><h3>${r.result.spies.map((j) => esc(r.names[j])).join(' & ')}</h3><p>The word was <b>${esc(r.result.word)}</b>.</p>${r.result.side ? `<b class="sideWin">${r.result.side === 'spies' ? 'Imposters' : 'Crew'} won · +1 pt each</b>` : ''}`
   }
   const lead =
     host && (!local || done)

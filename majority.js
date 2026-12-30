@@ -88,8 +88,13 @@ function confirmTally() {
     'Finish game?',
     '<small>' +
       (r.end ? '' : 'The open vote won’t count. ') +
-      'Everyone will see their own final tally. No more points can be spent.</small>' +
-      primary('Show final tally', "closeM();send('finishMajority')") +
+      'Show the final shot and sip counts from the points earned. All drinks are optional.</small>' +
+      primary(
+        'Show final tally',
+        r.g === 1
+          ? "closeM();send('finishMajority')"
+          : "closeM();send('finishGame')",
+      ) +
       btn('Keep playing', 'closeM()'),
   )
 }
@@ -98,9 +103,18 @@ function finalTally() {
   const rounds =
     r.completedRounds + (r.completedRounds === 1 ? ' round' : ' rounds')
   const title = display ? 'Final tally' : 'Your final tally'
-  const head = `${art(1)}<h3>${title}</h3>`
+  const head = `${art(r.g)}<h3>${title}</h3>`
   if (display)
     return `<div class="finalTally">${head}<p>${rounds} played · Check your phones</p></div>`
+  if (r.sharedTallies) {
+    const rows = r.sharedTallies
+      .map(
+        ({ tally, earlier }, j) =>
+          `<li><span>${esc(r.names[j])} · ${pointCount(r.score[j])}<small>Earlier · ${drinkCount(earlier)}</small></span><b>${drinkCount(tally)}</b></li>`,
+      )
+      .join('')
+    return `<div class="finalTally sharedTally"><h3>Final tally</h3><ul>${rows}</ul><small>From points · All drinks optional</small></div>`
+  }
   const points = r.score[r.me]
   const count = (value, name) =>
     `<div><strong>${value}</strong> ${name}${value === 1 ? '' : 's'}</div>`
@@ -108,7 +122,8 @@ function finalTally() {
   return `<div class="finalTally" role="status">
     ${head}<p>${pointCount(points)} · ${rounds}</p>
     <div class="drinkTotals" role="group" aria-label="Optional drinks">${totals}</div>
-    <small>${points < 0 ? 'Below zero counts double · −5 per shot, −1 per sip' : points < 2 ? 'No drinks this time' : '10 per shot, then 2 per sip'}${points < 0 || points >= 2 ? '<br>Optional · Any drink' : ''}</small>
+    <small>${points < 0 ? 'Below zero counts double · −5 per shot, −1 per sip' : points < 2 ? 'No drinks this time' : '10 per shot, then 2 per sip'}<br>Optional · Any drink</small>
+    <small class="earlierDrinks">Earlier prompts · ${drinkCount(r.playDrinks)}</small>
   </div>`
 }
 
@@ -269,7 +284,10 @@ function majorityOutcome() {
         : 'No change'
     summary = `You picked ${voted ? 'B' : 'A'} · ${delta}`
   }
-  return `<div class="outcome" role="status"><h3>${verdict}</h3><p>${summary}</p></div>`
+  const prompt = display
+    ? ''
+    : ` · <b class="roundSip">${drinkCount(r.roundDrinks)}${r.roundDrinks.sips || r.roundDrinks.shots ? ' optional' : ''}</b>`
+  return `<div class="outcome" role="status"><h3>${verdict}</h3><p>${summary}${prompt}</p></div>`
 }
 
 function majority() {

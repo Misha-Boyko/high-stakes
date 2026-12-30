@@ -1454,3 +1454,138 @@ dialog > .bar + .stack {
   background: transparent;
   color: var(--soft);
 }
+/* Protect the game title, log and chat from each other on narrow screens. */
+@media (max-width: 420px) {
+  header:has(.turnLogButton) {
+    grid-template-columns: auto minmax(0, 1fr) 46px;
+    column-gap: 4px;
+  }
+  header:has(.turnLogButton) .title {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  header:has(.turnLogButton) .title h2 {
+    white-space: nowrap;
+    font-size: min(12cqw, 26px);
+    line-height: 1.08;
+  }
+  header:has(.turnLogButton) .title small {
+    display: block;
+    font-size: min(7.5cqw, 13px);
+    text-wrap: balance;
+  }
+  .finish button {
+    overflow-wrap: normal;
+    padding-inline: 10px;
+  }
+}
+
+/* Keep the optional count in the results row, clear of the playing surface. */
+.game .finish .drinkResult {
+  display: grid;
+  place-content: center;
+  padding: 4px 12px;
+  gap: 2px;
+  min-height: 46px;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 16px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.drinkResult small {
+  font-size: 12px;
+}
+.roundSip {
+  color: var(--signal);
+  white-space: nowrap;
+}
+.judgeSide .row {
+  margin: 6px auto 14px;
+}
+.judgeSide button {
+  flex: 1;
+  min-height: 42px;
+  padding-block: 9px;
+}
+.sideWin {
+  color: var(--accent);
+}
+.mode-0.ended h3 {
+  font-size: clamp(23px, 5.5dvh, 36px);
+}
+.mode-0.ended .roleIcon {
+  width: min(16dvh, 100px);
+}
+.gameTally {
+  --vote-ink: var(--ink);
+  --vote-red: #ff7365;
+  --vote-blue: #65afff;
+  display: grid;
+  align-content: center;
+  gap: clamp(6px, 1.5dvh, 18px);
+}
+.earlierDrinks {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.sharedTally ul {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-height: 55dvh;
+  overflow: auto;
+}
+.sharedTally li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sharedTally li b {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.sharedTally small {
+  display: block;
+  font-size: 13px;
+}
+@media (max-width: 365px), (max-height: 540px) {
+  .game .finish .drinkResult {
+    font-size: 14px;
+    padding: 4px 7px;
+    min-height: 40px;
+  }
+  .drinkResult small {
+    font-size: 11px;
+  }
+  .game .finish .primary {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 510px) {
+  .gameTally .finalTally svg,
+  .game.mode-0.ended .roleIcon {
+    display: none;
+  }
+  .gameTally .finalTally {
+    gap: 4px;
+  }
+  .gameTally .finish {
+    margin-top: 0;
+  }
+  .mode-0.ended p {
+    margin: 5px;
+  }
+  .gameTally .finalTally h3 {
+    font-size: 26px;
+  }
+  .gameTally .drinkTotals > div {
+    padding: 5px;
+  }
+}

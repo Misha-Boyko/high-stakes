@@ -62,7 +62,7 @@ assert.equal((await play('guess', 20)).total, 0)
 assert.equal((await play('reveal')).end, false)
 for (const invalid of [null, -1, 101, 2.5, '42', false, [34], {}])
   assert.equal((await play('guess', invalid, 1)).guess, null)
-const guesses = [5, 6, 15, 16, 25, 26].map((d) => offset(s.target, d))
+const guesses = [0, 2, 3, 4, 10, 26].map((d) => offset(s.target, d))
 await play('guess', guesses[0], 1)
 assert.equal((await play('guess', s.target, 1)).guess, guesses[0])
 assert.equal((await play('poll', null, 1)).guess, guesses[0])
@@ -76,14 +76,14 @@ assert((await request('reveal', null, 1)).error)
 assert.equal((await play('next')).round, 1)
 
 // Race the remaining phones and verify all six cutoff values. A speaker
-// average of 1.5 rounds up to 2. The final score cannot be paid twice.
+// average of 1.5 stays 1.5. The final score cannot be paid twice.
 await Promise.all(guesses.slice(1).map((n, j) => play('guess', n, j + 2)))
 const result = await play('tv')
 assert(result.end)
 assert.deepEqual(result.result, {
   target: s.target,
   guesses: [null, ...guesses],
-  awards: [2, 3, 2, 2, 1, 1, 0],
+  awards: [1.5, 3, 3, 3, 0, 0, 0],
 })
 assert.deepEqual(result.score, result.result.awards)
 assert.deepEqual((await play('reveal')).score, result.score)
@@ -105,8 +105,8 @@ assert.equal((await play('reveal')).end, false)
 await play('guess', offset(giver.target, 20))
 const partial = await play('reveal')
 assert(partial.end)
-assert.deepEqual(partial.result.awards, [1, 2, 3, 0, 0, 0, 0])
-assert.deepEqual(partial.score, [3, 5, 5, 2, 1, 1, 0])
+assert.deepEqual(partial.result.awards, [0, 1.5, 3, 0, 0, 0, 0])
+assert.deepEqual(partial.score, [1.5, 4.5, 6, 3, 0, 0, 0])
 assert.deepEqual(partial.result.guesses.slice(3), [null, null, null, null])
 
 // Two players share points and can lock either endpoint.
