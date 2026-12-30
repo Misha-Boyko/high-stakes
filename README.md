@@ -24,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-Open [the lobby](http://127.0.0.1:5173/) or [try all five games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
 
 [Try Wavelength solo](http://127.0.0.1:5173/?play=solo&game=wavelength). This High Stakes variant includes 100 original scales in `wavelength.json`. In solo play you get a written clue. In a room, the clue giver rotates each round and says an example that fits their target without naming the number. Each other player drags the slider and locks in one guess. The target and guesses appear together once everyone has locked in.
 
