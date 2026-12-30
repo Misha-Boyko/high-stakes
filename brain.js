@@ -27,9 +27,16 @@ function fitBrainForm() {
 window.visualViewport?.addEventListener('resize', fitBrainForm)
 window.visualViewport?.addEventListener('scroll', fitBrainForm)
 
+function mindLink() {
+  const mindWaves = 'M-9-27Q-32 0-9 27M-31-13Q-42 0-31 13'
+  const waves = `<path class="pulse" d="${mindWaves}"/>`
+  return `<svg class="mindLink" viewBox="-58 -34 116 68" aria-hidden="true" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="6">
+    ${waves}<g transform="scale(-1 1)">${waves}</g>
+  </svg>`
+}
 function cueCard() {
   const [before, after] = r.cue.split('_').map((s) => esc(s.trim()))
-  return `<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
+  return `<h3 class="cue" aria-label="${before} blank ${after}">${r.end ? '' : mindLink()}${before} <i></i> ${after}</h3>`
 }
 function brainHeader() {
   if (r.end) return ''
@@ -112,7 +119,8 @@ function brainReveal() {
         : g.pay
           ? '+' + cash(g.pay)
           : '$0'
-      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${g.words.map(esc).join(' / ')}</strong><small>${who.join(', ')}</small></span><b>${pay}</b></${tag}>`
+      const link = g.seats.length === 2 ? mindLink() : ''
+      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${g.words.map(esc).join(' / ')}</strong><small>${who.join(', ')}</small></span><b>${link}${pay}</b></${tag}>`
     })
     .join('')
   const none = missed.length
