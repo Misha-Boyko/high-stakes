@@ -22,6 +22,8 @@ function imposterEntry() {
     `<small>Join on your own phones. Everyone gets a private card and says their clue out loud.</small>
     <form class="stack" id="hostImposter" onsubmit="event.preventDefault();enter(false, true)">
       <input id="nick" aria-label="Nickname" required maxlength="15" placeholder="Your nickname" value="${esc(localStorage.nick || '')}">
+      ${soundRow()}
+      <small id="entryError" class="formError" role="status"></small>
       <button class="primary">Host a room</button>
     </form>` + btn('Join with a code', 'entry(true)'),
   )
@@ -34,9 +36,7 @@ function imposterLobby() {
   const line = shared
     ? 'Pass & Play · ' + r.rules.players + ' players'
     : r.humans + ' of 7 joined'
-  const list = r.names
-    .map((name, i) => `<span>${esc(name)}${i === r.me ? ' (you)' : ''}</span>`)
-    .join('')
+  const list = playerTags()
   const action = ready
     ? primary('Deal cards', 'launch(0,r.rules)')
     : primary('Invite players', 'invite()')

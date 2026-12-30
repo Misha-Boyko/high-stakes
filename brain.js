@@ -19,7 +19,10 @@ function rescueWord() {
 }
 function cueCard() {
   const [before, after] = r.cue.split('_').map((s) => esc(s.trim()))
-  return `<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
+  const face = r.end
+    ? ''
+    : `<div class="cueArt" aria-hidden="true">${art(4)}</div>`
+  return `${face}<h3 class="cue" aria-label="${before} blank ${after}">${before} <i></i> ${after}</h3>`
 }
 function brainHeader() {
   if (r.end) return ''
@@ -77,6 +80,21 @@ function brainVerdict() {
     '+' + cash(mine.pay) + total,
   ]
 }
+// Read the answer back as a phrase. Skip the cue if the player wrote it too.
+function phrase(words) {
+  const [before, after] = r.cue.split('_').map((s) => s.trim())
+  const given = (before || after).toLowerCase()
+  const typed = words.map((word) => {
+    const low = word.toLowerCase()
+    if (word.length <= given.length + 1) return word
+    if (before && low.startsWith(given)) return word.slice(given.length).trim()
+    if (after && low.endsWith(given)) return word.slice(0, -given.length).trim()
+    return word
+  })
+  const cue = `<span>${esc(before || after)}</span>`
+  const answer = [...new Set(typed)].map(esc).join(' / ')
+  return before ? cue + ' ' + answer : answer + ' ' + cue
+}
 function brainReveal() {
   const { groups, missed, merged } = r.result
   const canMerge = !display && r.me === 0 && groups.length > 1
@@ -102,7 +120,7 @@ function brainReveal() {
         : g.pay
           ? '+' + cash(g.pay)
           : '$0'
-      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${g.words.map(esc).join(' / ')}</strong><small>${who.join(', ')}</small></span><b>${pay}</b></${tag}>`
+      return `<${tag} class="${cls}" style="--row:${k}" ${canMerge ? `data-seat="${g.seats[0]}" aria-pressed="false" onclick="pickMerge(${g.seats[0]})"` : ''}><span><strong>${phrase(g.words)}</strong><small>${who.join(', ')}</small></span><b>${pay}</b></${tag}>`
     })
     .join('')
   const none = missed.length

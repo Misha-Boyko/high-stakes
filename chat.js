@@ -61,7 +61,7 @@ function digest(changed) {
 function avatar(id) {
   let list = members(id),
     j = list[0]
-  return `<span class="avatar" style="--av:${[...colors, '#abcdff', '#efaeda', '#c4f290'][j]}">${list.length === 1 ? esc([...r.names[j]][0].toUpperCase()) : icon('M8 12a4 4 0 1 1 .1 0M1 21c0-9 14-9 14 0M15 5a4 4 0 0 1 0 7M17 15q5 1 5 6')}</span>`
+  return `<span class="avatar" style="--av:${playerColor(j)}">${list.length === 1 ? esc([...r.names[j]][0].toUpperCase()) : icon('M8 12a4 4 0 1 1 .1 0M1 21c0-9 14-9 14 0M15 5a4 4 0 0 1 0 7M17 15q5 1 5 6')}</span>`
 }
 // Keep the composer inside the *visible* area as iOS pans for its keyboard.
 // Neither visiting nor sending to a thread should trigger keyboard focus.

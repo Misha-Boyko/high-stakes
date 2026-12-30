@@ -234,3 +234,86 @@
     font-size: 14px;
   }
 }
+
+/* Big questions while voting. Big counts once the votes are in. */
+.game.mode-1 .duel button {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 14px 12px;
+  border-radius: 22px;
+  box-shadow: inset 0 -6px #16132229;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.game.mode-1 .duel.roomy button {
+  font-size: 21px;
+}
+.game.mode-1 .duel.dense button {
+  font-size: 16px;
+}
+.mode-1 .duel button span {
+  align-self: center;
+  text-wrap: balance;
+}
+.mode-1 .duel em {
+  font:
+    64px/0.9 Big,
+    sans-serif;
+}
+.mode-1 .duel em small {
+  display: block;
+  margin-top: 4px;
+  color: inherit;
+  font:
+    bold 14px/1 DM,
+    sans-serif;
+}
+.game.mode-1.ended .duel button {
+  font-size: 16px;
+}
+.game.mode-1.ended .duel .won {
+  opacity: 1;
+  box-shadow:
+    inset 0 -6px #16132229,
+    0 0 34px color-mix(in srgb, var(--paper) 38%, transparent);
+}
+@media (max-width: 370px), (max-height: 680px) {
+  .game.mode-1 .duel button,
+  .game.mode-1.ended .duel button {
+    padding: 10px 8px 12px;
+    font-size: 15px;
+  }
+  .game.mode-1 .duel.roomy button {
+    font-size: 18px;
+  }
+  .game.mode-1.ended .duel.roomy button {
+    font-size: 16px;
+  }
+  .game.mode-1 .duel.dense button {
+    font-size: 14px;
+  }
+  .mode-1 .duel em {
+    font-size: 40px;
+  }
+}
+@media (max-height: 540px) {
+  .game.mode-1 .duel button,
+  .game.mode-1 .duel.roomy button,
+  .game.mode-1.ended .duel.roomy button {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+  .mode-1 .duel strong {
+    align-self: center;
+  }
+}
+.tv .game.mode-1 .duel em {
+  font-size: 13vh;
+}
+.tv .game.mode-1 .duel em small {
+  font-size: 2.6vh;
+}
+.tv .game.mode-1.ended .duel button {
+  font-size: 3.6vh;
+}

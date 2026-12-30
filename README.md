@@ -14,6 +14,8 @@ Five browser party games for up to seven people. Host a room, share the QR code 
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
 | Same Brain     | 2–7     | Fill in the blank and match exactly one other person for the biggest payout. Two players work as a team. The first to the goal wins.       |
 
+In the lobby, guests tap a game to vote for it and the host picks. Open the room menu and choose **Invite or open TV** to put the room code, the game and the standings on a big screen.
+
 ## Run locally
 
 Use Node.js 24.15 or newer in the 24.x line and npm.

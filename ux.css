@@ -1,0 +1,652 @@
+/* Six equal tiles: two columns on a phone, three on anything wider. */
+.home .grid,
+.lobby .grid {
+  grid-auto-rows: 1fr;
+}
+.grid .tile {
+  height: clamp(84px, 17.5dvh, 160px);
+}
+.tile-4 {
+  --tilt: 4deg;
+}
+.tile-5 {
+  --tilt: -7deg;
+}
+.tile .tileText small {
+  font-size: 12px;
+}
+.lobby .tile .tileText small {
+  display: none;
+}
+.lobby .tile {
+  height: clamp(74px, 13.5dvh, 130px);
+}
+.tile.wished {
+  outline: 4px solid var(--paper);
+  outline-offset: -4px;
+}
+.wishes {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+}
+.wishes i {
+  width: 25px;
+  margin-left: -7px;
+  border: 2px solid #191822;
+  border-radius: 50%;
+  background: var(--av);
+  color: #191822;
+  font: 700 12px/21px DM;
+}
+@media (min-width: 650px) {
+  .home .grid,
+  .lobby .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .grid .tile {
+    padding-left: 16px;
+  }
+  .grid .tile strong {
+    font-size: 31px;
+  }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .home .grid .tile {
+    height: 28dvh;
+  }
+  .lobby .grid .tile {
+    height: 56px;
+  }
+  .grid .tile strong {
+    font-size: 22px;
+  }
+}
+
+#toast {
+  top: calc(8px + env(safe-area-inset-top));
+  z-index: 60;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--soft);
+}
+.field input {
+  color: var(--paper);
+  font-size: 17px;
+}
+#code {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.formError {
+  color: #ff9d97;
+}
+.formError:empty {
+  display: none;
+}
+.soundRow {
+  min-height: 44px;
+}
+button.danger {
+  background: #43242c;
+  color: #ffaaa4;
+}
+#messenger .liveTurn {
+  min-height: 44px;
+}
+
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 6px;
+  margin: 12px 0;
+}
+.player {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: 82px;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--av);
+  color: #191822;
+  font: 28px/1 Big;
+  box-shadow: 0 4px 0 #0005;
+}
+.player b {
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player small {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.lobby > .row {
+  margin-bottom: 8px;
+}
+.joinCard {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 14px auto;
+}
+.joinCard #qr {
+  width: min(62vw, 34dvh, 260px);
+  line-height: 0;
+}
+.joinCard #qr svg {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+.roomCode {
+  display: block;
+  color: var(--lime);
+  font-size: 52px;
+  letter-spacing: 0.06em;
+}
+
+/* The main action sits within thumb reach and never moves the board. */
+.dock {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  width: min(100%, 510px);
+  margin: 6px auto 0;
+}
+.dock .finish {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+}
+.game.mode-1 {
+  grid-template-rows: 40px var(--card-height) 70px;
+}
+.ranks {
+  position: relative;
+  display: flex;
+  justify-content: safe center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.ranks li,
+.board li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ranks li {
+  flex: none;
+  padding: 5px 10px 5px 5px;
+  border-radius: 20px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.ranks .own {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ranks b,
+.board b {
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--av);
+  color: #191822;
+}
+.ranks i,
+.board i {
+  color: var(--soft);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--lime);
+  font-style: normal;
+}
+.down {
+  color: #ff9d97;
+  font-style: normal;
+}
+.reactions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.reactions button {
+  width: 50px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  font-size: 22px;
+}
+.fxEmoji {
+  bottom: 9%;
+  font-size: 44px;
+  line-height: 1;
+}
+.fxEmoji small {
+  display: block;
+  margin-top: 4px;
+  color: #fff9ec;
+  font-size: 13px;
+  text-shadow: 0 1px 4px #000;
+}
+#brief {
+  position: fixed;
+  z-index: 20;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 480px;
+  margin: auto;
+  padding: 10px 8px 10px 18px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: #191822;
+  text-align: left;
+  box-shadow: 0 10px 34px #000a;
+}
+#brief .icon {
+  flex: none;
+}
+#brief small {
+  display: block;
+  color: #5b5668;
+}
+
+.voteTimer.hurry b {
+  color: #ff7a71 !important;
+}
+.voteTimer.hurry .timeTrack i {
+  background: #ff5f56 !important;
+}
+/* Short names keep their money beside them. Long ones get a second line. */
+.cylinder .seat > span {
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 5px;
+  border-radius: 11px;
+  max-width: 128%;
+  line-height: 1.15;
+}
+.seat span em {
+  max-width: 100%;
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+}
+.seat span i {
+  font-style: normal;
+}
+.mode-3.ended .legend {
+  display: none;
+}
+.brainRow strong span {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player.joined .face {
+    animation: popIn 420ms cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  }
+  .hurry b {
+    animation: hurry 1s ease-out 5;
+  }
+  #brief {
+    animation: popIn 260ms ease-out both;
+  }
+  @keyframes popIn {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+  @keyframes hurry {
+    from {
+      transform: scale(1.3);
+    }
+  }
+}
+@media (orientation: portrait), (min-height: 571px) {
+  .game.mode-2:has(.spinWheel) {
+    --wheel-size: min(100%, 390px, 47dvh, calc(100dvh - 398px));
+  }
+  .mode-3 .chamber {
+    width: min(100%, 405px, 44dvh);
+  }
+  .mode-3.ended .chamber {
+    width: min(100%, 405px, 41dvh);
+  }
+}
+@media (max-height: 700px) {
+  .ended + .dock .reactions {
+    display: none;
+  }
+  .face {
+    width: 40px;
+    font-size: 22px;
+  }
+  .players {
+    gap: 6px 4px;
+    margin: 6px 0;
+  }
+  .player {
+    width: 76px;
+  }
+  .player b {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  .lobby .player small {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .game.mode-1 {
+    grid-template-rows: 32px var(--card-height) 54px;
+  }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .game.mode-1 {
+    --card-height: min(40dvh, calc(100dvh - 206px));
+    grid-template-rows: 30px var(--card-height) 28px;
+  }
+  .mode-3.ended .chamber {
+    width: min(100%, 66dvh);
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .reactions,
+  .ranks {
+    display: none;
+  }
+  .dock .finish {
+    min-height: 44px;
+  }
+  .lobby .player small,
+  .lobby h3 {
+    display: none;
+  }
+  .face {
+    width: 32px;
+    font-size: 18px;
+  }
+  .joinCard {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+  }
+}
+
+/* The TV fills the screen and is read from across the room. */
+.tv main {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  gap: 1vh 3vw;
+  max-width: none;
+  padding: 2vh 3vw;
+}
+.tv header {
+  grid-column: 1 / -1;
+  max-width: none;
+  padding: 0;
+}
+.tv header button {
+  visibility: hidden;
+}
+.tv header h2 {
+  font-size: 6.5vh;
+}
+.tv header small,
+.tv .dock small {
+  font-size: 2.6vh;
+}
+.tv .game {
+  width: 100%;
+  font-size: 3.2vh;
+}
+.tv .dock {
+  grid-row: 3;
+  grid-column: 1;
+  width: 100%;
+}
+.tv main:not(:has(.board)) > :is(.game, .dock) {
+  grid-column: 1 / -1;
+}
+.tv .board {
+  grid-row: 2 / 4;
+  grid-column: 2;
+  width: 27vw;
+  align-self: center;
+  padding: 2.4vh 1.6vw;
+  border-radius: 24px;
+  background: var(--panel);
+}
+.tv .board h3 {
+  color: var(--accent);
+  font-size: 4.5vh;
+}
+.tv .board ol {
+  display: grid;
+  gap: 1.6vh;
+  margin: 2vh 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 3vh;
+}
+.tv .board span {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.tv .turn,
+.tv .now {
+  min-height: 6vh;
+  font-size: 3.6vh;
+}
+.tv .game .voteStatus {
+  grid-template-columns: 1fr 1fr;
+  width: 60vh;
+}
+.tv .game .voteState,
+.tv .game .voteTimer,
+.tv .game .voteTimer b,
+.tv .game .voteSplit {
+  font-size: 3.4vh;
+}
+.tv .game .voteSplit {
+  width: 80%;
+}
+.tv .game.mode-1 {
+  --card-height: 46vh;
+  grid-template-rows: 8vh var(--card-height) 17vh;
+  margin-block: auto;
+}
+.tv .game.mode-1 .duel button {
+  font-size: 4.6vh;
+  line-height: 1.2;
+}
+.tv .game.mode-1:not(.ended) .duel button {
+  opacity: 1;
+}
+.tv .game.mode-1 .duel strong {
+  font-size: 9vh;
+}
+.tv .game .voteHelp small,
+.tv .game .outcome p,
+.tv .game p,
+.tv .game small {
+  font-size: 3vh;
+}
+.tv .game .outcome h3 {
+  font-size: 8vh;
+}
+.tv .game.mode-2:has(.spinWheel) {
+  --wheel-size: 55vh;
+  margin-block: auto;
+}
+.tv .mode-2 .wheelInfo {
+  height: 14vh;
+  max-width: none;
+}
+.tv .mode-2 .wheelInfo b {
+  font-size: 3.6vh;
+}
+.tv .mode-2 .wheelInfo span {
+  font-size: 3.6vh;
+}
+.tv .mode-3 .chamber {
+  width: 60vh;
+}
+.tv .mode-3 .seat {
+  --seatSize: 8.4vh;
+}
+.tv .mode-3 .seat b {
+  font-size: 4vh;
+}
+.tv .mode-3 .seat span {
+  font-size: 2.5vh;
+}
+.tv .mode-3 .hub {
+  font-size: 4.6vh;
+}
+.tv .mode-3 .hub small {
+  font-size: 2vh;
+}
+.tv .mode-3 .legend {
+  margin: 1vh auto 0;
+  font-size: 2.4vh;
+}
+.tv .mode-3 .status {
+  max-width: none;
+  min-height: 0;
+  margin: 0 auto 1vh;
+}
+.tv .mode-4 .cue {
+  font-size: 13vh;
+}
+.tv .mode-4.ended .cue {
+  font-size: 7vh;
+}
+.tv .lockedIn span {
+  padding: 1vh 2vw;
+  font-size: 3.4vh;
+}
+.tv .brainRow strong {
+  font-size: 4.4vh;
+}
+.tv .brainRow > b {
+  font-size: 4vh;
+}
+.tv .mode-0 .roleIcon,
+.tv .mode-0 .roleIcon svg {
+  width: 34vh;
+  height: 34vh;
+  margin-inline: auto;
+}
+.tv .mode-0 h3 {
+  font-size: 10vh;
+}
+.tv .mode-0 .talk b {
+  font-size: 6vh;
+}
+.tv .mode-0 .talk,
+.tv .mode-0 .talk p {
+  max-width: none;
+}
+.tv .lobby,
+.tv .imposterLobby {
+  grid-column: 1 / -1;
+  align-self: center;
+  width: 100%;
+  margin: 0;
+}
+.tv .joinCard {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 5vw;
+}
+.tv .joinCard #qr {
+  width: 48vh;
+}
+.tv .joinCard small,
+.tv .lobby p {
+  font-size: 3.2vh;
+}
+.tv .roomCode {
+  font-size: 20vh;
+}
+.tv .player {
+  width: 11vw;
+}
+.tv .face {
+  width: 11vh;
+  font-size: 6.5vh;
+}
+.tv .player b {
+  font-size: 3vh;
+}
+.tv .player small {
+  font-size: 2.2vh;
+}
+.tv .fxEmoji {
+  font-size: 11vh;
+}
+.tv .fxEmoji small {
+  font-size: 3vh;
+}
+
+body:has(.game) header {
+  background: none;
+}
+/* Each game lights the room in its own colour. The gradient is sized by the
+   root element, which has no height of its own because body is fixed. */
+html {
+  height: 100%;
+}
+body:has(.game) {
+  background:
+    radial-gradient(
+      120% 62% at 50% 0,
+      color-mix(in srgb, var(--glow) 24%, transparent),
+      transparent
+    ),
+    radial-gradient(#ffffff0b 1px, transparent 1.3px) 0 0/15px 15px,
+    var(--bg);
+}
+@media (max-height: 740px) {
+  .dock:not(:has(.finish)) .ranks {
+    display: none;
+  }
+}
+@media (min-height: 741px) {
+  .game.mode-2:has(.spinWheel) {
+    --wheel-size: min(100%, 390px, 47dvh, calc(100dvh - 460px));
+  }
+}

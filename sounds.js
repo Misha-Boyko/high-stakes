@@ -11,6 +11,7 @@ function tone(freq = 500, d = 0.06, amp = 0.04) {
   o.stop(ac.currentTime + d)
 }
 document.addEventListener('pointerdown', () => {
+  keepAwake()
   if (!sound) return
   if (window.AudioContext && !ac) ac = new AudioContext()
   ac?.resume()

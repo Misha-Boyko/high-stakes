@@ -50,7 +50,7 @@ function rouletteActions() {
           action,
           'move-' + a,
         )
-  const arrow = '<span class="toBoard" aria-hidden="true">↓</span>'
+  const arrow = '<span class="toBoard" aria-hidden="true">↑</span>'
   let prompt, buttons
   const cancel = iconBtn('Cancel selection', closeIcon, 'startMove()')
   if (moveMode === 'rotate') {
@@ -117,7 +117,7 @@ function roulette() {
         (r.end ? '' : ' · ' + cash(r.credit[j]))
       return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
       <b>${value == null ? '?' : value ? '✹' : '✓'}</b>
-      <span><em>${name}</em>${r.end ? '' : '<i> · ' + cash(r.credit[j]) + '</i>'}</span>
+      <span><em>${name}</em>${r.end ? '' : '<i class="' + (r.credit[j] < 2 ? 'low' : '') + '">' + cash(r.credit[j]) + '</i>'}</span>
     </${tag}>`
     })
     .join('')
@@ -134,13 +134,26 @@ function roulette() {
   const target =
     r.target == null
       ? ''
-      : `<small class="target">Secret target · ${esc(r.names[r.target])}</small>`
+      : `<div class="fact target"><small>Secret target</small><b>${esc(r.names[r.target])}</b></div>`
+  const own = r.public[r.me] ?? r.private?.[r.me]
+  const facts =
+    display || r.end
+      ? target
+      : `<div class="fact ${own == null ? '' : own ? 'danger' : 'clear'}"><small>Your chamber</small><b>${own == null ? '? Unknown' : own ? '✹ Loaded' : '✓ Clear'}</b></div>${target}`
   const threshold = n === 2 ? 1 : 3
   const center = r.end
-    ? '✦'
-    : '<b>' + zero + '/' + threshold + '</b><small>at $0</small>'
-  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div><div class="hub">${center}</div>${seats}</div>
-    <div class="legend"><span>? Hidden</span><span>✓ Clear</span><span>✹ Loaded</span></div>`
+    ? '<b>BANG</b>'
+    : '<b class="lamps" aria-hidden="true">' +
+      many(
+        threshold,
+        (i) => '<i class="' + (i < zero ? 'lit' : '') + '"></i>',
+      ) +
+      '</b><small aria-label="' +
+      zero +
+      ' of ' +
+      threshold +
+      ' players are broke">broke</small>'
+  const board = `<div class="dial chamber cylinder"><div id="disc">${revolverFace(n)}</div><div class="hub">${center}</div>${seats}</div>${display ? '<div class="legend"><span>? Hidden</span><span>✓ Clear</span><span>✹ Loaded</span></div>' : ''}`
   const warning =
     zero === threshold - 1 && mine && remaining <= 4
       ? 'Spending your last dollar ends the round.'
@@ -172,89 +185,39 @@ function roulette() {
       ? `<div class="moves">${rouletteActions()}</div>`
       : `<p class="status">${log}</p>`
   const note = mine ? `<p class="status">${warning || log}</p>` : ''
-  return `${title}<div class="moveStage">${stage}</div>${board}${target}${note}`
+  return `${title}${board}<div class="facts">${facts}</div><div class="moveStage">${stage}</div>${note}`
 }
 
-// The flutes, bevels and extractor follow the cylinder. Player names never rotate.
+// A flat, inked cylinder to match the rest of the artwork. Player names never rotate.
 function revolverFace(n) {
-  const finish = (id, colors) =>
-    '<linearGradient id="' +
-    id +
-    '" x1="0" y1="0" x2="0.78" y2="1">' +
-    colors
-      .map(
-        (color, i) =>
-          '<stop offset="' +
-          i / (colors.length - 1) +
-          '" stop-color="' +
-          color +
-          '"/>',
-      )
-      .join('') +
-    '</linearGradient>'
-  const defs =
-    '<defs>' +
-    finish('blued', [
-      '#8298aa',
-      '#2c384a',
-      '#566a80',
-      '#2b3547',
-      '#121c2a',
-      '#3e4a5e',
-    ]) +
-    finish('trim', [
-      '#f4ffff',
-      '#8195ab',
-      '#202c3a',
-      '#b2c6d6',
-      '#526375',
-      '#e4faff',
-    ]) +
-    finish('brass', ['#fff4bf', '#a36e37', '#eab567', '#fff4c4', '#ac6d2a']) +
-    finish('groove', ['#0a111b', '#18202e', '#36465b']) +
-    '<radialGradient id="bore"><stop stop-color="#03060c"/><stop offset=".75" stop-color="#0e111b"/><stop offset="1" stop-color="#1f2634"/></radialGradient>' +
-    '<mask id="fluted"><rect width="200" height="200" fill="white"/>' +
-    many(n, (j) => rot((360 * (j + 0.5)) / n, circle(100, -4, 13, 'black'))) +
-    '</mask></defs>'
-  const bevel =
-    circle(100, 100, 95, 'url(#trim)') +
-    circle(100, 100, 93.5, '#1a222d') +
-    circle(100, 100, 92, 'url(#blued)') +
-    many(n, (j) =>
-      rot(
-        (360 * (j + 0.5)) / n,
-        '<path d="M87 4Q100 24 113 4M95 12L97 32Q100 36 103 32L105 12" stroke="#a4bbcc" stroke-opacity=".45" stroke-width=".7" fill="url(#groove)"/>' +
-          '<path d="M97.5 13L99 31" stroke="#090f19" stroke-width="1.5"/>' +
-          circle(100, 51, 3.2, 'url(#trim)') +
-          circle(100, 51, 2.6, '#1a2231') +
-          '<path d="M98 52L102 50" stroke="#5c6f83" stroke-width="1.4"/>',
-      ),
-    )
+  const flutes = many(n, (j) =>
+    rot(
+      (360 * (j + 0.5)) / n,
+      '<path d="M84 2Q86 27 100 27Q114 27 116 2Z" fill="' +
+        ink +
+        '"/><path d="M91 9Q93 20 100 20Q107 20 109 9" fill="none" stroke="#7d70ad" stroke-width="2" stroke-linecap="round"/>',
+    ),
+  )
   const slots = many(n, (j) =>
     rot(
       (j * 360) / n,
-      circle(100, 38, 23, '#121e2d') +
-        circle(100, 38, 21.9, 'url(#trim)') +
-        circle(100, 38, 20.4, '#161d29') +
-        circle(100, 38, 19.5, 'url(#groove)') +
-        circle(100, 38, 17.2, 'url(#bore)') +
-        '<path d="M87 50A17.5 17.5 0 0 0 113 50" stroke="#b4d4ee" stroke-width=".8" opacity=".56" fill="none"/>',
+      circle(100, 38, 23, ink) +
+        circle(100, 38, 20.5, '#fff1ce') +
+        circle(100, 38, 17.5, ink),
     ),
   )
-  const center =
-    many(n, (j) =>
-      rot(
-        (360 * (j + 0.5)) / n,
-        '<path fill="url(#brass)" stroke="#221f22" stroke-width="1.3" d="M87 74L97 60H103L113 74L114 85H86Z"/>',
-      ),
-    ) +
-    circle(100, 100, 32, '#1a2330') +
-    circle(100, 100, 30.7, 'url(#brass)') +
-    circle(100, 100, 29, '#191d27') +
-    circle(100, 100, 27.5, 'url(#groove)') +
-    circle(100, 100, 24.5, '#111624') +
-    many(n, (j) => rot((j * 360) / n, circle(100, 73.2, 1.1, '#ebc287')))
-  return svg(defs + '<g mask="url(#fluted)">' + bevel + '</g>' + slots + center)
+  return svg(
+    circle(100, 100, 98, ink) +
+      circle(100, 100, 95.5, '#fff1ce') +
+      circle(100, 100, 90, ink) +
+      circle(100, 100, 87.5, '#5a4f86') +
+      '<path d="M22 73A83 83 0 0 1 127 22" fill="none" stroke="#8f81c4" stroke-width="4" stroke-linecap="round"/>' +
+      flutes +
+      slots +
+      circle(100, 100, 32, ink) +
+      circle(100, 100, 29.5, '#ffcf64') +
+      circle(100, 100, 25, ink),
+  )
 }
 
 async function animateRoulette(old, s) {

@@ -42,6 +42,7 @@ function makePhone(query = '') {
         offsetTop: 0,
       })
       w.setInterval = () => {}
+      w.HTMLCanvasElement.prototype.getContext = () => null
       w.AbortSignal = AbortSignal
       w.HTMLDialogElement.prototype.showModal = function () {
         this.open = true
@@ -165,7 +166,7 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 5)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 6)
 // Each phone owns a different session and uses the real worker and room.
 const host = { w, $, wait }
 const alex = makePhone()
@@ -965,7 +966,7 @@ async function testPracticeLauncher() {
   }
   try {
     for (const game of [0, 1, 2, 3]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 5)
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 6)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)

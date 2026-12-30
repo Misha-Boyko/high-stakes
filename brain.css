@@ -1,26 +1,3 @@
-/* The last tile spans the row, so five games still fit without scrolling. */
-.tile-4 {
-  --tilt: 4deg;
-  grid-column: 1 / -1;
-  flex-direction: row;
-  justify-content: center;
-  gap: 22px;
-  height: 112px;
-  padding: 6px 20px 12px;
-}
-.tile-4 svg {
-  order: 2;
-  width: auto;
-  height: 100%;
-  aspect-ratio: 1;
-}
-.tile-4 .tileText,
-.tile-4 strong {
-  text-align: left;
-}
-.grid:has(.tile-4) .tile:not(.tile-4) {
-  height: clamp(88px, 19dvh, 167px);
-}
 .game.mode-4 {
   display: flex;
   flex-direction: column;
@@ -146,23 +123,6 @@
     }
   }
 }
-@media (max-width: 650px) {
-  .tile-4 {
-    height: 92px;
-  }
-  .tile-4 svg {
-    max-height: none;
-  }
-}
-@media (max-height: 645px) {
-  .tile-4 {
-    height: 13dvh;
-    min-height: 54px;
-  }
-  .grid:has(.tile-4) .tile:not(.tile-4) {
-    height: 18dvh;
-  }
-}
 @media (max-height: 440px) {
   .mode-4 .cue {
     padding-block: 6px;
@@ -175,10 +135,46 @@
     gap: 14px;
   }
 }
-@media (max-height: 440px) and (orientation: landscape) {
-  .lobby .grid:has(.tile-4) .tile {
-    height: 40px;
-    min-height: 0;
-    padding-block: 2px 6px;
+
+/* The brain peeks over the prompt while everyone writes. */
+.mode-4 .cueArt {
+  width: 112px;
+  margin: 0 auto -44px;
+}
+.mode-4 .cueArt svg {
+  display: block;
+  width: 100%;
+}
+.mode-4:not(.ended) .cue {
+  position: relative;
+  min-height: min(25dvh, 210px);
+  align-content: center;
+  padding: 34px 16px 20px;
+  border-radius: 26px;
+  box-shadow: inset 0 -7px #16132229;
+  font-size: clamp(40px, 14vw, 68px);
+  line-height: 1;
+}
+@media (max-height: 740px) {
+  .mode-4 .cueArt {
+    display: none;
   }
+  .mode-4:not(.ended) .cue {
+    min-height: 20dvh;
+    padding-block: 16px;
+  }
+}
+@media (max-height: 440px) {
+  .mode-4:not(.ended) .cue {
+    font-size: 34px;
+  }
+}
+.tv .mode-4 .cueArt {
+  display: block;
+  width: 22vh;
+  margin-bottom: -7vh;
+}
+.tv .mode-4:not(.ended) .cue {
+  min-height: 34vh;
+  font-size: 15vh;
 }

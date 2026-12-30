@@ -34,34 +34,48 @@ function art(g) {
             circle(100, 100, 20, cream) +
             circle(100, 100, 9, ink) +
             '<path d="M80 10H120L100 50Z" fill="#ff625c"/>'
-          : g === 4
-            ? '<path fill="#ff9fc4" d="M12 176Q2 98 56 96Q106 98 98 176Z"/><path fill="#94eacb" d="M102 176Q94 98 144 96Q198 98 188 176Z"/><path d="M36 128V135M66 128V135M134 128V135M164 128V135M41 151Q52 160 63 151M137 151Q148 160 159 151" fill="none"/><path fill="#fff6df" d="M62 74Q36 70 44 46Q46 22 74 27Q90 6 114 20Q142 12 150 36Q172 52 148 70Q130 84 100 77Q80 84 62 74Z"/><path d="M75 57H125" stroke-width="8"/>' +
-              circle(62, 87, 4, cream) +
-              circle(138, 87, 4, cream)
-          : circle(100, 109, 80, ink) +
-            circle(100, 100, 80, cream) +
-            circle(100, 100, 69, '#514971') +
-            many(7, (i) =>
+          : g === 5
+            ? rot(
+                -12,
+                '<rect x="18" y="62" width="92" height="92" rx="18" fill="#fff6df"/>' +
+                  circle(44, 88, 7, ink) +
+                  circle(64, 108, 7, ink) +
+                  circle(84, 128, 7, ink),
+              ) +
               rot(
-                (i * 360) / 7,
-                circle(100, 53, 18, ink) +
-                  circle(
-                    100,
-                    52,
-                    13,
-                    [1, 4].includes(i) ? '#ffbf44' : '#2e293e',
-                  ) +
-                  circle(100, 52, 6, [1, 4].includes(i) ? '#ff776a' : ink),
-              ),
-            ) +
-            circle(100, 100, 19, cream) +
-            circle(100, 100, 8, ink)
+                14,
+                '<rect x="98" y="42" width="84" height="84" rx="17" fill="#d4ff61"/>' +
+                  circle(121, 65, 6, ink) +
+                  circle(159, 65, 6, ink) +
+                  circle(121, 103, 6, ink) +
+                  circle(159, 103, 6, ink),
+              )
+            : g === 4
+              ? '<path fill="#e9709f" d="M80 150H120L113 184Q100 191 91 183Z"/><path fill="#ff9fc4" d="M100 34Q86 14 65 25Q42 22 37 44Q14 52 20 77Q4 96 18 117Q18 142 42 145Q54 166 78 158Q90 166 100 156Z"/><path fill="#94eacb" d="M100 34Q114 14 135 25Q158 22 163 44Q186 52 180 77Q196 96 182 117Q182 142 158 145Q146 166 122 158Q110 166 100 156Z"/><path d="M100 34V74M100 142V156M62 27Q60 45 76 50M37 46Q46 62 62 58M20 78Q31 86 39 78M43 144Q42 132 54 129M138 27Q140 45 124 50M163 46Q154 62 138 58M180 78Q169 86 161 78M157 144Q158 132 146 129" fill="none"/><path fill="#fff6df" d="M46 91H94Q94 119 70 119Q46 119 46 91ZM106 91H154Q154 119 130 119Q106 119 106 91Z"/><path d="M79 94V102M121 94V102" stroke-width="13"/><path d="M42 91H96M104 91H158" stroke-width="9"/><path d="M80 134Q104 146 124 128" fill="none"/>'
+              : circle(100, 109, 80, ink) +
+                circle(100, 100, 80, cream) +
+                circle(100, 100, 69, '#514971') +
+                many(7, (i) =>
+                  rot(
+                    (i * 360) / 7,
+                    circle(100, 53, 18, ink) +
+                      circle(
+                        100,
+                        52,
+                        13,
+                        [1, 4].includes(i) ? '#ffbf44' : '#2e293e',
+                      ) +
+                      circle(100, 52, 6, [1, 4].includes(i) ? '#ff776a' : ink),
+                  ),
+                ) +
+                circle(100, 100, 19, cream) +
+                circle(100, 100, 8, ink)
   return svg(
     '<g stroke="' +
       ink +
       '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">' +
       a +
-      (g === 4 ? '' : rot(77, star) + rot(258, star)) +
+      (g > 4 ? '' : rot(77, star) + rot(258, star)) +
       '</g>',
   )
 }

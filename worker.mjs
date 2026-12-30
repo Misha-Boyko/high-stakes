@@ -362,6 +362,7 @@ function start(r, g, settings = {}) {
   r.rules = rulesFor(r, settings)
   let ids = indices(r.p)
   r.session = crypto.randomUUID()
+  delete r.wishes
   r.g = g
   r.round = 0
   r.score = ids.map(() => 0)
@@ -434,6 +435,7 @@ function next(r) {
     r.public = ids.map(() => null)
     r.curse = ids.map((i) => pick(ids.filter((j) => j !== i)))
   }
+  r.before = r.score.slice()
 }
 function settleVote(r) {
   if (r.end) return
@@ -609,6 +611,19 @@ function playGuests(r) {
     else move(r, i, 'show', [known.indexOf(true)])
   }
 }
+// Ranks before and after this round. Majority Loses keeps balances private and
+// holds back the order until the votes are in.
+function standings(r) {
+  if (r.g < 1 || r.coop || r.sharedWheel) return null
+  const before = r.before ?? r.score
+  const live = r.g === 1 && !r.end ? before : r.score
+  const rank = (list, j) => 1 + list.filter((v) => v > list[j]).length
+  return r.p.map((_, j) => ({
+    rank: rank(live, j),
+    was: rank(before, j),
+    score: r.g === 1 ? null : live[j],
+  }))
+}
 function message(r, to, i, body) {
   r.msg.push({ to, i, body, at: Date.now(), id: crypto.randomUUID() })
   r.msg = r.msg.slice(-150)
@@ -633,6 +648,7 @@ function view(r, i) {
     answers,
     guesses,
     base,
+    before,
     used,
     pending,
     solo,
@@ -641,6 +657,8 @@ function view(r, i) {
   s.names = p.map((t) => t.name)
   s.me = r.sharedWheel && i === 0 ? r.turn : i
   s.leader = 0
+  s.standings = standings(r)
+  if (r.g === -1) s.wishes = p.map((_, j) => r.wishes?.[j] ?? null)
   if (i === 0) s.rules = rulesFor(r)
   if (r.g === 0 || r.g === -1) s.humans = connected(r).length
   if (r.g === 0) s.count = (spies || [spy]).length
@@ -695,6 +713,8 @@ const actions = new Set([
   'lobby',
   'vote',
   'answer',
+  'wish',
+  'react',
   'merge',
   'unmerge',
   'peek',
@@ -899,7 +919,7 @@ export default {
       if (a === 'poll') return Response.json(view(r, i))
       if (session && session !== r.session && a !== 'poll')
         return fail('Game changed. Reopen the room.')
-      if (round && r.round !== round && a !== 'poll' && a !== 'chat')
+      if (round && r.round !== round && !['poll', 'chat', 'react'].includes(a))
         return Response.json(view(r, i))
       if (
         [
@@ -979,6 +999,27 @@ export default {
             next(r)
           }
         }
+      }
+      if (
+        a === 'wish' &&
+        r.g === -1 &&
+        !r.imposterLobby &&
+        [0, 1, 2, 3, 4, 5].includes(x)
+      )
+        r.wishes = { ...r.wishes, [i]: r.wishes?.[i] === x ? null : x }
+      if (a === 'react') {
+        const mine = r.reacts?.filter((m) => m.i === i).at(-1)
+        // Drop extra taps before they cost a write.
+        if (
+          r.g < 0 ||
+          ![0, 1, 2, 3, 4].includes(x) ||
+          (mine && Date.now() - mine.at < 400)
+        )
+          return Response.json(view(r, i))
+        r.reacts = [
+          ...(r.reacts ?? []),
+          { id: crypto.randomUUID(), i, e: x, at: Date.now() },
+        ].slice(-10)
       }
       if (
         a == 'chat' &&

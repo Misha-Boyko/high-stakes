@@ -1,18 +1,13 @@
-/* Roulette. Stationary seat labels sit over a moving steel cylinder. */
+/* Roulette. Stationary seat labels sit over a moving cylinder. */
 .mode-3 .cylinder {
   isolation: isolate;
   container-type: inline-size;
   margin: 5px auto 3px;
-  background: radial-gradient(
-    closest-side,
-    #212632 62%,
-    #0b101a 95%,
-    transparent 96%
-  );
+  background: none;
 }
 .cylinder #disc {
   pointer-events: none;
-  filter: drop-shadow(0 3px 0 #0a0d17) drop-shadow(0 5px 6px #06070ea6);
+  filter: drop-shadow(0 6px 0 #0b0a12);
 }
 .cylinder .hub {
   font:
@@ -58,11 +53,9 @@
   align-items: baseline;
   border-radius: 30px;
   padding: 3px 6px;
-  color: #e8edf7;
-  background: #101622;
-  box-shadow:
-    inset 0 0 0 1px #6e829885,
-    0 2px 3px #080d16a8;
+  color: var(--paper);
+  background: #191523;
+  box-shadow: 0 0 0 2px #5a4f86;
   top: calc(100% + 2px);
   font-size: clamp(11px, 3.7cqw, 14px);
   font-variant-numeric: tabular-nums;
@@ -84,16 +77,14 @@
     sans-serif;
 }
 .cylinder .seat.safe b {
-  background: radial-gradient(circle at 40% 20%, #315846, #152930);
-  color: #a5ffe4;
-  border: 2px solid #79dac6;
+  background: #94eacb;
+  color: #191523;
+  border: 0;
 }
 .cylinder .seat.hot b {
-  background:
-    radial-gradient(circle, #fd9f88 40%, #8c3a26 42% 45%, transparent 48%),
-    linear-gradient(145deg, #f9ecab, #cf8846 56%, #ffe9ad);
-  border: 2px solid #f8d093;
-  color: #46151b;
+  background: #ff625a;
+  border: 0;
+  color: #fff6df;
 }
 .cylinder .seat.current b {
   box-shadow:
@@ -174,19 +165,12 @@
   line-height: 1.16;
   font-variant-numeric: tabular-nums;
 }
-.mode-3 .target {
-  display: block;
-  margin-top: 5px;
-  color: #ffdc84;
-  line-height: 1.25;
-}
 .mode-3 .cylinder .seat span {
   top: calc(100% + 3px);
 }
 .cylinder button.hiddenChamber b {
   color: var(--paper);
-  border: 1.5px solid #91edca85;
-  background: radial-gradient(ellipse at top, #91edca2a, transparent);
+  background: #3a3259;
 }
 .cylinder .personal b::before {
   content: '';
@@ -209,7 +193,7 @@
   align-content: center;
   justify-items: center;
   grid-template-columns: minmax(0, 1fr);
-  height: 108px;
+  height: 116px;
 }
 .mode-3 .moveStage .status {
   margin: 0;
@@ -241,9 +225,8 @@
   padding: 0 16px;
   height: 44px;
   min-height: 44px;
-  background: #233b37;
-  color: var(--accent);
-  border: 1px solid #91edca55;
+  background: var(--accent);
+  color: #191523;
 }
 .mode-3 .swapSource {
   color: #ffe09c;
@@ -295,16 +278,16 @@
   font-size: clamp(11px, 3.1vw, 13px);
 }
 .mode-3 .moves .row .move-peek {
-  background: #3d3357;
-  color: #e0ccff;
+  background: #b994ff;
+  color: #191523;
 }
 .mode-3 .moves .row .move-show {
-  background: #263e3c;
-  color: #adffdf;
+  background: #94eacb;
+  color: #191523;
 }
 .mode-3 .moves .row .move-swap {
-  color: #ffe09c;
-  background: #493924;
+  color: #191523;
+  background: #ffcf64;
 }
 .mode-3 .moves .row .move-swap:only-child {
   color: #1c1521;
@@ -350,7 +333,8 @@
   .game.mode-3 {
     flex: 1;
     margin-block: 0;
-    grid-template-rows: 40px auto 26px auto auto auto;
+    grid-template-rows: 40px auto auto auto;
+    align-content: center;
   }
   .game.mode-3 .cylinder {
     grid-row: 1 / -1;
@@ -359,7 +343,7 @@
     font-size: 13px;
   }
   .mode-3 .toBoard {
-    transform: rotate(90deg);
+    transform: rotate(-90deg);
   }
   .mode-3 .moves .moveStart p {
     font-size: 14px;
@@ -369,5 +353,91 @@
   }
   .mode-3 .status {
     font-size: 12px;
+  }
+}
+
+/* The two things you need to remember: your own chamber and who you are after. */
+.facts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto 0;
+  width: min(100%, 390px);
+}
+.facts:empty {
+  display: none;
+}
+.fact {
+  flex: 1;
+  min-width: 0;
+  max-width: 200px;
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  background: #2a2838;
+  line-height: 1.2;
+}
+.fact small {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+}
+.fact b {
+  display: block;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fact.clear {
+  background: #94eacb;
+  color: #191523;
+}
+.fact.danger {
+  background: #ff625a;
+  color: #191523;
+}
+.fact:is(.clear, .danger) small {
+  color: inherit;
+}
+.mode-3 .target b {
+  color: #ffcf64;
+}
+.cylinder .lamps {
+  display: flex;
+  justify-content: center;
+  gap: 1.4cqw;
+}
+.cylinder .lamps i {
+  width: 4cqw;
+  height: 4cqw;
+  border: 2px solid #ffcf64;
+  border-radius: 50%;
+}
+.cylinder .lamps .lit {
+  background: #ff625a;
+  border-color: #ff625a;
+}
+.cylinder .seat i.low {
+  color: #ff938d;
+}
+.cylinder .seat:is(.current, .sel) i.low {
+  color: inherit;
+}
+.mode-3 .moves .row button {
+  border-radius: 14px;
+  box-shadow: inset 0 -4px #16132229;
+}
+.mode-3 .moves .row button small {
+  color: inherit;
+}
+@media (max-height: 680px) {
+  .facts {
+    margin-top: 8px;
+  }
+  .fact {
+    padding: 4px 10px 5px;
+  }
+  .fact b {
+    font-size: 15px;
   }
 }

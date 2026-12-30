@@ -22,6 +22,7 @@ function clearLanding() {
   if (!landedSpin) return
   landedSpin = null
   render()
+  if (r.end) wheelWinner(r)
 }
 function wheelMessage(item, late = false) {
   if (/^Jackpot/.test(item)) return 'Jackpot! You win $400.'
@@ -326,4 +327,5 @@ async function animateWheel(old, s, watching = false) {
     label.innerHTML = wheelOutcome(s, spin)
   }
   if (!document.hidden) tone(535, 0.2, 0.047)
+  wheelImpact(s, spin)
 }

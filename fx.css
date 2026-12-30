@@ -1,0 +1,42 @@
+#fx {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+#fx > * {
+  position: absolute;
+}
+#fx canvas,
+.fxFlash {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fxRing {
+  width: min(120vw, 760px);
+  aspect-ratio: 1;
+  border: 16px solid;
+  border-radius: 50%;
+}
+.fxSlam {
+  max-width: 100vw;
+  padding: 0 4vw;
+  font-family: Big, sans-serif;
+  line-height: 0.95;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.09em #16151e;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.05em 0 #16151e) drop-shadow(0 8px 24px #000a);
+}
+.fxSlam small {
+  display: block;
+  margin-top: 0.12em;
+  color: #fff9ec;
+  font-size: clamp(22px, 0.36em, 46px);
+  line-height: 1;
+}

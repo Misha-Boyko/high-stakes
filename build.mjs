@@ -19,9 +19,11 @@ page = page
       'roulette.css',
       'majority.css',
       'brain.css',
+      'fx.css',
       'wheel.css',
       'imposter.css',
       'chat.css',
+      'ux.css',
     ]
       .map(file)
       .join('\n'),
@@ -31,7 +33,9 @@ page = page
       'art.js',
       'zach.js',
       'sounds.js',
+      'fx.js',
       'chat.js',
+      'ux.js',
       'party.js',
       'majority.js',
       'brain.js',

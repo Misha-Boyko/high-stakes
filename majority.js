@@ -34,6 +34,12 @@ function updateVoteClock() {
     return
   }
   const seconds = Math.ceil(remaining / 1000)
+  const hurry = seconds <= 5
+  timer.classList.toggle('hurry', hurry)
+  if (hurry && timer.dataset.tick !== String(seconds)) {
+    timer.dataset.tick = seconds
+    if (!document.hidden) tone(seconds === 1 ? 1100 : 880, 0.06, 0.045)
+  }
   const text =
     Math.floor(seconds / 60) +
     ':' +
@@ -99,12 +105,14 @@ function majority() {
     voted == null
       ? 'Pick the smaller side'
       : 'You picked ' + (voted ? 'B' : 'A')
+  const longest = Math.max(...r.q.map((text) => text.length))
+  const size = longest <= 48 ? ' roomy' : longest > 85 ? ' dense' : ''
   const cards = r.q
     .map((text, j) =>
       btn(
-        `<strong>${j ? 'B' : 'A'}</strong><span>${esc(text)}</span>`,
+        `<strong>${j ? 'B' : 'A'}</strong><span>${esc(text)}</span>${end ? `<em>${r.result.counts[j]}<small>${r.result.counts[j] === 1 ? 'vote' : 'votes'}</small></em>` : ''}`,
         act('vote', j),
-        voted === j ? 'picked' : '',
+        (voted === j ? 'picked' : '') + (end && r.result.w === j ? ' won' : ''),
         display || end || voted != null,
       ),
     )
@@ -113,7 +121,7 @@ function majority() {
   const feedback = end
     ? majorityOutcome()
     : `<div class="voteHelp"><b>${instruction}</b><small>Risk ${cash(stake)} · Win up to ${cash((r.names.length - 1) * stake)} alone</small></div>`
-  return `${voteHeader()}<div class="duel">${cards}</div>${feedback}`
+  return `${voteHeader()}<div class="duel${size}">${cards}</div>${feedback}`
 }
 
 async function animateMajority(old, s) {
