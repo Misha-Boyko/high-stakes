@@ -16,8 +16,9 @@
   border-radius: 50%;
   margin: clamp(14px, 3dvh, 29px) auto 0;
   box-shadow:
-    0 5px 0 #0b0a15,
-    0 12px 24px #0c0a1838;
+    0 4px 0 #423347,
+    0 7px 0 #100f1a,
+    0 15px 18px #100f1a66;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -87,7 +88,9 @@
 }
 .mode-2 .wheelActions .primary {
   flex: 1.6;
-  box-shadow: 0 3px 0 #aa752f;
+  box-shadow:
+    inset 0 2px 0 #fff1cf66,
+    0 3px 0 #b96c30;
 }
 .mode-2 .wheelActions .wheelPass {
   min-width: 110px;
@@ -182,8 +185,8 @@
   font-size: 16px;
 }
 .mode-2 .duoScores .takingSpin {
-  color: #191821;
-  background: var(--lime);
+  color: #100f1a;
+  background: var(--signal);
   font-weight: 700;
 }
 .mode-2.ended:not(:has(.spinWheel)) .duoScores {

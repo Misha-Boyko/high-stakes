@@ -47,14 +47,14 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
   ]
   const start = landed >= 0 ? landed : resting
   const palette = [
-    '#95ebc5',
-    '#ff958a',
-    '#91caff',
-    '#cbacff',
-    '#9edfdc',
-    '#ffb580',
-    '#fab1d2',
-    '#ffcf59',
+    '#64e4bf',
+    '#ff7365',
+    '#73b5ff',
+    '#bea3ff',
+    '#ffe2ac',
+    '#ff965b',
+    '#ff8eba',
+    '#ffbd50',
   ]
   const tones = {
     '+$200': 0,
@@ -76,6 +76,7 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
           : `<path fill="${color}" stroke="${ink}" stroke-width="1.8" d="M100 100L${polar(angle - step / 2, 90)}A90 90 0 0 1 ${polar(angle + step / 2, 90)}Z"/>`
       const width = name.length === 3 ? 24 : name.length === 4 ? 31 : 35
       return `<g class="wedge${j === landed ? ' landed' : ''}" data-slice="${j}">${shape}
+      ${rot(angle, '<path d="M77 18L81 28L84 16.5Z" fill="#fff9ec" opacity=".51" pointer-events="none"/>')}
       <g transform="translate(${polar(angle, n <= 3 ? 54 : n <= 6 ? 57 : 60)}) scale(${size})">
         <g class="wheelLabel" style="transform-origin:0 0;transform-box:view-box" fill="${ink}">
           <g transform="translate(0 -8)" color="${ink}" stroke="${ink}" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${wheelGlyph(name)}</g>
@@ -85,17 +86,34 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
     </g>`
     })
     .join('')
-  const pegs = many(n, (j) =>
-    rot((j + 0.5) * step, circle(100, 6, 2.45, cream)),
-  )
+  // Print the shading once over the whole drum, clear of the rotating labels.
+  const shading =
+    `<defs><pattern id="wheelDots" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.5" cy="1.5" r=".67" fill="${ink}"/></pattern></defs>` +
+    `<g fill="none" pointer-events="none"><circle cx="100" cy="100" r="27" stroke="url(#wheelDots)" stroke-width="18" opacity=".26"/><circle cx="100" cy="100" r="87.3" stroke="${ink}" stroke-width="4.5" opacity=".16"/></g>`
+  const peg =
+    circle(100, 6, 3.8, ink) +
+    circle(100, 6, 2.75, '#ffad35') +
+    `<path d="M97.35 6.6A2.75 2.75 0 0 1 102.6 5.2Q101 7.5 97.35 6.6" fill="${cream}"/>`
+  const pegs = many(n, (j) => rot((j + 0.5) * step, peg))
   const plate =
-    circle(100, 100, 99, cream) + circle(100, 100, 97, ink) + wedges + pegs
+    circle(100, 100, 100, ink) +
+    circle(100, 100, 98.5, cream) +
+    circle(100, 100, 92.5, ink) +
+    wedges +
+    shading +
+    pegs
   const hub =
+    `<circle cx="100" cy="102.5" r="19" fill="${ink}" opacity=".28"/>` +
     circle(100, 100, 19, ink) +
-    circle(100, 100, 16, cream) +
-    circle(100, 100, 8.5, ink)
+    circle(100, 100, 16, '#ffba50') +
+    '<path d="M85 105A16 16 0 0 0 116 100Q106 116 85 105" fill="#de782e"/>' +
+    circle(100, 100, 11.5, ink) +
+    circle(100, 100, 9, cream) +
+    circle(100, 100, 5.5, ink)
   const pointer =
-    `<path d="M85 8Q83 2 90 2H110Q117 2 115 8L102 25Q100 28 98 25Z" fill="#ff6d68" stroke="${ink}" stroke-width="2.6"/>` +
+    `<path d="M85 8Q83 2 90 2H110Q117 2 115 8L102 25Q100 28 98 25Z" fill="#ff7365" stroke="${ink}" stroke-width="2.6"/>` +
+    '<path d="M109 3.3L113.7 5.2L113.6 7.5L101 24.4Q100 26 99 24.4L97.2 22Z" fill="#ce3447"/>' +
+    `<path d="M88.2 6.7Q88 5.6 90.5 5.6H97" stroke="${cream}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` +
     circle(100, 10, 4.1, ink) +
     circle(100, 10, 2.2, cream)
   return `<div class="dial spinWheel"><div id="disc">${svg(plate)}</div><div class="wheelHub">${svg(hub)}</div><div class="wheelPointer">${svg(pointer)}</div></div>`

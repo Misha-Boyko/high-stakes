@@ -3,11 +3,11 @@ const $ = (s) => document.querySelector(s),
   modal = $('#modal'),
   messenger = $('#messenger')
 const names = ['Imposter', 'Majority Loses', 'The Wheel', 'Roulette'],
-  colors = ['#bfa7ff', '#ff9188', '#ffd068', '#91edca'],
-  ink = '#191822',
-  cream = '#fff9ec'
+  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf'],
+  ink = '#100f1a',
+  cream = '#fff1cf'
 const modes = [
-  'Play together',
+  'Trust nobody',
   'Beat the crowd',
   'Push your luck',
   'Dodge the hit',
@@ -110,7 +110,7 @@ function home() {
       ${mascot === 'cow' ? '<button class="cowTap" aria-label="Say hi to the cow" onclick="showZach()"></button>' : ''}
     </div>
     ${grid()}
-    ${soloTest ? '<div class="soloFooter"><span>Solo test · Pick a game</span><a href="/?play=friends">Play with friends</a></div>' : primary(icon('M9 12a4 4 0 1 1 .1 0M2 21c0-9 14-9 14 0M16 5a4 4 0 1 1 0 7M18 15q4 1 4 6') + 'Play with friends', 'friends()')}
+    ${soloTest ? '<div class="soloFooter"><span>Solo test · Pick a game</span><a href="/?play=friends">Play with friends</a></div>' : primary(icon('M12 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M1 21c0-8 14-8 14 0M16 4a4 4 0 0 1 0 8M18 15q5 1 5 6') + 'Play with friends', 'friends()')}
   </div>`
 }
 function friends(game = -1) {
@@ -297,7 +297,7 @@ function render() {
   if (!r) return home()
   app.style.setProperty(
     '--accent',
-    colors[r.g] || (r.imposterLobby ? colors[0] : '#d4ff63'),
+    colors[r.g] || (r.imposterLobby ? colors[0] : 'var(--signal)'),
   )
   app.innerHTML =
     header() +
@@ -658,6 +658,7 @@ document.addEventListener('visibilitychange', () => {
   if (!pending && r && !r.sharedWheel) send(display ? 'tv' : 'poll')
   else tick()
 })
+app.insertAdjacentHTML('beforebegin', tableArt())
 trackChatSize()
 const url = new URLSearchParams(location.search),
   pairGame = url.get('game') === 'wheel' ? 2 : 3,

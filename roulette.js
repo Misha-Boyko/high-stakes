@@ -177,83 +177,94 @@ function roulette() {
 
 // The flutes, bevels and extractor follow the cylinder. Player names never rotate.
 function revolverFace(n) {
-  const finish = (id, colors) =>
-    '<linearGradient id="' +
-    id +
-    '" x1="0" y1="0" x2="0.78" y2="1">' +
-    colors
+  // Paired stops give the metal hard, illustrated streaks of reflected light.
+  const finish = (id, stops) =>
+    `<linearGradient id="${id}" x1="0" y1="0" x2="0.78" y2="1">` +
+    stops
       .map(
-        (color, i) =>
-          '<stop offset="' +
-          i / (colors.length - 1) +
-          '" stop-color="' +
-          color +
-          '"/>',
+        ([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`,
       )
       .join('') +
     '</linearGradient>'
   const defs =
     '<defs>' +
     finish('blued', [
-      '#8298aa',
-      '#2c384a',
-      '#566a80',
-      '#2b3547',
-      '#121c2a',
-      '#3e4a5e',
+      [0, '#8495b6'],
+      [0.25, '#47526e'],
+      [0.25, '#37415b'],
+      [0.45, '#4b5771'],
+      [0.45, '#667897'],
+      [0.55, '#495872'],
+      [0.55, '#323b55'],
+      [0.78, '#24253c'],
+      [0.78, '#41455f'],
+      [1, '#59617a'],
     ]) +
     finish('trim', [
-      '#f4ffff',
-      '#8195ab',
-      '#202c3a',
-      '#b2c6d6',
-      '#526375',
-      '#e4faff',
+      [0, '#f8fcff'],
+      [0.33, '#8398b3'],
+      [0.33, '#35374f'],
+      [0.58, '#566080'],
+      [0.58, '#daeaff'],
+      [0.85, '#7f94b2'],
+      [0.85, '#d7e4f3'],
     ]) +
-    finish('brass', ['#fff4bf', '#a36e37', '#eab567', '#fff4c4', '#ac6d2a']) +
-    finish('groove', ['#0a111b', '#18202e', '#36465b']) +
-    '<radialGradient id="bore"><stop stop-color="#03060c"/><stop offset=".75" stop-color="#0e111b"/><stop offset="1" stop-color="#1f2634"/></radialGradient>' +
+    finish('brass', [
+      [0, cream],
+      [0.32, '#ffbd50'],
+      [0.32, '#bb6430'],
+      [0.65, '#ffbd50'],
+      [0.65, cream],
+      [1, '#e39040'],
+    ]) +
+    finish('groove', [
+      [0, ink],
+      [0.6, '#232338'],
+      [1, '#525c7c'],
+    ]) +
     '<mask id="fluted"><rect width="200" height="200" fill="white"/>' +
     many(n, (j) => rot((360 * (j + 0.5)) / n, circle(100, -4, 13, 'black'))) +
     '</mask></defs>'
   const bevel =
+    circle(100, 100, 96.5, ink) +
     circle(100, 100, 95, 'url(#trim)') +
-    circle(100, 100, 93.5, '#1a222d') +
+    circle(100, 100, 93.5, ink) +
     circle(100, 100, 92, 'url(#blued)') +
+    '<path d="M22 55A90 90 0 0 1 34 39M38 35L42 31" stroke="#d2e0f5" stroke-width="1.5" stroke-linecap="round" fill="none"/>' +
     many(n, (j) =>
       rot(
         (360 * (j + 0.5)) / n,
-        '<path d="M87 4Q100 24 113 4M95 12L97 32Q100 36 103 32L105 12" stroke="#a4bbcc" stroke-opacity=".45" stroke-width=".7" fill="url(#groove)"/>' +
-          '<path d="M97.5 13L99 31" stroke="#090f19" stroke-width="1.5"/>' +
+        '<path d="M87 4Q100 24 113 4M95 12L97 32Q100 36 103 32L105 12" stroke="#a1b3d3" stroke-opacity=".58" stroke-width=".9" fill="url(#groove)"/>' +
+          `<path d="M97.5 13L99 31" stroke="${ink}" stroke-width="2"/>` +
           circle(100, 51, 3.2, 'url(#trim)') +
-          circle(100, 51, 2.6, '#1a2231') +
-          '<path d="M98 52L102 50" stroke="#5c6f83" stroke-width="1.4"/>',
+          circle(100, 51, 2.6, ink) +
+          '<path d="M98 52L102 50" stroke="#8291af" stroke-width="1.4"/>',
       ),
     )
   const slots = many(n, (j) =>
     rot(
       (j * 360) / n,
-      circle(100, 38, 23, '#121e2d') +
-        circle(100, 38, 21.9, 'url(#trim)') +
-        circle(100, 38, 20.4, '#161d29') +
+      circle(100, 38, 23, ink) +
+        circle(100, 38, 21.6, 'url(#trim)') +
+        circle(100, 38, 20.2, ink) +
         circle(100, 38, 19.5, 'url(#groove)') +
-        circle(100, 38, 17.2, 'url(#bore)') +
-        '<path d="M87 50A17.5 17.5 0 0 0 113 50" stroke="#b4d4ee" stroke-width=".8" opacity=".56" fill="none"/>',
+        circle(100, 38, 17.2, '#0b0a15') +
+        '<path d="M87 50A17.5 17.5 0 0 0 113 50" stroke="#b4c9e9" stroke-width="1" opacity=".65" fill="none"/>',
     ),
   )
   const center =
     many(n, (j) =>
       rot(
         (360 * (j + 0.5)) / n,
-        '<path fill="url(#brass)" stroke="#221f22" stroke-width="1.3" d="M87 74L97 60H103L113 74L114 85H86Z"/>',
+        `<path fill="url(#brass)" stroke="${ink}" stroke-width="1.5" d="M87 74L97 60H103L113 74L114 85H86Z"/>`,
       ),
     ) +
-    circle(100, 100, 32, '#1a2330') +
+    circle(100, 100, 32, ink) +
     circle(100, 100, 30.7, 'url(#brass)') +
-    circle(100, 100, 29, '#191d27') +
+    circle(100, 100, 29, ink) +
     circle(100, 100, 27.5, 'url(#groove)') +
-    circle(100, 100, 24.5, '#111624') +
-    many(n, (j) => rot((j * 360) / n, circle(100, 73.2, 1.1, '#ebc287')))
+    circle(100, 100, 24.5, ink) +
+    many(n, (j) => rot((j * 360) / n, circle(100, 73.2, 1.1, '#ffbd50')))
   return svg(defs + '<g mask="url(#fluted)">' + bevel + '</g>' + slots + center)
 }
 
