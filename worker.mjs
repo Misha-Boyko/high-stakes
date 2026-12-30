@@ -1,0 +1,738 @@
+const rand = (n) => Math.floor(Math.random() * n),
+  pick = (a) => a[rand(a.length)],
+  indices = (a) => a.map((_, i) => i)
+const passCost = 50
+const wheelEffects = [
+  '+$200',
+  '−$100',
+  'Swap scores with the next player',
+  'Extra pass',
+  'Jackpot +$400',
+]
+const forfeits = [
+  'Take a ginger shot or a sip of water.',
+  'Do a snow jump in place. Stick the landing.',
+  'Make a toast with any drink.',
+  'Sip like a villain celebrating a master plan.',
+  'Invent a handshake with your neighbor.',
+  'Pose for a terrible album cover.',
+  'Give your drink a five-word review.',
+  'Take a water break like a halftime MVP.',
+]
+const silentForfeits = [
+  'Raise a silent toast with any drink.',
+  'Take a sip of water in slow motion.',
+  'Mime opening a fizzy drink that explodes.',
+  'Pose for a terrible album cover.',
+  'Invent a secret handshake together.',
+  'Pretend your drink just winked at you.',
+]
+const silentChallenges = [
+  'Mime a bad date in five seconds.',
+  'Do a slow-motion victory dance.',
+  'Act out your most-used emoji.',
+  'Pretend your phone is a hot potato.',
+  'Pose for an imaginary mugshot.',
+  'Do your best villain stare.',
+  'Mime getting stuck in an elevator.',
+  'Try to make your rival smile in silence.',
+  'Act out walking through a spiderweb.',
+  'Take a bow like you won an Oscar.',
+  'Mime opening a stubborn jar.',
+  'Pretend you forgot how to sit down.',
+  'Make a heart with one hand.',
+  'Act like your chair is taking off.',
+  'Mime losing a fight to a mosquito.',
+  'Do a ten-second mirror game.',
+]
+const quietWheel = (r) => r.p.length === 2 && !r.practice
+function drawPrompt(r, kind, ordered = false) {
+  const available = (text) => !r.wheel.includes(text)
+  if (kind === 'forfeit') {
+    const pool = (quietWheel(r) ? silentForfeits : forfeits).filter(available)
+    return ordered ? pool[0] : pick(pool)
+  }
+  const pool = quietWheel(r) ? silentChallenges : challenges
+  // The two cards on display must stay distinct even across a deck refill.
+  if (!r.challengeDeck?.some(available) || !pool.includes(r.challengeDeck[0]))
+    r.challengeDeck = pool.slice()
+  const fresh = r.challengeDeck.filter(available)
+  const text = ordered ? fresh[0] : pick(fresh)
+  r.challengeDeck.splice(r.challengeDeck.indexOf(text), 1)
+  return text
+}
+function setupWheel(r, migrating = false) {
+  const old = migrating ? r.wheel : []
+  const pool = quietWheel(r) ? silentChallenges : challenges
+  const pending = old.filter((text) => pool.includes(text))
+  // Migrate shrinking wheels deterministically so two polling phones see
+  // the same board before the next write. Keep the old round's spin count.
+  const layout = [...wheelEffects, 'dare', 'wild', 'forfeit']
+  if (!migrating) {
+    for (let i = layout.length - 1; i > 0; i--) {
+      const j = rand(i + 1)
+      ;[layout[i], layout[j]] = [layout[j], layout[i]]
+    }
+  }
+  r.spinsLeft = migrating ? (r.end ? 0 : Math.min(old.length, 8)) : 8
+  r.wheel = []
+  r.wheelKinds = layout.map((item) => {
+    const kind = wheelEffects.includes(item) ? null : item
+    if (!kind) r.wheel.push(item)
+    else if (kind !== 'forfeit' && pending.length) r.wheel.push(pending.shift())
+    else r.wheel.push(drawPrompt(r, kind, migrating))
+    return kind
+  })
+}
+const categoryNames = Object.keys(words)
+const connected = (r) => r.p.filter((t) => !!t.key && !t.bot)
+function practiceSeats(owner, count = 7) {
+  const guests = ['Alex', 'Jake', 'Maya', 'David', 'Zoe', 'Sam', 'Max']
+    .filter((name) => name.toLowerCase() !== owner.name.toLowerCase())
+    .slice(0, count - 1)
+  return [owner, ...guests.map((name) => ({ name }))]
+}
+function lobbyState(r, imposterLobby) {
+  return {
+    quickPair: r.quickPair,
+    p: r.g === 0 ? connected(r) : r.p,
+    code: r.code,
+    used: r.used,
+    deck: r.deck,
+    challengeDeck: r.challengeDeck,
+    rules: r.rules,
+    g: -1,
+    imposterLobby,
+    msg: [],
+  }
+}
+function imposterSettings(x) {
+  return {
+    ...(Number.isInteger(x?.players) ? { players: x.players } : {}),
+    ...(typeof x?.passPlay === 'boolean' ? { passPlay: x.passPlay } : {}),
+    ...x?.settings,
+  }
+}
+
+function rulesFor(r, input = {}) {
+  const prior = r.rules || {}
+  const v = { ...prior, ...input }
+  const humans = connected(r).length
+  const passPlay = v.passPlay === true
+  const fallback = humans >= 3 ? humans : 7
+  const players = Number.isInteger(v.players)
+    ? Math.max(humans, 3, Math.min(7, v.players))
+    : fallback
+  const pool = categoryNames.filter(
+    (c) => Array.isArray(v.categories) && v.categories.includes(c),
+  )
+  return {
+    passPlay,
+    players,
+    categories: pool.length ? pool : categoryNames,
+    hint: v.hint !== false,
+    imposters: Number.isInteger(v.imposters)
+      ? Math.max(
+          1,
+          Math.min(
+            v.imposters,
+            (passPlay ? players : r.practice ? 7 : humans) - 1,
+          ),
+        )
+      : 1,
+    stake: [50, 100, 200].includes(v.stake) ? v.stake : 100,
+    voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
+    passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
+    credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
+    contracts: v.contracts === true,
+  }
+}
+function deal(r) {
+  // Only a fresh deal can change who receives cards or how they are viewed.
+  // The host can safely prepare different rules while this hand is in play.
+  r.passPlay = r.rules.passPlay
+  r.p = connected(r)
+  if (r.practice) r.p = practiceSeats(r.p[0], r.passPlay ? r.rules.players : 7)
+  else if (r.passPlay) {
+    while (r.p.length < r.rules.players) {
+      let id = r.p.length + 1
+      while (r.p.some((t) => t.name.toLowerCase() === 'player ' + id)) id++
+      r.p.push({ name: 'Player ' + id, offline: true })
+    }
+  }
+  r.score = r.p.map(() => 0)
+  r.turn = 0
+  const pool = r.rules.categories
+  let fresh = pool.filter((c) => words[c].some((w) => !r.used.includes(w)))
+  if (!fresh.length) {
+    r.used = r.used.filter((w) => !pool.some((c) => words[c].includes(w)))
+    fresh = pool
+  }
+  const other = fresh.filter((c) => c !== r.cat)
+  r.cat = pick(other.length ? other : fresh)
+  r.word = pick(words[r.cat].filter((w) => !r.used.includes(w)))
+  r.used.push(r.word)
+  const seats = indices(r.p)
+  r.first = pick(seats)
+  r.spies = []
+  while (r.spies.length < r.rules.imposters)
+    r.spies.push(seats.splice(rand(seats.length), 1)[0])
+  r.cursor = 0
+  r.hintEnabled = r.rules.hint
+}
+function start(r, g, settings = {}) {
+  r.rules = rulesFor(r, settings)
+  let ids = indices(r.p)
+  r.session = crypto.randomUUID()
+  r.g = g
+  r.round = 0
+  r.score = ids.map(() => 0)
+  r.msg = []
+
+  if (g === 1) r.score.fill(1000)
+  if (g === 2) {
+    setupWheel(r)
+    r.score.fill(500)
+  }
+  next(r)
+}
+function next(r) {
+  let ids = indices(r.p),
+    n = ids.length
+  const first =
+    r.practice || r.round === 0 ? 0 : r.g === 2 ? r.turn : r.round % n
+  Object.assign(r, {
+    round: r.round + 1,
+    turn: first,
+    end: false,
+    votes: {},
+    log: [],
+    result: null,
+  })
+  r.rules = rulesFor(r)
+  r.contracts = r.g === 3 && r.rules.contracts
+  if (r.g === 0) deal(r)
+  if (r.g == 1) {
+    r.stake = r.rules.stake
+    r.voteSeconds = r.rules.voteSeconds
+    r.voteDeadline = r.voteSeconds ? Date.now() + r.voteSeconds * 1000 : null
+    if (!r.deck?.length) r.deck = qs.slice()
+    r.q = r.deck.splice(rand(r.deck.length), 1)[0].split('|')
+  }
+  if (r.g == 2) {
+    r.spin = null
+    r.lastPass = null
+    r.spinsLeft = 8
+    r.passes = ids.map(() => r.rules.passes)
+  }
+  if (r.g == 3) {
+    delete r.ownMove
+    r.limit = r.rules.credits
+    r.credit = ids.map(() => r.limit)
+    r.b = ids.map(() => false)
+    r.b[rand(n)] = true
+    if (n > 2) r.b[pick(ids.filter((i) => !r.b[i]))] = true
+    r.known = ids.map(() => ids.map(() => null))
+    r.public = ids.map(() => null)
+    r.curse = ids.map((i) => pick(ids.filter((j) => j !== i)))
+  }
+}
+function settleVote(r) {
+  if (r.end) return
+  if (r.practice) {
+    const leaning = 0.35 + Math.random() * 0.3
+    for (const j of indices(r.p).slice(1))
+      r.votes[j] = +(Math.random() < leaning)
+  }
+  const votes = Object.values(r.votes)
+  const n = votes.length
+  const blue = votes.reduce((sum, v) => sum + v, 0)
+  const red = n - blue
+  const minority = Math.min(red, blue)
+  const w = minority && red !== blue ? Number(blue < red) : -1
+  r.result = { counts: [red, blue], w, missed: r.p.length - n }
+  r.end = true
+  if (w < 0) return
+  const stake = r.stake ?? 100
+  const payout = Math.floor((stake * (n - minority)) / minority)
+  for (const [j, v] of Object.entries(r.votes))
+    r.score[j] += v === w ? payout : -stake
+}
+function move(r, i, a, x) {
+  let ids = indices(r.p),
+    n = ids.length,
+    name = r.p[i].name
+  if (r.end) return
+  if (r.g === 0) return
+  if (a === 'vote' && r.g === 1 && r.votes[i] == null && [0, 1].includes(x)) {
+    r.votes[i] = x
+    if (r.practice || Object.keys(r.votes).length === n) settleVote(r)
+    return
+  }
+  if (i !== r.turn) return
+  if (r.g == 2) {
+    if (a == 'pass' && r.passes[i] > 0 && r.score[i] >= passCost) {
+      r.passes[i]--
+      r.score[i] -= passCost
+      r.lastPass = { name, cost: passCost }
+      r.log.unshift(name + ' passed · −$' + passCost)
+    } else if (a == 'spin') {
+      const k = rand(r.wheel.length),
+        before = r.wheel.slice(),
+        s = before[k],
+        j = (i + 1) % n
+      r.lastPass = null
+      r.spin = {
+        k,
+        from: r.spin?.k ?? 0,
+        before,
+        s,
+        name,
+        id: crypto.randomUUID(),
+        player: i,
+        at: Date.now(),
+        cashedIn: false,
+      }
+      r.spinsLeft--
+      const kind = r.wheelKinds[k]
+      let result = s
+      if (kind) r.wheel[k] = drawPrompt(r, kind)
+      else if (s === 'Swap scores with the next player')
+        [r.score[i], r.score[j]] = [r.score[j], r.score[i]]
+      else if (s === 'Extra pass') {
+        if (r.spinsLeft >= n) r.passes[i]++
+        else {
+          r.spin.cashedIn = true
+          r.score[i] += 100
+          result = 'Extra pass cashed in · +$100'
+        }
+      } else
+        r.score[i] += { '+$200': 200, '−$100': -100, 'Jackpot +$400': 400 }[s]
+      r.log.unshift(name + ' · ' + result)
+      r.end = r.spinsLeft === 0
+    } else return
+    r.turn = (i + 1) % n
+    if (r.practice) {
+      if (a === 'pass') move(r, r.turn, 'spin')
+      r.turn = 0
+    }
+  }
+  if (r.g == 3) {
+    let cost = { peek: 2, show: 1, rotate: 2, double: 3, swap: 4 }[a]
+    if (!Number.isInteger(cost) || cost > r.credit[i]) return
+    // Older clients send two seats for peek and reveal. A swap always needs two.
+    const targets = Array.isArray(x) ? x : []
+    const [u, v] = targets
+    if (a === 'peek' || a === 'show' || a === 'swap') {
+      const pair =
+        targets.length === 2 && u !== v && ids.includes(u) && ids.includes(v)
+      const single = targets.length === 1 && ids.includes(u)
+      if (!pair && (a === 'swap' || !single)) return
+    }
+    let line = name + ' · '
+    if (a == 'peek' || a == 'show') {
+      for (const j of targets) {
+        if (a == 'peek') r.known[i][j] = r.b[j]
+        else r.public[j] = r.b[j]
+      }
+      line +=
+        a == 'peek'
+          ? 'Private peek'
+          : 'Revealed ' + targets.map((j) => r.p[j].name).join(' & ')
+    } else {
+      for (let row of [r.b, r.public, ...r.known]) {
+        if (a == 'swap') [row[u], row[v]] = [row[v], row[u]]
+        else row.unshift(...row.splice(a == 'double' ? -2 : -1))
+      }
+      line +=
+        a == 'swap'
+          ? 'Swapped ' + r.p[u].name + ' & ' + r.p[v].name
+          : 'Rotated +' + (a == 'double' ? 2 : 1)
+    }
+    if (r.practice && i === 0) {
+      r.ownMove = { line }
+      if (a === 'peek' || a === 'show') r.ownMove.value = r.b[u]
+    }
+    r.log.unshift(line)
+    r.credit[i] -= cost
+    if (r.credit.filter((c) => !c).length >= (n === 2 ? 1 : 3)) {
+      r.end = true
+      r.result = {
+        hits: ids.filter((j) => r.b[j]),
+        contracts: r.contracts ? r.curse : null,
+      }
+      ids.forEach(
+        (j) =>
+          (r.score[j] += +!r.b[j] + (r.contracts && r.b[r.curse[j]] ? 1 : 0)),
+      )
+    } else
+      do {
+        r.turn = (r.turn + 1) % n
+      } while (!r.credit[r.turn])
+  }
+}
+// Guests act only from their own inspections and the public board. Each
+// move spends at least one credit, even after the owner has run out.
+function playGuests(r) {
+  const seats = indices(r.p)
+  while (!r.end && r.turn !== 0) {
+    const i = r.turn,
+      cash = r.credit[i],
+      n = seats.length
+    const known = r.public.map((v, j) => v ?? r.known[i][j])
+    const hidden = seats.filter((j) => known[j] == null)
+    const safe = seats.filter((j) => known[j] === false && i !== j)
+    const target = r.contracts ? r.curse[i] : null
+    const left = known[(i + n - 1) % n]
+    if (cash === 1) {
+      move(r, i, 'show', [pick(hidden.length ? hidden : seats)])
+    } else if (known[i] == null) {
+      move(r, i, 'peek', [i])
+    } else if (known[i]) {
+      if (cash >= 4 && (safe.length || hidden.length)) {
+        const pool = safe.length ? safe : hidden
+        move(r, i, 'swap', [i, pool.includes(target) ? target : pick(pool)])
+      } else if (cash >= 3 && left && known[(i + n - 2) % n] !== true) {
+        move(r, i, 'double')
+      } else move(r, i, 'rotate')
+    } else if (hidden.length) {
+      move(r, i, 'show', [hidden.includes(target) ? target : pick(hidden)])
+    } else if (cash >= 4 && target != null && !known[target]) {
+      move(r, i, 'swap', [target, known.indexOf(true)])
+    } else if (left === false) move(r, i, 'rotate')
+    else move(r, i, 'show', [known.indexOf(true)])
+  }
+}
+function message(r, to, i, body) {
+  r.msg.push({ to, i, body, at: Date.now(), id: crypto.randomUUID() })
+  r.msg = r.msg.slice(-150)
+}
+function view(r, i) {
+  let {
+    p,
+    msg,
+    word,
+    spy,
+    spies,
+    cat,
+    rules,
+    clues,
+    curse,
+    b,
+    known,
+    votes,
+    deck,
+    challengeDeck,
+    used,
+    pending,
+    solo,
+    ...s
+  } = r
+  s.names = p.map((t) => t.name)
+  s.me = r.sharedWheel && i === 0 ? r.turn : i
+  s.leader = 0
+  if (i === 0) s.rules = rulesFor(r)
+  if (r.g === 0 || r.g === -1) s.humans = connected(r).length
+  if (r.g === 0) s.count = (spies || [spy]).length
+  if (i >= 0) {
+    s.messages = msg.filter((m) => m.to.includes(i))
+    s.voted = votes?.[i] ?? null
+    if (r.g === 0 && !r.end) {
+      const seat = r.passPlay ? (i === 0 ? r.cursor : -1) : i
+      if (seat >= 0 && seat < p.length) {
+        const bluff = (spies || [spy]).includes(seat)
+        s.secret = bluff ? 'Imposter' : word
+        if (bluff && r.hintEnabled !== false) s.hint = cat
+      }
+    }
+    if (r.g === 3) {
+      s.private = known[i]
+      if (r.contracts) s.target = curse[i]
+    }
+  }
+  if (r.g === 1 || r.g === 2) s.serverTime = Date.now()
+  if (r.g === 2) s.passCost = passCost
+  if (r.g === 1) {
+    s.score = r.score.map((v, j) => (j === i ? v : null))
+  }
+  s.total = Object.keys(votes || {}).length
+  return s
+}
+const fail = (m) => Response.json({ error: m })
+async function saveRoom(db, r, rev) {
+  const res = await db
+    .prepare(
+      'UPDATE rooms SET rev=rev+1,data=?,touched=? WHERE code=? AND rev=?',
+    )
+    .bind(JSON.stringify(r), Date.now(), r.code, rev)
+    .run()
+  return !!res.meta.changes
+}
+export default {
+  async fetch(req, env) {
+    if (req.method === 'GET')
+      return new Response(page, {
+        headers: {
+          'content-type': 'text/html;charset=utf-8',
+          'cache-control': 'no-store',
+        },
+      })
+    if (
+      req.method != 'POST' ||
+      !req.headers.get('content-type')?.startsWith('application/json')
+    )
+      return fail('Invalid request')
+    let { a, x, code, key, name, session, round } = await req.json(),
+      db = env.DB
+    if (typeof key != 'string' || key.length < 24)
+      return fail('Reload to reconnect')
+    name =
+      String(name || 'Guest')
+        .trim()
+        .slice(0, 15) || 'Guest'
+    if (['solo', 'bot', 'add', 'remove'].includes(a))
+      return fail('Practice rooms are no longer available.')
+    // Opening a shared link does not claim a seat. Joining with a name does.
+    if (a === 'pair') {
+      if (typeof code !== 'string' || !/^p[a-f0-9]{32}$/.test(code))
+        return fail('Invalid invitation')
+      const room = {
+        code,
+        quickPair: true,
+        pairGame: x?.g === 2 ? 2 : 3,
+        p: [{ name, key }],
+        g: -1,
+        used: [],
+        msg: [],
+      }
+      await db.batch([
+        db
+          .prepare('DELETE FROM rooms WHERE touched < ?')
+          .bind(Date.now() - 86400000),
+        db
+          .prepare('INSERT OR IGNORE INTO rooms VALUES(?,?,?,?)')
+          .bind(code, 0, JSON.stringify(room), Date.now()),
+      ])
+    }
+    if (a === 'create' || a === 'duo' || a === 'practice') {
+      code = Array.from({ length: 5 }, () =>
+        pick([...'ABCDEFGHJKLMNPQRSTUVWXYZ23456789']),
+      ).join('')
+      let r = {
+        code,
+        p: [{ name, key }],
+        imposterLobby: a === 'create' && x?.imposter === true,
+        g: -1,
+        used: [],
+        msg: [],
+      }
+      if (a === 'practice') {
+        if (![0, 1, 2, 3].includes(x?.g)) return fail('Pick a game first.')
+        r.practice = true
+        r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
+        start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
+      }
+      if (a === 'duo') {
+        r.sharedWheel = true
+        r.p = [
+          { name: 'Player 1', key },
+          { name: 'Player 2', offline: true },
+        ]
+        start(r, 2, x?.settings)
+      }
+      await db.batch([
+        db
+          .prepare('DELETE FROM rooms WHERE touched < ?')
+          .bind(Date.now() - 86400000),
+        db
+          .prepare('INSERT INTO rooms VALUES(?,?,?,?)')
+          .bind(code, 0, JSON.stringify(r), Date.now()),
+      ])
+      return Response.json(view(r, 0))
+    }
+    for (let tries = 0; tries < 12; tries++) {
+      let row = await db
+        .prepare('SELECT * FROM rooms WHERE code=?')
+        .bind(String(code))
+        .first()
+      if (!row || row.touched < Date.now() - 86400000)
+        return fail('Room expired or code not found')
+      let r = JSON.parse(row.data),
+        i = r.p.findIndex((t) => t.key === key)
+      if (
+        r.practice &&
+        (i !== 0 || ['tv', 'join', 'chat', 'lobby', 'start'].includes(a))
+      )
+        return fail('This test is private.')
+      if (
+        r.sharedWheel &&
+        (i !== 0 || !['poll', 'spin', 'pass', 'next', 'rules'].includes(a))
+      )
+        return fail('This game is played on one phone.')
+      if (r.solo && r.g !== 0)
+        return fail(
+          'Practice room expired. Choose a game to play with friends.',
+        )
+      if (r.p.some((t) => t.bot)) {
+        r = lobbyState({ ...r, p: connected(r) }, false)
+        i = r.p.findIndex((t) => t.key === key)
+      }
+      if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
+      if (r.quickPair && (a === 'tv' || (i < 0 && a !== 'pair')))
+        return fail('Use the two-player link to join.')
+      if (r.quickPair && a === 'pair') {
+        if (i >= 0) return Response.json(view(r, i))
+        if (r.p.length >= 2 || r.g !== -1)
+          return fail('Both seats are taken. Ask for a new link.')
+        if (r.p[0].name.toLowerCase() === name.toLowerCase())
+          return fail('Choose a different nickname.')
+        r.p.push({ key, name })
+        start(r, r.pairGame === 2 ? 2 : 3)
+        if (await saveRoom(db, r, row.rev)) return Response.json(view(r, 1))
+        continue
+      }
+      // The first request after the deadline settles the vote exactly once.
+      if (
+        r.g === 1 &&
+        !r.end &&
+        r.voteDeadline &&
+        Date.now() >= r.voteDeadline &&
+        (i >= 0 || a === 'tv')
+      ) {
+        settleVote(r)
+        if (!(await saveRoom(db, r, row.rev))) continue
+        if (a === 'poll' || a === 'tv' || a === 'vote')
+          return Response.json(view(r, a === 'tv' ? -1 : i))
+        row.rev++
+      }
+      // Convert legacy one-phone Imposter rooms to live Pass & Play rooms.
+      if (r.g === 0) {
+        if (!r.spies) {
+          r.spies = [r.spy]
+          r.cursor = 0
+          r.hintEnabled = true
+          r.msg = []
+          if (r.end)
+            r.result = { spies: r.spies, word: r.word, category: r.cat }
+        }
+        r.passPlay ??= r.solo === true
+        if (r.solo) {
+          r.rules = rulesFor(r, { passPlay: true, players: r.p.length })
+          r.solo = false
+        }
+      }
+      if (a === 'tv') return Response.json(view(r, -1))
+      if (a == 'join' && i < 0) {
+        if (r.g != -1 || r.p.length >= 7)
+          return fail(
+            'Ask the host to open a multiplayer lobby with a free seat',
+          )
+        if (r.p.some((t) => t.name.toLowerCase() == name.toLowerCase()))
+          return fail('Pick a different nickname')
+        i = r.p.push({ name, key }) - 1
+      }
+      if (i < 0) return fail('Join this room first')
+      if (a === 'poll') return Response.json(view(r, i))
+      if (session && session !== r.session && a !== 'poll')
+        return fail('Game changed. Reopen the room.')
+      if (round && r.round !== round && a !== 'poll' && a !== 'chat')
+        return Response.json(view(r, i))
+      if (
+        ['start', 'rules', 'passCard', 'reveal', 'next', 'lobby'].includes(a) &&
+        i !== 0
+      )
+        return fail('Only the party leader can do that.')
+      if (i == 0) {
+        if (a === 'rules') r.rules = rulesFor(r, x)
+        if (
+          a === 'passCard' &&
+          r.passPlay &&
+          r.g === 0 &&
+          !r.end &&
+          x === r.cursor &&
+          x < r.p.length
+        )
+          r.cursor++
+        if (
+          a === 'reveal' &&
+          r.g === 0 &&
+          !r.end &&
+          (r.practice || !r.passPlay || r.cursor === r.p.length)
+        ) {
+          r.end = true
+          r.result = { spies: r.spies, word: r.word, category: r.cat }
+        }
+        if (a === 'lobby') {
+          if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
+          r = lobbyState(r, x?.imposter === true)
+        }
+        if (a === 'start' && r.g === -1 && [0, 1, 2, 3].includes(x?.g)) {
+          const settings =
+            x.g === 0
+              ? imposterSettings(x)
+              : (x.settings ?? {
+                  credits: x.long ? 14 : 6,
+                  contracts: x.contracts,
+                })
+          if (x.g === 0) {
+            if (!rulesFor(r, settings).passPlay && connected(r).length < 3)
+              return fail(
+                'Invite at least three people or enable pass and play.',
+              )
+            start(r, 0, settings)
+          } else {
+            if (r.p.length < (x.g === 1 ? 3 : 2))
+              return fail(
+                x.g === 1
+                  ? 'At least three players are needed.'
+                  : 'Invite a friend to start.',
+              )
+            start(r, x.g, settings)
+          }
+        }
+        if (a === 'next' && r.end) {
+          if (r.g === 0) {
+            r.rules = rulesFor(r, imposterSettings(x))
+            if (!r.practice && !r.rules.passPlay && connected(r).length < 3)
+              r = lobbyState(r, true)
+            else next(r)
+          } else {
+            if (x?.settings) r.rules = rulesFor(r, x.settings)
+            next(r)
+          }
+        }
+      }
+      if (
+        a == 'chat' &&
+        typeof x?.body == 'string' &&
+        x.body.trim() &&
+        Array.isArray(x.to)
+      ) {
+        let to = indices(r.p).filter((j) => i === j || x.to.includes(j))
+        if (to.length < 2 || r.g < 1)
+          return fail('Open a game and pick a conversation first.')
+        if (x.session && r.session !== x.session)
+          return fail('That game has ended.')
+        let body = x.body.trim().slice(0, 220)
+        message(r, to, i, body)
+      }
+      if (
+        [
+          'vote',
+          'peek',
+          'show',
+          'rotate',
+          'double',
+          'swap',
+          'spin',
+          'pass',
+        ].includes(a) &&
+        r.g >= 0
+      )
+        move(r, r.sharedWheel ? r.turn : i, a, x)
+      if (r.practice && r.g === 3) playGuests(r)
+      if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
+    }
+    return fail('Busy room. Try again.')
+  },
+}

@@ -1,0 +1,236 @@
+/* Fixed tracks keep the cards and next button in the same place even when
+   the vote count, question length or room status changes. */
+.game.mode-1 {
+  --card-height: min(42dvh, 335px);
+  display: grid;
+  margin-block: max(0px, (100dvh - 700px) / 2) auto;
+  padding: 0;
+  grid-template-rows: 40px var(--card-height) 70px 52px;
+  gap: clamp(8px, 1.8dvh, 16px);
+}
+.game.mode-1 :is(.turn, .duel, .outcome, .finish) {
+  min-height: 0;
+  margin: 0;
+}
+.mode-1 .turn {
+  font-variant-numeric: tabular-nums;
+}
+.mode-1 .voteStatus {
+  display: grid;
+  align-items: center;
+  width: min(100%, 314px);
+  grid-template-columns: 1fr 108px;
+  gap: 10px;
+}
+.mode-1 .voteState {
+  font-size: clamp(14px, 4vw, 16px);
+  white-space: nowrap;
+}
+.mode-1 .voteTimer {
+  display: grid;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.mode-1 .voteTimer b {
+  font-size: 17px;
+  color: #ffda77;
+  line-height: 1.1;
+}
+.mode-1 .timeTrack {
+  height: 5px;
+  background: var(--line);
+  overflow: hidden;
+  border-radius: 5px;
+}
+.mode-1 .timeTrack i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: #ffcf64;
+}
+.mode-1 .voteClock,
+.mode-1 .voteSplit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.mode-1 .voteClock {
+  color: var(--paper);
+}
+.mode-1 .voteSplit {
+  width: min(100%, 384px);
+  font-size: 16px;
+  white-space: nowrap;
+  color: #ff938d;
+}
+.mode-1 .voteSplit span:last-of-type {
+  color: #9bccff;
+}
+.mode-1 .voteBar {
+  flex: 1;
+  background: #8ac3ff;
+  height: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.mode-1 .voteBar i {
+  transform-origin: left;
+  display: block;
+  background: #ff8781;
+  height: 100%;
+}
+.game.mode-1 .duel {
+  grid-template-rows: minmax(0, 1fr);
+}
+.game.mode-1 .duel button {
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  align-content: stretch;
+  grid-template-rows: 36% 1fr;
+  row-gap: clamp(6px, 1.7dvh, 15px);
+}
+.mode-1 .duel strong {
+  margin: 0;
+  align-self: end;
+  line-height: 1;
+}
+.mode-1 .duel button span {
+  align-self: start;
+}
+.mode-1 .duel .picked:disabled {
+  outline: 3px solid var(--paper);
+  outline-offset: -4px;
+}
+.mode-1 .duel .picked::after {
+  content: '✓';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  border-radius: 50%;
+  background: #191822;
+  color: var(--paper);
+  width: 24px;
+  font: bold 16px/24px sans-serif;
+}
+.mode-1 .voteHelp {
+  padding-top: 4px;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+}
+.mode-1 .outcome {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.mode-1 .outcome p {
+  margin: 0;
+  font-size: clamp(13px, 4vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+.mode-1 .wonVote {
+  color: var(--lime);
+}
+.mode-1 .lostVote {
+  color: #ff938d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mode-1 .timeTrack i {
+    transition: transform 150ms linear;
+  }
+  .mode-1 .duel .localVote::after {
+    animation: lockVote 190ms ease-out both;
+  }
+  @keyframes lockVote {
+    0% {
+      opacity: 0;
+      transform: scale(0.45);
+    }
+    68% {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .voteClock .sandTop,
+  .voteClock .sandBase {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: voteSand 600ms linear both;
+  }
+  .voteClock .sandTop {
+    animation-direction: reverse;
+  }
+  @keyframes voteSand {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+@media (max-width: 360px), (max-height: 590px) {
+  .game.mode-1 .duel button {
+    font-size: 15px;
+    padding: 8px;
+    line-height: 1.2;
+  }
+}
+@media (max-height: 540px) {
+  .game.mode-1 {
+    --card-height: min(
+      42dvh,
+      calc(100dvh - 212px - env(safe-area-inset-bottom))
+    );
+    grid-template-rows: 32px var(--card-height) 54px 46px;
+    gap: 5px;
+  }
+  .mode-1 .outcome h3 {
+    font-size: 24px;
+  }
+  .mode-1 .finish button {
+    padding: 9px 12px;
+    min-height: 42px;
+  }
+  .mode-1 .now {
+    min-height: 28px;
+    padding: 4px 14px;
+  }
+  .mode-1 .duel .picked::after {
+    top: 6px;
+    right: 6px;
+  }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .mode-1 .voteHelp {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+  }
+  .game.mode-1 {
+    --card-height: min(
+      44dvh,
+      calc(100dvh - 180px - env(safe-area-inset-bottom))
+    );
+    grid-template-rows: 30px var(--card-height) 28px 44px;
+  }
+  .mode-1 .outcome {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .game.mode-1 .outcome h3 {
+    font-size: 22px;
+  }
+  .mode-1 .outcome p {
+    font-size: 14px;
+  }
+}

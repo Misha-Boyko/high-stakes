@@ -1,0 +1,219 @@
+/* A compact reader that follows the visual viewport, including iOS keyboard pan. */
+#messenger[open] {
+  --chat-base: #242330;
+  --chat-space: var(--visible, 100dvh);
+  background: var(--chat-base);
+  padding: 9px max(14px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  max-height: min(55dvh, 450px, calc(var(--chat-space) - 8px));
+  gap: 6px;
+  border: 1px solid #ffffff22;
+  border-bottom: 0;
+  box-shadow: 0 -12px 32px #09091742;
+}
+#messenger[open].raised {
+  max-height: calc(var(--chat-space) - 6px);
+  padding-bottom: 7px;
+}
+#messenger[open]::backdrop {
+  backdrop-filter: none;
+  background: #07061166;
+}
+#messenger .bar:focus {
+  outline: none;
+}
+#messenger .bar,
+#messenger .bar .icon,
+#messenger .back {
+  min-height: 44px;
+}
+#messenger .back {
+  padding: 0 4px;
+  gap: 5px;
+}
+#messenger .icon {
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+}
+#messenger .chatTop {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(0, 2.7fr) minmax(44px, 1fr);
+}
+#messenger .chatTop .back {
+  justify-self: start;
+  position: relative;
+}
+#messenger #insideCount {
+  position: absolute;
+  right: -7px;
+  top: 0;
+  min-width: 16px;
+  padding: 0 3px;
+  font-size: 12px;
+}
+#messenger .chatTop .icon {
+  justify-self: end;
+}
+#messenger .personTitle {
+  line-height: 1.28;
+  font-weight: 600;
+}
+#messenger .personTitle small {
+  font-weight: 400;
+  font-size: 12px;
+}
+#messenger .chatNames {
+  display: block;
+  max-width: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+#swipeHint {
+  min-height: 1.15em;
+  text-align: center;
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: -2px;
+  line-height: 1.15;
+  flex: none;
+}
+#swipeHint:empty {
+  visibility: hidden;
+}
+#messenger #bubbles {
+  height: min(26dvh, 212px);
+  background: #1d1c27;
+  border-radius: 16px;
+  padding: 10px;
+  gap: 6px;
+  touch-action: pan-y pinch-zoom;
+}
+#messenger #bubbles,
+#messenger #conversations,
+#messenger .recipientList {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff30 transparent;
+}
+#messenger #bubbles > .bubble:first-child {
+  margin-top: auto;
+}
+#messenger .bubble {
+  max-width: 88%;
+  line-height: 1.35;
+}
+#messenger .bubble small {
+  font-size: 13px;
+}
+#messenger.raised #bubbles {
+  height: min(var(--chat-space), 340px);
+}
+#messenger .empty {
+  font-size: 14px;
+  line-height: 1.45;
+}
+#messenger .threadRow {
+  gap: 12px;
+  min-height: 54px;
+  padding: 6px 3px;
+}
+#messenger .preview b {
+  font-size: 15px;
+}
+#messenger .threadRow.unread .preview small {
+  color: var(--paper);
+}
+#messenger .threadRow .counter {
+  text-align: center;
+  font-size: 13px;
+}
+#messenger .avatar {
+  flex-shrink: 0;
+}
+#messenger .threadRow:active {
+  background: #ffffff08;
+}
+#messenger .recipientList .threadRow:has(input:checked) {
+  color: var(--lime);
+}
+#messenger #composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  flex: none;
+  gap: 7px;
+}
+#messenger #composer input,
+#messenger #composer button {
+  line-height: 1.25;
+  font-size: 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+#messenger #composer input:focus {
+  outline: 1px solid #d4ff6188;
+  outline-offset: -1px;
+}
+#messenger .liveTurn {
+  flex: none;
+  min-height: 34px;
+}
+#messenger .liveTurn:not(.active) {
+  color: var(--soft);
+}
+#messenger .liveTurn[hidden] {
+  display: none;
+}
+#messenger.compactChat[open] {
+  padding-block: 4px;
+  gap: 3px;
+  max-height: calc(var(--chat-space) - 4px);
+}
+#messenger.compactChat #swipeHint,
+#messenger.compactChat .personTitle small {
+  display: none;
+}
+#messenger.compactChat .liveTurn {
+  min-height: 28px;
+  padding: 0;
+}
+#messenger.tinyChat #returnToGame {
+  display: none;
+}
+#messenger.tinyChat .bar,
+#messenger.tinyChat .icon,
+#messenger.tinyChat .back {
+  min-height: 32px;
+  height: 32px;
+}
+#messenger.tinyChat #bubbles {
+  padding-block: 4px;
+}
+@media (min-width: 650px) and (min-height: 580px) {
+  #messenger[open]:not(.raised) {
+    border-bottom: 1px solid #ffffff22;
+    max-height: min(70dvh, 520px, calc(var(--chat-space) - 8px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #messenger[open] {
+    animation: chat-in 0.16s ease-out;
+  }
+  #messenger[open]::backdrop {
+    animation: chat-dim 0.16s ease-out;
+  }
+  @keyframes chat-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes chat-dim {
+    from {
+      opacity: 0;
+    }
+  }
+}

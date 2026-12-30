@@ -1,0 +1,36 @@
+.home .mark {
+  position: relative;
+  width: min(100%, 626px, 82dvh);
+  margin: 0 auto clamp(13px, 3dvh, 30px);
+  line-height: 0;
+}
+.mark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+@media (max-height: 550px) {
+  .home .mark {
+    width: min(100%, 70dvh);
+    margin-bottom: 8px;
+  }
+}
+.soloFooter {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.2;
+  min-height: 44px;
+}
+.soloFooter a {
+  color: var(--lime);
+  text-underline-offset: 4px;
+  padding-block: 12px;
+}
+header:has(.homeShortcut) .icon:last-child {
+  justify-self: end;
+}

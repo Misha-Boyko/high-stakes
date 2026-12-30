@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-22 -2 928 222" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <!-- Hand-cut letters. The two Hs and the two Ss each have their own slant. -->
+    <g id="highLetters">
+      <path transform="translate(1 65) rotate(-9 38 57)" d="M1 3L32 0 30 42 46 39 49 -4 79 -1 73 114 42 118 45 72 29 74 28 119 0 117Z"/>
+      <path transform="translate(84 61) rotate(-3 22 53)" d="M0 -1L45 1 43 22 37 24 36 83 44 83 46 105 3 110 1 88 8 86 6 23 0 21Z"/>
+      <path transform="translate(134 48) rotate(-5 41 56)" d="M81 23Q71 -4 42 -2C12 -1 -2 22 0 61C1 100 17 119 48 116Q72 113 82 100L82 48 41 48 41 71 55 70 54 86Q35 99 32 66C29 28 41 16 55 37Z"/>
+      <path transform="translate(221 45) rotate(3 38 53)" d="M1 -2L32 0 30 37 47 39 48 2 78 1 74 111 43 114 45 68 28 66 29 109 0 111Z"/>
+    </g>
+    <g id="stakesLetters">
+      <path transform="translate(444 43) rotate(-5 36 56)" d="M70 15Q56 -4 30 0Q0 4 1 35Q1 52 25 65Q48 76 42 86Q36 94 16 76L-2 99Q12 118 40 115C70 111 82 80 62 59Q55 51 37 42Q25 35 33 28Q40 22 55 36Z"/>
+      <path transform="translate(518 46) rotate(4 37 53)" d="M-3 0Q31 -4 74 1L73 31 52 28 49 107 16 110 20 29 -1 32Z"/>
+      <path transform="translate(580 54) rotate(-3 39 55)" fill-rule="evenodd" d="M0 109L24 -2 62 2 82 112 51 115 48 94 33 93 30 113Z M34 72L48 72 42 33Z"/>
+      <path transform="translate(665 54) rotate(3 37 56)" d="M-1 3L30 -2 30 40 49 0 79 8 53 59 77 109 45 116 29 75 29 112 0 110Z"/>
+      <path transform="translate(742 66) rotate(7 30 52)" d="M0 1L61 -2 60 24 30 24 31 40 55 38 56 63 31 64 31 79 63 77 62 105 2 106Z"/>
+      <path transform="translate(812 72) rotate(9 35 56)" d="M68 13Q49 -5 27 0Q-2 6 1 36Q3 54 26 65Q47 75 39 84Q30 91 14 74L-3 98Q15 116 39 113C67 110 81 82 63 59Q57 51 38 41Q27 36 31 29Q37 20 54 35Z"/>
+    </g>
+  </defs>
+  <g stroke="#0d0b18">
+    <g class="highWord">
+      <use xlink:href="#highLetters" transform="translate(1 11)" stroke-width="12" fill="#9267d3"/>
+      <use xlink:href="#highLetters" transform="translate(0 9)" stroke-width="4" stroke="#9563e0" fill="#9563e0"/>
+      <use xlink:href="#highLetters" stroke-width="7" fill="#fff6de"/>
+    </g>
+    <g class="stakesWord">
+      <use xlink:href="#stakesLetters" transform="translate(1 11)" stroke-width="12" fill="#89a832"/>
+      <use xlink:href="#stakesLetters" transform="translate(0 9)" stroke-width="4" stroke="#77a234" fill="#77a234"/>
+      <path d="M610 136L623 78L632 136Z" fill="#0d0b18"/>
+      <use xlink:href="#stakesLetters" stroke-width="7" fill="#d4ff61"/>
+    </g>
+  </g>
+
+  <!-- A seven on the ear tag for seven players. -->
+  <g class="cow" stroke="#100d19" stroke-width="7">
+    <g transform="translate(0 9)">
+      <g transform="rotate(-6 371 110)">
+        <!-- Horns, ears and tag -->
+        <path d="M347 44Q313 38 305 2C284 24 297 63 327 69ZM395 42Q429 40 436 8C458 28 448 61 414 72Z" fill="#ffe6a2"/>
+        <path d="M301 24Q301 46 321 53M440 26Q438 49 420 52" fill="none" stroke="#e99b4e" stroke-width="6"/>
+        <path d="M329 71Q309 45 281 61Q266 69 294 88Q309 103 330 86Z" fill="#30293e"/>
+        <path d="M290 69Q304 64 319 80Q303 93 290 69Z" fill="#ff95a2" stroke-width="4"/>
+        <path d="M410 70Q440 43 471 62Q474 77 449 90Q431 97 407 83Z" fill="#fff8de"/>
+        <path d="M425 79Q446 60 462 68Q443 92 425 79Z" fill="#ff95a2" stroke-width="4"/>
+        <g transform="translate(6 0) rotate(12 297 88)" stroke-width="4">
+          <g class="earTag">
+            <path d="M293 88L301 88 311 99 311 121H282L282 99Z" fill="#ffca43"/>
+            <path d="M291 101H302L295 114" stroke="#261629" fill="none" stroke-width="5"/>
+          </g>
+        </g>
+        <!-- A flop of hair, cream coat, and one big inky patch. -->
+        <path d="M316 135C317 113 302 87 315 58Q322 37 350 32L343 19Q351 13 370 24Q377 7 396 14L386 31C439 39 435 88 424 128Q406 171 316 135Z" fill="#fff9e9"/>
+        <path d="M396 37Q433 48 423 99Q419 117 395 106C372 95 386 83 378 71Q366 42 396 37Z" fill="#352b43" stroke="none"/>
+        <path d="M320 107Q323 95 335 102Q346 114 329 129L319 129Z" fill="#352b43" stroke="none"/>
+        <path d="M321 56Q330 45 342 47M384 47Q400 40 411 51" fill="none" stroke-width="6"/>
+        <g class="cowEyes">
+          <g fill="#ffcdca" stroke-width="5.5">
+            <ellipse cx="343" cy="87" rx="25.5" ry="30"/>
+            <ellipse cx="396" cy="85" rx="26" ry="31"/>
+          </g>
+          <path stroke="#e34861" stroke-width="3" fill="none" d="M322 95L330 95 331 99 337 98M333 107L337 102M362 95L356 97 355 100M416 95L411 93 407 97 403 95M404 106L401 100M375 91L380 93 381 98"/>
+          <g class="cowPupils" fill="#160c20" stroke="none">
+            <ellipse cx="347" cy="88" rx="8.8" ry="13"/>
+            <ellipse cx="392" cy="87" rx="9" ry="13"/>
+            <path d="M349 94h.5M394 93h.5" stroke="#fff" stroke-width="4"/>
+          </g>
+          <g fill="#d7748d" stroke-width="5.5">
+            <path d="M317 90C316 49 361 44 368 82Q341 82 317 90Z"/>
+            <path d="M370 82C375 45 422 42 422 88Q397 81 370 82Z"/>
+          </g>
+          <path d="M328 74Q335 68 346 69M389 67Q400 64 410 70" fill="none" stroke="#ffa4a5" stroke-width="4"/>
+        </g>
+        <g class="cowMouth">
+          <path d="M318 142Q307 114 338 107Q379 97 409 106C444 117 445 159 414 177Q392 194 356 186Q314 181 318 142Z" fill="#ff97ac"/>
+          <path d="M323 144Q332 178 371 179Q420 179 431 139Q432 172 391 183Q329 193 323 144Z" fill="#ed658f" stroke="none"/>
+          <path d="M325 126Q330 114 349 114" fill="none" stroke="#ffd4c1" stroke-width="6"/>
+          <g stroke="none" fill="#391729">
+            <ellipse cx="350" cy="132" rx="8.8" ry="12" transform="rotate(-32 350 132)"/>
+            <ellipse cx="398" cy="129" rx="8.8" ry="12" transform="rotate(32 398 129)"/>
+          </g>
+          <g class="cowSmile">
+            <path d="M337 146Q374 163 413 141Q395 176 363 165Q351 162 337 146Z" fill="#1c1025" stroke-width="4"/>
+            <path d="M363 154L365 161 376 161 376 154Z" fill="#fffae7" stroke="none"/>
+            <path d="M334 149L340 142M409 138L416 143" stroke-width="4.5"/>
+          </g>
+        </g>
+      </g>
+      <g class="smokeTrail" stroke="none" fill="#dfd0f9">
+        <path opacity=".65" d="M465 163C435 155 450 139 446 126C443 113 432 106 442 94C438 111 457 110 460 128C463 144 447 149 465 163Z"/>
+      </g>
+      <g class="cowRoll" stroke-width="5">
+        <path d="M405 144L459 157Q472 161 458 179L401 151Z" fill="#fff7dc"/>
+        <path d="M422 149L418 158M448 155L444 170" fill="none" stroke-width="3.5"/>
+        <path d="M458 158Q472 159 459 179Q446 180 458 158Z" fill="#ff6437"/>
+        <path d="M461 163L458 171" stroke="#ffbc48" stroke-width="3"/>
+      </g>
+    </g>
+  </g>
+</svg>

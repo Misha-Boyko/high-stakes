@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 680 177" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="feedWord">
+      <path transform="translate(22 38) rotate(-8 33 55)" d="M0 2L67 -2 64 26 34 26 33 46 56 43 56 72 31 72 32 111 2 116Z"/>
+      <path transform="translate(95 28) rotate(-5 32 58)" d="M0 2L61 0 59 26 30 25 31 42 55 41 54 66 30 67 30 84 63 81 62 109 0 113Z"/>
+      <path transform="translate(164 23) rotate(1 31 53)" d="M1 -1L62 2 60 27 31 26 30 41 57 40 56 64 31 66 31 82 61 80 65 108 0 111Z"/>
+      <path transform="translate(234 16) rotate(-3 38 54)" fill-rule="evenodd" d="M0 4C49 -8 77 11 77 55Q77 118 2 114Z M32 30L33 85Q47 82 47 55Q47 33 32 30Z"/>
+    </g>
+    <g id="zachWord">
+      <path transform="translate(340 16) rotate(3 35 56)" d="M1 1L72 -2 74 20 39 84 72 79 73 108 0 113 0 90 36 27 1 32Z"/>
+      <path transform="translate(415 24) rotate(-3 39 55)" fill-rule="evenodd" d="M0 109L24 -2 62 2 82 112 51 115 48 94 33 93 30 113Z M34 72L48 72 42 33Z"/>
+      <path transform="translate(499 26) rotate(5 38 57)" d="M76 26Q63 -5 39 0Q-2 2 0 58C1 117 53 136 76 89L52 73Q35 102 32 60Q30 10 51 42Z"/>
+      <path transform="translate(581 33) rotate(8 38 57)" d="M1 3L32 0 30 42 46 39 49 -4 79 -1 73 114 42 118 45 72 29 74 28 119 0 117Z"/>
+    </g>
+  </defs>
+  <g stroke="#100d1c">
+    <use xlink:href="#feedWord" transform="translate(1 11)" stroke-width="12" fill="#9267d3"/>
+    <use xlink:href="#feedWord" transform="translate(0 9)" stroke-width="4" stroke="#9563e0" fill="#9563e0"/>
+    <use xlink:href="#feedWord" stroke-width="7" fill="#fff6de"/>
+    <use xlink:href="#zachWord" transform="translate(1 11)" stroke-width="12" fill="#89a832"/>
+    <use xlink:href="#zachWord" transform="translate(0 9)" stroke-width="4" stroke="#77a234" fill="#77a234"/>
+    <use xlink:href="#zachWord" stroke-width="7" fill="#d4ff61"/>
+  </g>
+</svg>

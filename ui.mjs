@@ -1,0 +1,1029 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import worker from './dist/server/index.js'
+import assert from 'node:assert/strict'
+let db = new DatabaseSync(':memory:')
+db.exec(readFileSync('drizzle/0000_rooms.sql', 'utf8'))
+let env = {
+  DB: {
+    prepare: (q) => ({
+      bind: (...v) => ({
+        first: () => db.prepare(q).get(...v),
+        run: () => ({ meta: db.prepare(q).run(...v) }),
+      }),
+    }),
+    batch: (b) => b.map((a) => a.run()),
+  },
+}
+import { JSDOM, VirtualConsole } from 'jsdom'
+const vc = new VirtualConsole(),
+  errors = []
+vc.on('jsdomError', (e) => {
+  console.log(e.message)
+  errors.push(e)
+})
+vc.on('error', (e) => {
+  console.log(e)
+  errors.push(e)
+})
+let url = 'https://demo/'
+let html = await (await worker.fetch(new Request(url))).text()
+function makePhone(query = '') {
+  let dom = new JSDOM(html, {
+    url: url + query,
+    pretendToBeVisual: true,
+    runScripts: 'dangerously',
+    virtualConsole: vc,
+    beforeParse(w) {
+      w.fetch = (p, o) => worker.fetch(new Request(url, o), env)
+      w.matchMedia = () => ({ matches: false })
+      w.visualViewport = Object.assign(new w.EventTarget(), {
+        height: w.innerHeight,
+        offsetTop: 0,
+      })
+      w.setInterval = () => {}
+      w.AbortSignal = AbortSignal
+      w.HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
+      w.HTMLDialogElement.prototype.close = function () {
+        if (this.open) {
+          this.open = false
+          this.dispatchEvent(new w.Event('close'))
+        }
+      }
+    },
+  })
+  let w = dom.window,
+    $ = (s) => w.document.querySelector(s),
+    wait = async () => {
+      await w.eval('queue')
+      assert.equal(errors.length, 0)
+    }
+  assert.equal(w.eval('sound'), false, 'Phones start muted')
+  return { w, $, wait }
+}
+const { w, $, wait } = makePhone()
+assert.equal($('h1').textContent.trim(), 'High Stakes')
+assert.equal($('.mark svg').getAttribute('viewBox'), '-22 -2 928 222')
+assert($('.mark .cow .smokeTrail'))
+assert($('.mark .cow .cowEyes'))
+assert.equal($('.zachScene'), null)
+const frame = w.requestAnimationFrame
+let nextFrame
+let requestsForFrame = 0
+w.requestAnimationFrame = (run) => {
+  requestsForFrame++
+  nextFrame = run
+  return 1
+}
+const begun = w.performance.now()
+$('.cowTap').click()
+assert($('.zachScene').open)
+assert.equal(w.document.querySelectorAll('.zachScene .leg').length, 4)
+assert($('.zachScene .zachTag'))
+assert($('.zachScene .cow .cowEyes'))
+assert.match($('.walkingZach').getAttribute('transform'), /translate\(-/)
+assert.equal(requestsForFrame, 1)
+nextFrame(begun + 3000)
+assert.equal(requestsForFrame, 1, 'Zach rests without an idle animation loop')
+assert.equal($('.walkingZach').getAttribute('transform'), 'translate(0 0)')
+assert.equal($('#feedTitle').textContent.trim(), 'Feed Zach')
+assert.equal(w.document.querySelectorAll('.snack').length, 4)
+assert.deepEqual(w.zachPose(3000, 750), w.zachPose(60000, 750))
+assert.equal($('.walkingZach').getAttribute('transform'), 'translate(0 0)')
+$('.cowBody').dispatchEvent(new w.Event('click', { bubbles: true }))
+$('.zachScene').click()
+assert(
+  !$('.zachScene').dispatchEvent(new w.Event('cancel', { cancelable: true })),
+)
+w.document.dispatchEvent(new w.Event('visibilitychange'))
+assert($('.zachScene').open)
+$('.snack[data-food=burger]').click()
+assert.equal(requestsForFrame, 2, 'Feeding Zach restarts his walk')
+$('.snack[data-food=hotdog]').click()
+assert.equal(w.document.querySelectorAll('.flyingSnack').length, 1)
+assert($('.snack[data-food=burger]').classList.contains('taken'))
+nextFrame(begun + 60500)
+assert.equal($('.zachScene'), null)
+
+for (const name of ['burger', 'hotdog', 'fries', 'pizza']) {
+  $('.cowTap').click()
+  const now = w.performance.now()
+  const item = $('.snack[data-food=' + name + ']')
+  assert(item.querySelector('svg path'))
+  if (name === 'hotdog') {
+    const gesture = (type, y) =>
+      item.dispatchEvent(
+        new w.PointerEvent(type, {
+          bubbles: true,
+          isPrimary: true,
+          pointerId: 3,
+          clientX: 100,
+          clientY: y,
+          pointerType: 'touch',
+        }),
+      )
+    $('.pasture').getBoundingClientRect = () => ({ top: 100, bottom: 510 })
+    gesture('pointerdown', 600)
+    gesture('pointermove', 450)
+    assert($('.flyingSnack'))
+    gesture('pointercancel', 450)
+    assert.equal($('.flyingSnack'), null)
+    assert(!item.classList.contains('taken'))
+    gesture('pointerdown', 600)
+    gesture('pointermove', 320)
+    gesture('pointerup', 320)
+  } else item.click()
+  assert($('.zachScene.serving'))
+  nextFrame(now + 800)
+  assert($('.flyingSnack'))
+  nextFrame(now + 2400)
+  assert($('.zachScene.fed'))
+  assert.equal($('.flyingSnack'), null)
+  nextFrame(now + 3800)
+  assert(
+    !$('.walkingZach').getAttribute('transform').includes('translate(0 0)'),
+  )
+  nextFrame(now + 5200)
+  assert.equal($('.zachScene'), null)
+}
+w.matchMedia = () => ({ matches: true })
+$('.cowTap').click()
+assert.equal($('.walkingZach').getAttribute('transform'), null)
+$('.zachScene').click()
+assert($('.zachScene').open)
+$('.snack').click()
+assert($('.zachScene.fed'))
+await new Promise((resolve) => setTimeout(resolve, 650))
+assert.equal($('.zachScene'), null)
+w.matchMedia = () => ({ matches: false })
+w.requestAnimationFrame = frame
+console.log(
+  'Zach waits for food, eats all four snacks, supports drag and tap, handles cancellation, replay, and reduced motion',
+)
+for (const use of w.document.querySelectorAll('.mark use')) {
+  assert($(use.getAttribute('xlink:href')))
+}
+assert.equal(w.document.querySelectorAll('.tile svg').length, 4)
+// Each phone owns a different session and uses the real worker and room.
+const host = { w, $, wait }
+const alex = makePhone()
+const sam = makePhone()
+const party = [host, alex, sam]
+function wheelDesign(phone) {
+  const { wheel, wheelKinds } = phone.w.eval('r')
+  assert.equal(wheel.length, 8)
+  assert.equal(new Set(wheel).size, 8)
+  assert.deepEqual(Array.from(wheelKinds).filter(Boolean).sort(), [
+    'dare',
+    'forfeit',
+    'wild',
+  ])
+  assert.equal(wheelKinds.filter((kind) => kind === null).length, 5)
+  const wedges = phone.w.document.querySelectorAll('.spinWheel .wedge')
+  assert.equal(wedges.length, 8)
+  return Array.from(wedges, (wedge) => [
+    wedge.dataset.slice,
+    wedge.querySelector('.wheelLabel text').textContent,
+    wedge.firstElementChild.getAttribute('fill'),
+  ])
+}
+function previewSlice(phone, slot) {
+  phone
+    .$('.wedge[data-slice="' + slot + '"]')
+    .dispatchEvent(new phone.w.MouseEvent('click', { bubbles: true }))
+}
+async function spinWheel(phone, design, pass = false, slot = null) {
+  const { w, $, wait } = phone
+  const before = w.eval('r')
+  assert.equal(before.turn, before.me)
+  assert.deepEqual(wheelDesign(phone), design)
+  const preview = before.wheelKinds.findIndex(Boolean)
+  previewSlice(phone, preview)
+  assert($('.wheelInfo').textContent.includes(before.wheel[preview]))
+  const button = $(
+    pass ? '.wheelActions button:nth-child(2)' : '.wheelActions .primary',
+  )
+  assert(button && !button.disabled)
+  if (pass) assert.match(button.textContent, /Pass · \$50/)
+  // Force each slot once in the first shared round so all three
+  // replacement paths run even when other spins land on cash.
+  const random = Math.random
+  try {
+    if (slot != null) Math.random = () => (slot + 0.5) / 8
+    button.click()
+    await wait()
+  } finally {
+    Math.random = random
+  }
+  const after = w.eval('r')
+  const { spin } = after
+  if (slot != null) assert.equal(spin.k, slot)
+  assert.equal(after.spinsLeft, before.spinsLeft - 1)
+  assert.equal(after.end, after.spinsLeft === 0)
+  assert.equal(spin.name, before.names[pass ? 1 : before.turn])
+  assert.deepEqual(spin.before, before.wheel)
+  assert.equal(spin.s, before.wheel[spin.k])
+  assert.deepEqual(after.wheelKinds, before.wheelKinds)
+  assert.equal(after.wheel.length, 8)
+  for (let i = 0; i < 8; i++) {
+    if (i === spin.k && before.wheelKinds[i])
+      assert.notEqual(after.wheel[i], before.wheel[i])
+    else assert.equal(after.wheel[i], before.wheel[i])
+  }
+  assert.deepEqual(wheelDesign(phone), design)
+  if (!after.practice && !after.sharedWheel) {
+    assert.equal($('.wheelContinue'), null)
+    assert(!$('.wheelActions .primary'))
+    return
+  }
+  const next = $('.wheelContinue')
+  assert(next && !next.disabled, 'The wheel should wait for a tap to continue')
+  assert.equal($('.finish .primary'), null)
+  assert.equal(Number($('.wedge.landed').dataset.slice), spin.k)
+  const result = $('.wheelInfo').textContent
+  if (before.wheelKinds[spin.k]) assert(result.includes(spin.s))
+  previewSlice(phone, (spin.k + 1) % 8)
+  assert.equal($('.wheelInfo').textContent, result)
+  next.click()
+  await wait()
+  assert.equal($('.wheelContinue'), null)
+  if (after.end) {
+    assert($('.finish'))
+    assert.equal(!!$('.finish .primary'), !!after.sharedWheel || after.me === 0)
+  } else assert.deepEqual(wheelDesign(phone), design)
+}
+async function repeatWheel(phone, design) {
+  const before = phone.w.eval('r')
+  assert.equal(before.spinsLeft, 0)
+  phone.$('.finish .primary').click()
+  await phone.wait()
+  const next = phone.w.eval('r')
+  assert.equal(next.round, before.round + 1)
+  assert.equal(next.spinsLeft, 8)
+  assert.deepEqual(next.wheel, before.wheel)
+  assert.deepEqual(next.wheelKinds, before.wheelKinds)
+  assert.deepEqual(wheelDesign(phone), design)
+}
+async function sync(phone) {
+  assert(await phone.w.send('poll'))
+  await phone.wait()
+}
+w.localStorage.nick = 'Jack'
+assert(await w.send('create'))
+const code = w.eval('r.code')
+alex.w.localStorage.nick = 'Alex'
+assert(await alex.w.send('join', null, code))
+await sync(host)
+assert(await w.send('start', { g: 2 }))
+const onlineDesign = wheelDesign(host)
+assert.equal(w.eval('r.spinsLeft'), 8)
+assert(!w.eval('r.practice'))
+$('#chat').click()
+assert.equal(w.eval('thread'), '0,1')
+assert.equal($('.newGroup'), null)
+assert.notEqual(w.document.activeElement, $('#body'))
+$('#body').value = 'Ready?'
+$('#composer button').click()
+await wait()
+w.chatClose()
+await sync(alex)
+assert.equal(alex.$('#badge').textContent, '1')
+alex.$('#chat').click()
+assert.equal(alex.$('.bubble').textContent, 'Ready?')
+assert.notEqual(alex.w.document.activeElement, alex.$('#body'))
+alex.w.chatClose()
+async function watchWheel() {
+  const tv = makePhone('?tv=' + code)
+  await tv.wait()
+  const screens = [host, alex, tv]
+  const clocks = [Date, ...screens.map(({ w }) => w.Date)]
+  const original = clocks.map((clock) => clock.now)
+  const animations = [0, 0, 0]
+  const throws = []
+  let now = Date.now()
+  async function tickAt(time) {
+    now = time
+    for (const { w } of screens) w.tick()
+    await Promise.all(screens.map((screen) => screen.wait()))
+  }
+  try {
+    for (const clock of clocks) clock.now = () => now
+    screens.forEach(({ w }, index) => {
+      // Stub only the animation transport. Run the app's real frame builder.
+      w.Element.prototype.animate = function (frames, options) {
+        if (this.id === 'disc') {
+          animations[index]++
+          throws[index] = { frames, options }
+        }
+        return { finished: Promise.resolve(), cancel() {} }
+      }
+    })
+    const pass = $('.wheelActions button:nth-child(2)')
+    assert.match(pass.textContent, /Pass · \$50/)
+    assert.equal(w.eval('r.passCost'), 50)
+    pass.click()
+    await wait()
+    await tickAt(now + 1000)
+    for (const { w } of screens) {
+      const state = w.eval('r')
+      assert.equal(state.turn, 1)
+      assert.equal(state.passes[0], 0)
+      assert.equal(state.score[0], 450)
+      assert.equal(state.spinsLeft, 8)
+      assert.equal(state.spin, null)
+    }
+    assert.deepEqual(animations, [0, 0, 0])
+    for (let i = 0; i < 8; i++) {
+      const actor = i % 2 ? host : alex
+      assert(actor.$('.now'))
+      await spinWheel(actor, onlineDesign, false, i)
+      const { spin, wheelKinds } = actor.w.eval('r')
+      // Spectators receive the event partway through its animation.
+      await tickAt(spin.at + 1000)
+      assert.deepEqual(animations, [i + 1, i + 1, i + 1])
+      const sender = screens.indexOf(actor)
+      for (const [index, motion] of throws.entries()) {
+        assert.deepEqual(
+          Array.from(motion.frames, (f) => f.transform),
+          Array.from(throws[sender].frames, (f) => f.transform),
+        )
+        assert.equal(motion.frames.at(-1).transform, 'rotate(0deg)')
+        assert.equal(motion.options.duration, throws[sender].options.duration)
+        assert.equal(-motion.options.delay, index === sender ? 0 : 1000)
+      }
+      if (i === 0) {
+        assert(await w.send('chat', { to: [1], body: 'Saw that!' }))
+        await sync(alex)
+      }
+      await tickAt(spin.at + 3000)
+      for (const screen of screens) {
+        const { $, w } = screen
+        assert.equal(w.eval('r.spin.id'), spin.id)
+        assert.equal(Number($('.wedge.landed').dataset.slice), spin.k)
+        const copy = $('.wheelInfo').textContent
+        if (screen !== actor) assert(copy.includes(spin.name))
+        if (wheelKinds[spin.k]) assert(copy.includes(spin.s))
+        assert(!$('.wheelActions button:enabled'))
+        assert(!$('.finish .primary'))
+      }
+      await tickAt(spin.at + 4300)
+      assert.deepEqual(animations, [i + 1, i + 1, i + 1])
+    }
+    for (const { $ } of screens) assert($('.finish'))
+    assert($('.finish .primary'))
+    assert(!alex.$('.finish .primary') && !tv.$('.finish .primary'))
+  } finally {
+    clocks.forEach((clock, index) => (clock.now = original[index]))
+    for (const { w } of screens) delete w.Element.prototype.animate
+    tv.w.close()
+  }
+}
+await watchWheel()
+console.log(
+  'Two phones and TV watched all eight landings once, including a paid pass and mid-spin chat',
+)
+await repeatWheel(host, onlineDesign)
+assert(await w.send('lobby'))
+assert(await w.send('start', { g: 3 }))
+for (const phone of [host, alex, host]) {
+  await sync(phone)
+  assert(phone.$('.current.mineSeat'))
+  phone.$('.moves .primary').click()
+  phone.$('.move-double').click()
+  await phone.wait()
+}
+assert.equal(w.eval('r.result.hits.length'), 1)
+assert(await w.send('lobby'))
+console.log(
+  'Two independent phones traded spins and played head-to-head Roulette',
+)
+sam.w.localStorage.nick = 'Sam'
+assert(await sam.w.send('join', null, code))
+await sync(host)
+assert.equal(w.eval('r.names.join()'), 'Jack,Alex,Sam')
+assert(await w.send('start', { g: 3 }))
+await Promise.all([alex, sam].map(sync))
+assert.equal(w.eval('r.g'), 3)
+assert($('.current.mineSeat'))
+assert.match($('.now').textContent, /Your turn/)
+assert.match($('.now').textContent, /\$6/)
+assert.match($('.movePrompt').textContent, /Tap a chamber/)
+assert.doesNotMatch($('style').textContent, /animation[^;{}]*\binfinite\b/)
+$('#chat').click()
+$('.threadRow').click()
+assert.notEqual(w.document.activeElement, $('#body'))
+w.visualViewport.height = 345
+w.visualViewport.offsetTop = 21
+w.visualViewport.dispatchEvent(new w.Event('resize'))
+assert.equal($('#messenger').style.getPropertyValue('--visible'), '345px')
+assert.equal(
+  $('#messenger').style.getPropertyValue('--lift'),
+  w.innerHeight - 366 + 'px',
+)
+assert($('#messenger').classList.contains('raised'))
+w.visualViewport.height = w.innerHeight
+w.visualViewport.offsetTop = 0
+w.visualViewport.dispatchEvent(new w.Event('resize'))
+assert(!$('#messenger').classList.contains('raised'))
+$('#body').value = 'hey'
+$('#composer button').click()
+await wait()
+assert.equal($('.bubble').textContent, 'hey')
+assert.notEqual(w.document.activeElement, $('#body'))
+$('.back').click()
+$('.newGroup').click()
+let checkboxes = w.document.querySelectorAll('input[type=checkbox]')
+checkboxes[0].click()
+checkboxes[1].click()
+$('#makeGroup').click()
+assert.equal(w.eval('thread'), '0,1,2')
+assert.notEqual(w.document.activeElement, $('#body'))
+// Swipe from the new group into the existing DM, then back to its draft.
+function swipe(dx, dy = 0) {
+  const list = $('#bubbles')
+  for (const down of [true, false]) {
+    const evt = new w.Event(down ? 'touchstart' : 'touchend', {
+      bubbles: true,
+      cancelable: true,
+    })
+    evt.touches = down ? [{ clientX: 180, clientY: 80 }] : []
+    evt.changedTouches = [{ clientX: 180 + dx, clientY: 80 + dy }]
+    list.dispatchEvent(evt)
+  }
+}
+$('#body').value = 'Deal?'
+$('#body').dispatchEvent(new w.Event('input'))
+swipe(-75, 100)
+assert.equal(w.eval('thread'), '0,1,2')
+swipe(-100)
+assert.equal(w.eval('thread'), '0,1')
+assert.equal($('#body').value, '')
+swipe(100)
+assert.equal(w.eval('thread'), '0,1,2')
+assert.equal($('#body').value, 'Deal?')
+assert.notEqual(w.document.activeElement, $('#body'))
+w.chatClose()
+await sync(alex)
+await sync(sam)
+assert.equal(sam.w.eval('r.messages.length'), 0)
+alex.$('#chat').click()
+assert.equal(alex.$('.bubble').textContent, 'hey')
+alex.$('#body').value = 'Deal!'
+alex.$('#composer button').click()
+await alex.wait()
+alex.w.chatClose()
+await sync(host)
+assert.equal($('#badge').textContent, '1')
+assert.equal($('#banner'), null)
+assert.equal($('#chat').getAttribute('aria-label'), 'Chat, 1 unread message')
+$('#chat').click()
+assert.equal(
+  w.document.querySelector('#body') === w.document.activeElement,
+  false,
+)
+assert.equal($('#badge').textContent, '')
+assert.equal(w.eval('thread'), '0,1')
+w.chatClose()
+const cylinder = $('.cylinder')
+const firstSeat = $('.seat')
+$('.seat').click()
+assert($('.move-peek') && $('.move-show') && $('.move-swap'))
+assert.equal($('.seat.sel'), firstSeat)
+assert.equal($('.cylinder'), cylinder)
+$('.move-swap').click()
+assert.match($('.movePrompt').textContent, /second chamber/)
+w.document.querySelectorAll('.seat')[1].click()
+assert.match($('.move-swap').textContent, /Confirm swap/)
+assert.equal(w.document.querySelectorAll('.seat.sel').length, 2)
+assert.equal($('.cylinder'), cylinder)
+$('.movePrompt button').click()
+assert.equal($('.seat.sel'), null)
+firstSeat.click()
+assert.equal($('.cylinder'), cylinder)
+// Simulate a lost response to a successful move. Only poll on reconnect.
+const liveFetch = w.fetch
+const requests = []
+w.fetch = async (path, opts) => {
+  requests.push(JSON.parse(opts.body).a)
+  const res = await liveFetch(path, opts)
+  if (requests.length === 1) throw Error('lost response')
+  return res
+}
+$('.move-peek').click()
+await wait()
+assert($('.connection'))
+w.dispatchEvent(new w.Event('online'))
+await wait()
+assert.deepEqual(requests, ['peek', 'poll'])
+assert.equal($('.connection'), null)
+w.fetch = liveFetch
+assert.equal(w.eval('r.credit[0]'), 4)
+assert.equal(w.eval('r.private.filter(v=>v!=null).length'), 1)
+assert($('.personal.mineSeat'))
+await sync(alex)
+assert.equal(alex.$('.personal'), null)
+assert(alex.$('.current.mineSeat'))
+alex.$('.seat').click()
+alex.$('.move-swap').click()
+alex.w.document.querySelectorAll('.seat')[1].click()
+alex.$('.move-swap').click()
+await alex.wait()
+assert.equal(alex.w.eval('r.credit[1]'), 2)
+console.log(
+  'Private chat, group drafts, reconnect, private peek and swap passed',
+)
+
+for (let round = 1; round <= 5; round++) {
+  await sync(host)
+  for (let i = 0; i < 10 && !w.eval('r.end'); i++) {
+    const player = party[w.eval('r.turn')]
+    if (player !== host) await sync(player)
+    assert(player.$('.now'))
+    const board = player.$('.cylinder')
+    player.$('.moves .primary').click()
+    assert.equal(player.$('.cylinder'), board)
+    player.$('.move-rotate').click()
+    await player.wait()
+    if (player !== host) await sync(host)
+  }
+  assert.equal(w.eval('r.result.hits.length'), 2)
+  $('.finish .primary').click()
+  await wait()
+  assert.equal(w.eval('r.round'), round + 1)
+}
+console.log('Three phones finished five rounds of Roulette')
+
+assert(await w.send('lobby'))
+assert(await w.send('start', { g: 1 }))
+for (let round = 1; round <= 5; round++) {
+  await Promise.all([alex, sam].map(sync))
+  const cards = $('.duel')
+  const text = cards.textContent
+  const header = $('header')
+  if (round === 1) {
+    assert(await alex.w.send('chat', { to: [0], body: 'Pick A?' }))
+    await sync(host)
+    assert.equal($('#badge').textContent, '1')
+    assert.equal($('#banner, .alert, #innerAlert'), null)
+    assert.equal(w.getComputedStyle(w.document.body).position, 'fixed')
+    assert.equal(
+      w.getComputedStyle(w.document.documentElement).overflow,
+      'hidden',
+    )
+    assert.equal(w.getComputedStyle($('#badge')).position, 'absolute')
+  }
+  for (const other of [alex, sam]) {
+    other.$('.duel button:last-child').click()
+    await other.wait()
+    await sync(host)
+    assert.equal($('header'), header)
+    assert.equal($('.duel'), cards)
+    assert.equal(cards.textContent, text)
+  }
+  $('.duel button').click()
+  await wait()
+  await sync(alex)
+  assert.equal(w.eval('r.result.counts.join()'), '1,2')
+  assert($('.duel .picked'))
+  assert.match($('.outcome').textContent, /You picked A.*\+\$200/)
+  assert.match(alex.$('.outcome').textContent, /You picked B.*−\$100/)
+  assert($('.voteSplit'))
+  $('.finish .primary').click()
+  await wait()
+  assert.equal(w.eval('r.round'), round + 1)
+}
+console.log(
+  'Five Majority rounds kept the live cards in place through a DM and remote votes',
+)
+async function testVoteTimer() {
+  const clocks = new Map(
+    [Date, ...party.map((p) => p.w.Date)].map((clock) => [clock, clock.now]),
+  )
+  let now = Date.now()
+  async function setTimer(seconds) {
+    $('header [aria-label="Game menu"]').click()
+    const rules = Array.from(w.document.querySelectorAll('#modal button')).find(
+      (btn) => btn.textContent === 'Party rules',
+    )
+    rules.click()
+    const timer = $('#voteSeconds')
+    assert.deepEqual(
+      Array.from(timer.options, (op) => Number(op.value)).sort((a, b) => a - b),
+      [0, 15, 30, 60],
+    )
+    assert.equal(Number(timer.value), w.eval('r.voteSeconds'))
+    timer.value = String(seconds)
+    $('#applyRules').click()
+    await wait()
+    assert.equal(w.eval('r.rules.voteSeconds'), seconds)
+  }
+  try {
+    for (const clock of clocks.keys()) clock.now = () => now
+    assert(await w.send('lobby'))
+    assert(await w.send('start', { g: 1 }))
+    await Promise.all(party.map(sync))
+    const deadline = w.eval('r.voteDeadline')
+    const balance = w.eval('r.score[0]')
+    assert.equal(w.eval('r.voteSeconds'), 30)
+    assert.equal($('.voteTimer').textContent, '0:30 left')
+    await setTimer(15)
+    assert.equal(
+      w.eval('r.voteDeadline'),
+      deadline,
+      'The current round keeps the original deadline',
+    )
+    const cards = $('.duel')
+    now = deadline - 5000
+    w.tick()
+    await wait()
+    assert.equal($('.voteTimer').textContent, '0:05 left')
+    assert.equal($('.duel'), cards)
+    alex.$('.duel button').click()
+    sam.$('.duel button:last-child').click()
+    await Promise.all([alex.wait(), sam.wait()])
+    now += 1000
+    w.tick()
+    await wait()
+    assert.equal($('.duel'), cards)
+    assert.equal($('.voteTimer').textContent, '0:04 left')
+    assert.equal(w.eval('r.total'), 2)
+    now = deadline
+    w.updateVoteClock()
+    assert.match($('.turn').textContent, /Voting closed/)
+    assert.equal(w.document.querySelectorAll('.duel button:disabled').length, 2)
+    // Simulate an in-flight vote arriving a fraction too late.
+    assert(await w.send('vote', 1))
+    assert(w.eval('r.end'))
+    assert.equal(w.eval('r.voted'), null)
+    assert.equal(w.eval('r.result.counts.join()'), '1,1')
+    assert.equal(w.eval('r.score[0]'), balance)
+    assert.match($('.voteSplit').textContent, /1 missed/)
+    assert.match($('.outcome p').textContent, /No vote · No change/)
+    $('.finish .primary').click()
+    await wait()
+    assert.equal(w.eval('r.voteDeadline'), now + 15000)
+    assert.equal($('.voteTimer').textContent, '0:15 left')
+    await setTimer(0)
+    now += 15000
+    w.tick()
+    await wait()
+    assert(w.eval('r.end'))
+    assert.match($('.voteSplit').textContent, /No votes/)
+    $('.finish .primary').click()
+    await wait()
+    assert.equal(w.eval('r.voteDeadline'), null)
+    assert.equal($('.voteTimer').textContent, 'No time limit')
+    now += 120000
+    await sync(host)
+    assert(!w.eval('r.end'))
+    assert(!$('.duel button').disabled)
+  } finally {
+    for (const [clock, original] of clocks) clock.now = original
+  }
+}
+await testVoteTimer()
+console.log(
+  'Majority countdown stayed in place across polls, ignored late votes, and followed host timer changes',
+)
+alex.w.close()
+sam.w.close()
+
+async function testPairLink(game) {
+  const wheel = game === 2
+  const link = wheel
+    ? '?pair=' + 'b'.repeat(32) + '&game=wheel'
+    : '?pair=' + 'a'.repeat(32)
+  const board = wheel ? '.spinWheel' : '.cylinder'
+  const active = wheel ? '.wheelActions .primary' : '.current.mineSeat'
+  const guests = [makePhone(link), makePhone(link), makePhone(link)]
+  const [first, second, late] = guests
+  async function join(phone, name) {
+    phone.$('#nick').value = name
+    phone.$('#pairForm .primary').click()
+    await phone.wait()
+  }
+  async function sendAndRead(sender, recipient, message) {
+    sender.$('#chat').click()
+    assert.notEqual(sender.w.document.activeElement, sender.$('#body'))
+    sender.$('#body').value = message
+    sender.$('#composer button').click()
+    await sender.wait()
+    sender.$('#returnToGame').click()
+    await sync(recipient)
+    assert.equal(recipient.$('#badge').textContent, '1')
+    recipient.$('#chat').click()
+    assert.equal(recipient.$('.bubble:last-child').textContent, message)
+    assert.equal(recipient.$('#badge').textContent, '')
+    assert.notEqual(recipient.w.document.activeElement, recipient.$('#body'))
+    recipient.$('#returnToGame').click()
+  }
+  try {
+    await join(first, 'Jack')
+    assert.equal(first.w.eval('r.g'), -1)
+    if (wheel) {
+      assert.match(first.$('.lobby').textContent, /The Wheel/)
+      const copy = first.$('.lobby .primary')
+      await first.w.copyPair(copy)
+      assert.equal(first.$('.lobby input').value, url + link)
+    }
+    await join(second, 'Alex')
+    await sync(first)
+    for (const phone of [first, second]) {
+      assert(phone.w.eval('r.quickPair'))
+      assert.equal(phone.w.eval('r.g'), game)
+      assert.equal(phone.w.eval('r.names.join()'), 'Jack,Alex')
+      assert(phone.$(board))
+    }
+    assert(first.$(active))
+    assert(!second.$(active))
+    await sendAndRead(first, second, 'Your seat looks safe.')
+    await sendAndRead(second, first, 'I see what you did there.')
+    await join(late, 'Sam')
+    assert.match(late.$('#pairError').textContent, /both seats are taken/i)
+    assert(!late.$(board))
+  } finally {
+    for (const phone of guests) phone.w.close()
+  }
+}
+await testPairLink(3)
+await testPairLink(2)
+console.log(
+  'Two-player invites opened Roulette and The Wheel with two-way private chat, unread badges, no keyboard focus, and no third seat',
+)
+const shared = makePhone('?play=duo')
+await shared.wait()
+assert(shared.w.eval('r.sharedWheel'))
+assert(!shared.w.eval('r.practice'))
+assert.equal(shared.w.eval('r.names.length'), 2)
+assert.equal(shared.$('#chat'), null)
+const sharedDesign = wheelDesign(shared)
+for (let round = 1; round <= 5; round++) {
+  const start = shared.w.eval('r')
+  assert.equal(start.spinsLeft, 8)
+  const pass = shared.$('.wheelActions button:nth-child(2)')
+  if (start.score[start.turn] >= start.passCost) {
+    assert.match(pass.textContent, /Pass · \$50/)
+    pass.click()
+    await shared.wait()
+    assert.equal(shared.w.eval('r.turn'), 1 - start.turn)
+    assert.equal(
+      shared.w.eval('r.score')[start.turn],
+      start.score[start.turn] - 50,
+    )
+  } else assert(!pass || pass.disabled)
+  assert.equal(shared.w.eval('r.spinsLeft'), 8)
+  assert.deepEqual(shared.w.eval('r.wheel'), start.wheel)
+  assert.deepEqual(wheelDesign(shared), sharedDesign)
+  for (let i = 0; i < 8; i++) {
+    assert(
+      shared
+        .$('.takingSpin')
+        .textContent.includes(shared.w.eval('r.names[r.turn]')),
+    )
+    await spinWheel(shared, sharedDesign, false, round === 1 ? i : null)
+  }
+  await repeatWheel(shared, sharedDesign)
+}
+shared.w.close()
+console.log('Shared Wheel passed and spun on one phone for five rounds')
+
+w.eval('r=undefined;home()')
+$('.tile-0').click()
+assert($('#hostImposter'))
+assert(!$('#passPlay'))
+$('#nick').value = 'Jack'
+$('#hostImposter .primary').click()
+await wait()
+assert($('.imposterLobby'))
+assert.equal(w.eval('r.rules.passPlay'), false)
+assert.equal(w.eval('r.humans'), 1)
+const room = w.eval('r.code')
+$('.imposterLobby .row button').click()
+assert.equal($('#passPlay').checked, false)
+assert($('#players').disabled)
+$('#passPlay').click()
+assert.equal($('#players').disabled, false)
+assert.equal($('#imposters').value, '1')
+assert.equal($('#hint').checked, true)
+$('#imposters').value = '2'
+w.filterPool('one')
+assert.equal(w.categoryPool().length, 1)
+$('#applyRules').click()
+await wait()
+assert.equal(w.eval('r.rules.passPlay'), true)
+assert.equal(w.eval('r.g'), -1)
+assert.equal($('.imposterLobby .primary').textContent, 'Deal cards')
+$('.imposterLobby .primary').click()
+await wait()
+assert.equal(w.eval('r.count'), 2)
+assert.equal(w.eval('r.code'), room)
+assert.equal(w.eval('r.passPlay'), true)
+
+for (let round = 1; round <= 5; round++) {
+  for (let i = 0; i < 10 && !w.eval('r.end'); i++) {
+    const s = w.eval('r')
+    assert.equal($('#clue, .game input, #chat'), null)
+    if (s.cursor < s.names.length) {
+      assert(!$('.faceUp'))
+      if (s.cursor === 0) {
+        const card = $('.roleCard')
+        const gesture = (type, x) =>
+          card.dispatchEvent(
+            new w.PointerEvent(type, {
+              bubbles: true,
+              isPrimary: true,
+              pointerId: 4,
+              clientX: x,
+              clientY: 70,
+            }),
+          )
+        gesture('pointerdown', 120)
+        gesture('pointermove', 180)
+        assert(card.classList.contains('rubbing'))
+        assert(!$('.faceUp'))
+        gesture('pointerup', 180)
+      } else $('.roleCard').click()
+      assert($('.faceUp'))
+      assert($('.faceUp').textContent.includes(s.secret))
+      $('.mode-0 .primary').click()
+      w.flipCard()
+      assert.equal($('.faceUp'), null)
+      assert.equal($('.roleCard'), null)
+    } else {
+      $('.reveal').click()
+      $('#modal .primary').click()
+    }
+
+    await wait()
+  }
+  assert.equal(w.eval('r.result.spies.length'), 2)
+  $('.finish .primary').click()
+  await wait()
+  assert.equal(w.eval('r.round'), round + 1)
+}
+console.log('Pass and play privately dealt five rounds')
+w.close()
+
+// Seven independent documents, localStorage identities and UI event loops
+// share only the Worker and room database. Poll via the normal app timer.
+async function testImposterPhones() {
+  const host = makePhone('?play=imposter')
+  const phones = [host]
+  async function poll({ w, wait }) {
+    w.eval('lastPoll = 0')
+    w.tick()
+    await wait()
+  }
+  try {
+    host.$('#hostImposter #nick').value = 'Leader'
+    host.$('#hostImposter .primary').click()
+    await host.wait()
+    const code = host.w.eval('r.code')
+    assert.match(code, /^[A-Z2-9]{5}$/)
+    assert.equal(host.w.eval('r.rules.passPlay'), false)
+    for (let i = 1; i < 7; i++) {
+      const guest = makePhone('?join=' + code)
+      phones.push(guest)
+      assert.equal(guest.$('#code').value, code)
+      guest.$('#nick').value = 'Guest ' + i
+      guest.$('#modal form .primary').click()
+      await guest.wait()
+      assert.equal(guest.w.eval('r.me'), i)
+      assert.equal(guest.$('.imposterLobby .primary'), null)
+    }
+    await poll(host)
+    assert.equal(host.$('.joinedPlayers').children.length, 7)
+    assert.equal(host.$('.imposterLobby .primary').textContent, 'Deal cards')
+    for (let round = 1; round <= 5; round++) {
+      host
+        .$(round === 1 ? '.imposterLobby .primary' : '.finish .primary')
+        .click()
+      await host.wait()
+      await Promise.all(phones.slice(1).map(poll))
+      const cards = phones.map(({ w, $ }, i) => {
+        const state = w.eval('r')
+        assert.equal(state.g, 0)
+        assert.equal(state.code, code)
+        assert.equal(state.me, i)
+        assert.equal(state.humans, 7)
+        assert.equal(state.round, round)
+        assert.equal(state.passPlay, false)
+        assert.equal(state.result, null)
+        assert.equal(state.spies, undefined)
+        assert.equal(state.word, undefined)
+        assert.equal($('.roleCard strong').textContent, 'Your card')
+        assert.equal($('.faceUp'), null)
+        assert.equal(!!$('.reveal'), i === 0)
+        $('.roleCard').click()
+        const value = $('.faceUp strong').textContent
+        assert.equal(value, state.secret)
+        assert.equal(!!state.hint, value === 'Imposter')
+        assert.equal($('.mode-0 [onclick*="passCard"]'), null)
+        $('.roleCard').click()
+        assert.equal($('.faceUp'), null)
+        return value
+      })
+      assert.equal(cards.filter((v) => v === 'Imposter').length, 1)
+      assert.equal(new Set(cards).size, 2)
+      host.$('.reveal').click()
+      host.$('#modal .primary').click()
+      await host.wait()
+      await Promise.all(phones.slice(1).map(poll))
+      for (const { w, $ } of phones) {
+        const result = w.eval('r.result')
+        assert.equal(result.spies.length, 1)
+        assert.equal(result.spies[0], cards.indexOf('Imposter'))
+        assert.equal(
+          result.word,
+          cards.find((v) => v !== 'Imposter'),
+        )
+        assert.equal($('.roleCard'), null)
+      }
+    }
+    console.log(
+      'Seven phone windows hosted, joined, privately checked and revealed five Imposter deals with one Imposter each.',
+    )
+  } finally {
+    for (const phone of phones) phone.w.close()
+  }
+}
+await testImposterPhones()
+
+// Exercise the private test link just like a player, including returning to
+// the picker between games. No room or artificial timer events are needed.
+async function testPracticeLauncher() {
+  const { w, $, wait } = makePhone('?play=solo')
+  // A phone may already have a saved friend room in the same tab.
+  w.sessionStorage.room = 'FRND7'
+  const tap = async (selector) => {
+    const button = $(selector)
+    assert(button && !button.disabled, 'Expected a usable ' + selector)
+    button.click()
+    await wait()
+  }
+  try {
+    for (const game of [0, 1, 2, 3]) {
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 4)
+      await tap('.tile-' + game)
+      assert(w.eval('r.practice'))
+      assert.equal(w.eval('r.g'), game)
+      for (let round = 1; round <= 2; round++) {
+        assert.equal(w.eval('r.round'), round)
+        assert(!w.eval('r.end'))
+        if (game === 0) {
+          assert(!$('.faceUp'))
+          await tap('.roleCard')
+          assert.equal($('.faceUp strong').textContent, w.eval('r.secret'))
+          await tap('.roleCard')
+          await tap('.reveal')
+          await tap('#modal .primary')
+          assert.equal(w.eval('r.result.spies.length'), 1)
+        } else if (game === 1) {
+          await tap('.duel button:nth-child(' + round + ')')
+          assert.equal(w.eval('r.voted'), round - 1)
+          assert($('.voteSplit') && $('.outcome'))
+        } else if (game === 2) {
+          const phone = { w, $, wait }
+          const design = wheelDesign(phone)
+          assert.equal(w.eval('r.spinsLeft'), 8)
+          const canPass = w.eval('r.score[0] >= r.passCost')
+          for (let i = 0; i < 8; i++)
+            await spinWheel(phone, design, i === 0 && canPass)
+          await repeatWheel(phone, design)
+          continue
+        } else {
+          for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
+            assert($('.current.mineSeat'))
+            await tap('.moves .primary')
+            await tap('.move-rotate')
+          }
+          assert(w.eval('r.result.hits.length') > 0)
+        }
+        assert(w.eval('r.end'))
+        await tap('.finish .primary')
+        assert.equal(w.eval('r.round'), round + 1)
+      }
+      await tap('.homeShortcut')
+      assert($('.home'))
+      assert.equal(w.sessionStorage.room, 'FRND7')
+    }
+  } finally {
+    w.close()
+  }
+  const regular = makePhone()
+  try {
+    regular.$('.tile-1').click()
+    await regular.wait()
+    assert(!regular.w.eval('r?.practice'))
+    assert(regular.$('#modal').open)
+    assert.equal(regular.$('.game'), null)
+  } finally {
+    regular.w.close()
+  }
+  console.log(
+    'Two UI rounds of each practice game, home shortcuts and isolated normal entry passed',
+  )
+}
+await testPracticeLauncher()

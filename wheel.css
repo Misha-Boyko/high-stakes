@@ -1,0 +1,196 @@
+/* Fixed rows keep the pointer steady through a spin and its result. */
+.game.mode-2:has(.spinWheel) {
+  --wheel-size: min(
+    100%,
+    390px,
+    50dvh,
+    calc(
+      100dvh - 346px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
+    )
+  );
+  margin-block-start: clamp(0px, calc(35dvh - 240px), 140px);
+}
+.mode-2 .spinWheel {
+  isolation: isolate;
+  width: var(--wheel-size);
+  border-radius: 50%;
+  margin: clamp(14px, 3dvh, 29px) auto 0;
+  box-shadow:
+    0 5px 0 #0b0a15,
+    0 12px 24px #0c0a1838;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.spinWheel #disc,
+.spinWheel .wheelFace,
+.spinWheel .wheelPointer {
+  position: absolute;
+  inset: 0;
+}
+.spinWheel .wheelFace,
+.spinWheel .wheelPointer,
+.spinWheel.spinning,
+.spinWheel:has(.landed) {
+  pointer-events: none;
+}
+.spinWheel .wedge {
+  cursor: pointer;
+}
+.spinWheel svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.spinWheel .wheelPointer {
+  transform-origin: 50% 5%;
+  top: -3%;
+}
+.mode-2 .wheelInfo {
+  height: clamp(98px, 15dvh, 133px);
+  padding: 6px;
+  max-width: 415px;
+  margin: auto;
+  display: grid;
+  align-content: center;
+  line-height: 1.25;
+  gap: 6px;
+  text-wrap: balance;
+}
+.wheelInfo b {
+  font-size: clamp(18px, 5.1vw, 23px);
+  font-weight: 700;
+}
+.wheelInfo span {
+  font-size: clamp(14px, 3.75vw, 16px);
+  color: var(--soft);
+}
+.wheelInfo.outcomeCopy b {
+  color: var(--accent);
+  font-size: 15px;
+}
+.wheelInfo.outcomeCopy span {
+  color: var(--paper);
+  font-size: clamp(18px, 4.9vw, 22px);
+}
+.mode-2 .wheelActions {
+  width: min(100%, 365px);
+  min-height: 54px;
+  margin-inline: auto;
+  gap: 10px;
+}
+.mode-2 .wheelActions button {
+  min-height: 52px;
+  font-size: 17px;
+  flex: 1;
+  white-space: nowrap;
+}
+.mode-2 .wheelActions .primary {
+  flex: 1.6;
+  box-shadow: 0 3px 0 #aa752f;
+}
+.mode-2 .wheelActions .wheelPass {
+  min-width: 110px;
+  padding-inline: 10px;
+  font-size: 16px;
+}
+.mode-2 .spinWheel:not(.spinning) .landed > path {
+  stroke: var(--paper);
+  stroke-width: 1.7;
+}
+.mode-2.ended:not(:has(.spinWheel)) .turn {
+  color: var(--accent);
+  font:
+    34px/1.15 Big,
+    sans-serif;
+}
+.mode-2 .wheelRecap {
+  color: var(--soft);
+  text-wrap: balance;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .game.mode-2:has(.spinWheel) {
+    --wheel-size: min(
+      100%,
+      45dvh,
+      calc(
+        100dvh - 289px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
+      )
+    );
+  }
+  .mode-2 .wheelInfo {
+    height: 92px;
+    gap: 4px;
+  }
+  .mode-2 .wheelActions button {
+    min-height: 44px;
+    padding: 10px;
+  }
+  .mode-2 .spinWheel {
+    margin-top: 10px;
+  }
+  .wheelInfo.outcomeCopy span {
+    font-size: 17px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .game.mode-2:has(.spinWheel) {
+    margin-block: auto;
+    display: grid;
+    grid-template-columns: 48% 52%;
+    align-content: center;
+    align-items: center;
+  }
+  .game.mode-2:has(.spinWheel) > * {
+    grid-column: 2;
+  }
+  .game.mode-2 .spinWheel {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: min(93%, 74dvh);
+    margin: 0 auto;
+  }
+  .mode-2 .wheelInfo {
+    height: 112px;
+  }
+  .wheelInfo.outcomeCopy span,
+  .wheelInfo b {
+    font-size: 18px;
+  }
+}
+/* A shared device always keeps the two seats on the same sides. */
+.mode-2 .duoScores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 390px;
+  width: 100%;
+  margin-inline: auto;
+  font-size: 14px;
+  line-height: 1.16;
+}
+.mode-2 .duoScores > div {
+  display: grid;
+  background: var(--panel);
+  color: var(--soft);
+  border-radius: 14px;
+  padding: 6px 4px;
+  gap: 1px;
+}
+.mode-2 .duoScores b {
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.mode-2 .duoScores .takingSpin {
+  color: #191821;
+  background: var(--lime);
+  font-weight: 700;
+}
+.mode-2.ended:not(:has(.spinWheel)) .duoScores {
+  margin-top: 18px;
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .mode-2 .duoScores > div {
+    padding-block: 3px;
+  }
+}

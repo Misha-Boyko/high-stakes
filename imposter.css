@@ -1,0 +1,166 @@
+/* The speckles are decoration. The hidden card contains no role text. */
+.mode-0 .roleCard {
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mode-0 .roleCard:not(.faceUp) {
+  touch-action: pinch-zoom;
+  cursor: pointer;
+}
+.cardDust,
+.cardDust::before,
+.cardDust::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.cardDust {
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 22%,
+    #8650cd59 100%
+  );
+}
+.cardDust::before,
+.cardDust::after {
+  content: '';
+  background:
+    radial-gradient(circle at 28% 76%, #fffefa 1px, transparent 1.4px) 0 0 /
+      16px 14px,
+    radial-gradient(circle at 66% 20%, #7747c5 0.8px, transparent 1.2px) 0 0 /
+      11px 15px,
+    radial-gradient(circle at 43% 46%, #fff6d9 1.4px, transparent 2px) 0 0 /
+      36px 31px;
+  opacity: 0.6;
+  mask-image: radial-gradient(ellipse at center, transparent 25%, #000 92%);
+}
+.cardDust::after {
+  transform: rotate(180deg);
+  background-size:
+    15px 11px,
+    21px 16px,
+    31px 38px;
+}
+.rubbing .cardDust {
+  mask-image: radial-gradient(
+    circle at var(--dust-x) var(--dust-y),
+    transparent var(--dust-radius),
+    #000 calc(var(--dust-radius) + 35px)
+  );
+}
+.imposterLobby {
+  margin: max(0px, (100dvh - 720px) / 2) auto auto;
+  width: min(100%, 390px);
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 1.6dvh, 16px);
+}
+.imposterLobby h3 {
+  color: var(--accent);
+  font-size: clamp(32px, 6dvh, 52px);
+}
+.imposterLobby p {
+  margin: 0;
+  font-size: 18px;
+}
+.joinedPlayers {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  order: 1;
+  align-content: start;
+}
+.joinedPlayers span {
+  max-width: calc(50% - 3px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 20px;
+  padding: 6px 14px;
+  background: #342c47;
+  font-size: 15px;
+}
+.imposterLobby > small {
+  text-wrap: balance;
+  display: grid;
+  place-items: center;
+  min-height: 2.8em;
+}
+.imposterLobby .primary {
+  width: min(100%, 300px);
+}
+.imposterLobby .row button {
+  background: none;
+  min-height: 44px;
+  padding: 7px 10px;
+}
+#modeTip {
+  text-align: left;
+  margin: -8px 0 2px;
+}
+.rule[hidden] {
+  display: none;
+}
+#passPlay {
+  appearance: none;
+  width: 49px;
+  height: 29px;
+  padding: 3px;
+  background: #575567;
+  border-radius: 24px;
+  margin: 0;
+  cursor: pointer;
+}
+#passPlay::before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  background: white;
+  width: 23px;
+  height: 23px;
+}
+#passPlay:checked {
+  background: var(--lime);
+}
+#passPlay:checked::before {
+  background: var(--bg);
+  transform: translateX(20px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #passPlay::before {
+    transition: transform 0.16s;
+  }
+}
+@media (max-height: 560px) {
+  .imposterLobby .roleIcon {
+    display: none;
+  }
+  .imposterLobby {
+    gap: 5px;
+  }
+  .joinedPlayers span {
+    padding: 3px 8px;
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .imposterLobby {
+    width: min(100%, 640px);
+    grid-template-columns: 1fr 1fr;
+  }
+  .imposterLobby > * {
+    grid-column: 1;
+  }
+  .imposterLobby .joinedPlayers {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: center;
+  }
+}

@@ -1,0 +1,522 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import worker from './dist/server/index.js'
+import assert from 'node:assert/strict'
+let db = new DatabaseSync(':memory:')
+db.exec(readFileSync('drizzle/0000_rooms.sql', 'utf8'))
+let env = {
+  DB: {
+    prepare: (q) => ({
+      bind: (...v) => ({
+        first: () => db.prepare(q).get(...v),
+        run: () => ({ meta: db.prepare(q).run(...v) }),
+      }),
+    }),
+    batch: (b) => b.map((a) => a.run()),
+  },
+}
+const seats = [0, 1, 2, 3, 4, 5, 6],
+  players = Array.from({ length: 8 }, () => crypto.randomUUID())
+let code,
+  session,
+  round,
+  requests = 0,
+  errors = 0
+async function play(i, a, x) {
+  requests++
+  let res = await worker.fetch(
+    new Request('https://demo/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        a,
+        x,
+        code,
+        session,
+        round,
+        key: players[i],
+        name: 'P' + i,
+      }),
+    }),
+    env,
+  )
+  let info = await res.json()
+  if (info.error && !x?.negativeTest) {
+    errors++
+    console.log(i, a, info.error)
+  }
+  return info
+}
+async function all(fn) {
+  let done = await Promise.all(seats.map(fn))
+  for (let i of seats) if (done[i].error) done[i] = await fn(i)
+  return done
+}
+async function check() {
+  const tv = await play(7, 'tv')
+  for (let name of [
+    'msg',
+    'messages',
+    'word',
+    'secret',
+    'hint',
+    'cat',
+    'spies',
+    'rules',
+    'spy',
+    'curse',
+    'target',
+    'b',
+    'known',
+    'private',
+    'participants',
+    'votes',
+    'voted',
+  ])
+    assert(!(name in tv))
+  let clients = await all((i) => play(i, 'poll'))
+  for (let x of clients) {
+    for (let m of x.messages) assert(m.to.includes(x.me))
+    if (x.g === 1) assert(x.score.every((v, j) => j === x.me || v === null))
+    assert.equal(x.round, tv.round)
+    assert.equal(x.turn, tv.turn)
+    assert.equal(x.end, tv.end)
+  }
+  return { tv, clients }
+}
+let s = await play(0, 'create')
+code = s.code
+for (let i = 1; i < 7; i++) await play(i, 'join')
+for (let g of [0, 1, 2, 3]) {
+  if (g === 0) {
+    assert((await play(1, 'rules', { imposters: 3, negativeTest: true })).error)
+    await play(0, 'rules', {
+      imposters: 2,
+      hint: true,
+      categories: ['Sports', 'Nature'],
+    })
+  }
+  s = await play(0, 'start', { g, contracts: true })
+  let starters = [],
+    turns = seats.map(() => 0),
+    scores = new Set(),
+    roundSizes = []
+  session = s.session
+  for (let k = 1; k <= 5; k++) {
+    if (k > 1) s = await play(0, 'next')
+    let len = 0
+    round = s.round
+    assert.equal(k, s.round)
+    starters.push(s.turn)
+    if (g === 0) {
+      const { clients, tv } = await check()
+      const insiders = clients.filter((c) => c.secret === 'Imposter')
+      assert.equal(insiders.length, 2)
+      assert(clients.slice(1).every((c) => !c.rules))
+      assert(clients.every((c) => !c.spies && !c.cat && !c.clues && !c.word))
+      assert.equal(new Set(clients.map((c) => c.secret)).size, 2)
+      assert(
+        insiders.every((c) =>
+          k === 1 ? ['Sports', 'Nature'].includes(c.hint) : !c.hint,
+        ),
+      )
+      assert((await play(1, 'reveal', { negativeTest: true })).error)
+      if (k === 1) await play(0, 'rules', { hint: false })
+      const after = await play(0, 'reveal')
+      assert.deepEqual(
+        [...after.result.spies].sort(),
+        insiders.map((c) => c.me),
+      )
+      scores.add(after.result.word)
+      assert.equal(scores.size, k)
+    } else {
+      await play(1, 'chat', { to: [0, 4], body: 'group ' + k, session })
+      await play(6, 'chat', { to: [5], body: 'hey ' + k, session })
+      const { clients } = await check()
+      assert.equal(clients[0].messages.length, k)
+      assert.equal(clients[2].messages.length, 0)
+      assert.equal(clients[3].messages.length, 0)
+    }
+    if (g === 1) {
+      scores.add(s.q.join('|'))
+      await all((i) => play(i, 'vote', i < k ? 1 : 0))
+    }
+    if (g === 2) {
+      for (let j = 0; j < 8; j++) {
+        turns[s.turn]++
+        s = await play(s.turn, 'spin')
+        len++
+      }
+    }
+    if (g === 3) {
+      let i = s.turn
+      turns[i]++
+      s = await play(i, 'peek', [i, (i + 1) % 7])
+      len++
+      const { clients } = await check()
+      assert(
+        clients.every((x) => x.me === i || x.private.every((z) => z === null)),
+      )
+      while (!s.end && len < 40) {
+        i = s.turn
+        turns[i]++
+        let c = s.credit[i]
+        let a =
+          c >= 4 && k === 1
+            ? 'swap'
+            : c >= 3 && k === 2
+              ? 'double'
+              : c >= 2 && k !== 3
+                ? 'rotate'
+                : 'show'
+        s = await play(i, a, [i, (i + 2) % 7])
+        len++
+      }
+    }
+    let { tv } = await check()
+    assert(tv.end)
+    if (g === 3) assert.equal(tv.result.hits.length, 2)
+    if (g === 1) assert.equal(scores.size, k)
+    if (g === 0) assert(tv.result.spies.length === 2)
+    roundSizes.push(len)
+  }
+  if (g === 2) assert(Math.max(...turns) - Math.min(...turns) <= 1)
+  console.log({ g, roundSizes, starters, turns, errors })
+  await play(0, 'lobby')
+  round = session = undefined
+}
+console.log('done', requests, errors)
+assert.equal(errors, 0)
+
+// Imposter rooms start with one phone per person. A change in dealing mode
+// takes effect only when the leader deals again.
+function concealed(info) {
+  for (const field of [
+    'secret',
+    'hint',
+    'target',
+    'cat',
+    'word',
+    'spies',
+    'rules',
+    'p',
+    'spy',
+  ])
+    assert(!(field in info), field + ' visible')
+}
+s = await play(0, 'create', { imposter: true })
+code = s.code
+assert.equal(s.imposterLobby, true)
+assert(!('solo' in s))
+assert.equal(s.humans, 1)
+assert.equal(s.rules.passPlay, false)
+assert.equal(s.rules.players, 7)
+assert((await play(0, 'start', { g: 0, negativeTest: true })).error)
+for (const action of ['add', 'bot', 'solo', 'remove'])
+  assert((await play(0, action, { negativeTest: true })).error)
+for (const i of [1, 2]) await play(i, 'join')
+s = await play(0, 'poll')
+assert.equal(s.humans, 3)
+assert.equal(s.rules.players, 3)
+s = await play(0, 'start', { g: 0 })
+assert.deepEqual(s.names, ['P0', 'P1', 'P2'])
+assert.equal(s.passPlay, false)
+assert.equal(s.humans, 3)
+assert(!('bots' in s))
+session = s.session
+round = s.round
+const cards = await Promise.all([0, 1, 2].map((i) => play(i, 'poll')))
+assert.deepEqual(
+  cards.map((t) => t.me),
+  [0, 1, 2],
+)
+assert.equal(cards.filter((t) => t.secret === 'Imposter').length, 1)
+assert.equal(cards.filter((t) => t.hint).length, 1)
+concealed(await play(7, 'tv'))
+assert((await play(1, 'rules', { passPlay: true, negativeTest: true })).error)
+s = await play(0, 'rules', { passPlay: true, players: 6, imposters: 2 })
+assert.equal(s.passPlay, false)
+assert.equal(s.rules.passPlay, true)
+assert.equal(s.names.length, 3)
+assert.equal((await play(1, 'poll')).secret, cards[1].secret)
+s = await play(0, 'reveal')
+s = await play(0, 'next')
+round = s.round
+assert.equal(s.passPlay, true)
+assert.equal(s.humans, 3)
+assert.equal(s.names.length, 6)
+assert.deepEqual(s.names.slice(0, 3), ['P0', 'P1', 'P2'])
+assert.equal((await play(0, 'reveal')).end, false)
+assert((await play(1, 'passCard', { negativeTest: true })).error)
+s = await play(0, 'rules', { passPlay: false, players: 3 })
+assert.equal(s.passPlay, true)
+const sequence = []
+for (let i = 0; i < 6; i++) {
+  assert.equal(s.cursor, i)
+  sequence.push(s.secret)
+  for (const v of [1, 2, 7]) {
+    const info = await play(v, v === 7 ? 'tv' : 'poll')
+    concealed(info)
+    assert.equal(info.names.length, 6)
+    assert.equal(info.humans, 3)
+  }
+  s = await play(0, 'passCard', i)
+  assert.equal(s.cursor, i + 1)
+  assert.equal((await play(0, 'passCard', i)).cursor, i + 1)
+}
+assert(!('secret' in s))
+assert.equal(sequence.filter((v) => v === 'Imposter').length, 2)
+s = await play(0, 'reveal')
+assert(s.end)
+assert.deepEqual(
+  s.result.spies.slice().sort(),
+  sequence.flatMap((v, i) => (v === 'Imposter' ? [i] : [])),
+)
+s = await play(0, 'next')
+round = s.round
+assert.equal(s.passPlay, false)
+assert.deepEqual(s.names, ['P0', 'P1', 'P2'])
+assert((await play(2, 'poll')).secret)
+s = await play(0, 'lobby')
+assert.equal(s.imposterLobby, false)
+session = round = undefined
+
+for (const phones of [1, 2]) {
+  s = await play(0, 'create', { imposter: true })
+  code = s.code
+  if (phones === 2) await play(1, 'join')
+  s = await play(0, 'start', {
+    g: 0,
+    settings: { passPlay: true, players: 4, imposters: 2 },
+  })
+  assert.equal(s.passPlay, true)
+  assert.equal(s.humans, phones)
+  assert.equal(s.names.length, 4)
+  session = s.session
+  round = s.round
+  for (let j = 0; j < 4; j++) s = await play(0, 'passCard', j)
+  await play(0, 'reveal')
+  s = await play(0, 'next', { settings: { passPlay: false } })
+  assert.equal(s.g, -1)
+  assert.equal(s.code, code)
+  assert.equal(s.imposterLobby, true)
+  assert.equal(s.rules.passPlay, false)
+  assert.equal(s.names.length, phones)
+  assert.equal(s.humans, phones)
+  assert(!s.result && !s.secret && !s.hint)
+  session = round = undefined
+  for (let k = phones; k < 4; k++) await play(k, 'join')
+  s = await play(0, 'start', { g: 0, settings: { passPlay: true, players: 3 } })
+  assert.equal(s.names.length, 4)
+  assert.equal(s.rules.players, 4)
+  s = await play(0, 'lobby', { imposter: true })
+  assert.equal(s.imposterLobby, true)
+  assert.equal(s.humans, 4)
+}
+assert.equal(errors, 0)
+console.log(
+  'Imposter private deals, leader-only pass mode, offline seats, deferred settings and lobby transitions passed',
+  requests,
+  'requests',
+)
+
+// Two friends can play on a single phone or on separate devices.
+for (const shared of [true, false]) {
+  round = session = undefined
+  s = await play(0, shared ? 'duo' : 'create')
+  code = s.code
+  if (shared) {
+    assert.deepEqual(s.names, ['Player 1', 'Player 2'])
+    assert.equal(s.sharedWheel, true)
+    for (const action of ['join', 'poll', 'tv', 'spin'])
+      assert((await play(1, action, { negativeTest: true })).error)
+    assert(
+      (await play(0, 'chat', { to: [1], body: 'test', negativeTest: true }))
+        .error,
+    )
+  } else {
+    await play(1, 'join')
+    for (const g of [0, 1])
+      assert((await play(0, 'start', { g, negativeTest: true })).error)
+    s = await play(0, 'start', { g: 2 })
+    assert.equal((await play(1, 'spin')).wheel.length, 8)
+  }
+  assert.equal(s.g, 2)
+  assert(!('bots' in s || 'solo' in s || 'replyDue' in s))
+  session = s.session
+  const wheelKinds = s.wheelKinds
+  for (let lap = 1; lap <= 8; lap++) {
+    round = s.round
+    assert.equal(round, lap)
+    assert.deepEqual(s.wheelKinds, wheelKinds)
+    assert.equal(s.passCost, 50)
+    assert.equal(s.lastPass, null)
+    if (lap === 1) {
+      s = await play(0, 'pass')
+      assert.equal(s.turn, 1)
+      assert.deepEqual(s.score, [450, 500])
+      assert.deepEqual(s.passes, [0, 1])
+      assert.deepEqual(s.lastPass, { name: s.names[0], cost: 50 })
+      if (!shared) {
+        const watching = await play(7, 'tv')
+        assert.deepEqual(watching.lastPass, s.lastPass)
+        assert.deepEqual(watching.score, s.score)
+      }
+    }
+    assert.equal(s.spinsLeft, 8)
+    for (let j = 0; j < 8; j++) {
+      const prev = s.turn
+      s = await play(shared ? 0 : prev, 'spin')
+      assert.equal(s.spin.name, s.names[prev])
+      assert.equal(s.spin.player, prev)
+      assert.equal(s.lastPass, null)
+      if (!shared && lap === 1) {
+        for (const viewer of [await play(7, 'tv'), await play(s.turn, 'poll')]) {
+          assert.deepEqual(viewer.spin, s.spin)
+          assert.equal(viewer.passCost, 50)
+          assert(viewer.serverTime >= viewer.spin.at)
+        }
+      }
+      assert.equal(s.turn, 1 - prev)
+      if (shared) assert.equal(s.me, s.turn)
+      assert.equal(s.wheel.length, 8)
+      assert.equal(s.spinsLeft, 7 - j)
+      assert.equal(s.end, j === 7)
+      assert.equal(new Set(s.wheel).size, 8)
+    }
+    assert(s.end)
+    const lastWheel = s.wheel
+    s = await play(0, 'next')
+    assert.deepEqual(s.wheel, lastWheel)
+  }
+  if (!shared) {
+    round = s.round
+    await play(0, 'lobby')
+    round = session = undefined
+    s = await play(0, 'start', { g: 3 })
+    session = s.session
+    for (let lap = 1; lap <= 8; lap++) {
+      round = s.round
+      assert.equal(round, lap)
+      const leader = s.turn
+      for (let j = 0; j < 5; j++) s = await play(s.turn, 'rotate', [])
+      assert(s.end)
+      assert.equal(s.result.hits.length, 1)
+      assert.equal(s.credit[leader], 0)
+      assert.equal(s.credit[1 - leader], 2)
+      assert.equal((await play(1, 'poll')).end, true)
+      s = await play(0, 'next')
+    }
+  }
+}
+assert.equal(errors, 0)
+console.log(
+  'Shared and online Wheel duos and two-person Roulette passed',
+  requests,
+  'requests',
+)
+
+// Old practice rooms cannot resume or deliver pending bot replies. A live
+// room that used to have bot seats falls back to its human-only lobby.
+round = session = undefined
+s = await play(0, 'create')
+code = s.code
+await play(1, 'join')
+await play(0, 'start', { g: 2 })
+const legacyRoom = JSON.parse(
+  db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
+)
+legacyRoom.p.push({ name: 'Practice', bot: true, key: players[2] })
+legacyRoom.pending = [{ to: [0], i: 2, body: 'scripted' }]
+const replaceLegacy = db.prepare('UPDATE rooms SET data=? WHERE code=?')
+replaceLegacy.run(JSON.stringify({ ...legacyRoom, solo: true }), code)
+assert.match((await play(0, 'poll', { negativeTest: true })).error, /expired/)
+replaceLegacy.run(JSON.stringify(legacyRoom), code)
+s = await play(0, 'poll')
+assert.equal(s.g, -1)
+assert.deepEqual(s.names, ['P0', 'P1'])
+assert.deepEqual(s.messages, [])
+assert(!('pending' in s || 'replyDue' in s))
+assert((await play(2, 'poll', { negativeTest: true })).error)
+s = await play(0, 'start', { g: 2 })
+assert.deepEqual(s.names, ['P0', 'P1'])
+assert.deepEqual(s.messages, [])
+assert.equal(errors, 0)
+console.log('Legacy practice retirement passed')
+
+for (let g = 0; g < 4; g++) {
+  session = round = undefined
+  s = await play(0, 'practice', { g, settings: { contracts: true } })
+  code = s.code
+  session = s.session
+  assert(s.practice && s.me === 0)
+  assert.equal(s.names.length, g === 2 ? 2 : 7)
+  for (const a of ['tv', 'join', 'poll', 'vote', 'spin', 'rotate'])
+    assert((await play(1, a, { negativeTest: true })).error)
+  for (const a of ['tv', 'join', 'lobby', 'chat'])
+    assert((await play(0, a, { negativeTest: true })).error)
+  for (let k = 1; k <= 5; k++) {
+    round = s.round
+    assert.equal(round, k)
+    assert.equal(s.turn, 0)
+    assert.deepEqual(s.messages, [])
+    assert(!s.result && !s.end && !s.ownMove)
+    if (g === 0) {
+      assert(s.secret)
+      assert.equal(s.passPlay, k === 2)
+      if (k === 2) {
+        assert.equal(s.names.length, 4)
+        assert.equal((await play(0, 'passCard', 0)).cursor, 1)
+      }
+      await play(0, 'rules', { passPlay: k === 1, players: 4 })
+      s = await play(0, 'reveal')
+      assert(s.result.word && s.result.spies.length)
+    }
+    if (g === 1) {
+      assert.equal(s.total, 0)
+      s = await play(0, 'vote', k % 2)
+      assert.equal(
+        s.result.counts.reduce((a, b) => a + b),
+        7,
+      )
+      assert(!s.votes && s.score.slice(1).every((v) => v == null))
+    }
+    if (g === 2) {
+      assert.equal(s.wheel.length, 8)
+      const affordable = s.score[0] >= s.passCost
+      const balance = s.score[0]
+      s = await play(0, affordable ? 'pass' : 'spin')
+      assert.equal(s.spin.name, s.names[affordable ? 1 : 0])
+      if (affordable) {
+        const swap = s.spin.s === 'Swap scores with the next player'
+        assert.equal(s.score[swap ? 1 : 0], balance - 50)
+        assert.equal(s.passes[0], 0)
+      }
+      assert.equal(s.wheel.length, 8)
+      assert.equal(s.spinsLeft, 7)
+      for (let j = 0; j < 7; j++) {
+        s = await play(0, 'spin')
+        assert.equal(s.spin.name, s.names[0])
+        assert.equal(s.wheel.length, 8)
+        assert.equal(s.spinsLeft, 6 - j)
+        assert.equal(s.turn, 0)
+      }
+    }
+    if (g === 3) {
+      s = await play(0, 'peek', [0])
+      assert.equal(typeof s.ownMove.value, 'boolean')
+      assert.equal(s.log[6], s.ownMove.line)
+      assert(!s.b && !s.known)
+      for (let j = 0; !s.end && j < 6; j++) {
+        assert.equal(s.turn, 0)
+        s = await play(0, 'show', [j])
+      }
+      assert.equal(s.result.hits.length, 2)
+      assert.equal(s.result.contracts.length, 7)
+    }
+    assert(s.end)
+    s = await play(0, 'next')
+  }
+}
+assert.equal(errors, 0)
+console.log('All four private test games passed', requests)

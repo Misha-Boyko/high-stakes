@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 505" aria-hidden="true" stroke="#160f23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="zachLeg">
+      <path d="M-39 -134Q-28 -64 -20 -13L21 -15 33 -136Z"/>
+      <path d="M-21 -37Q-1 -29 23 -39L34 -14Q39 1 22 1L-16 1Q-29 1 -25 -14Z" fill="#342c45"/>
+      <path d="M11 -4L10 -19" stroke-width="6"/>
+      <path d="M-14 -27L-15 -16" stroke="#696078" stroke-width="5"/>
+    </g>
+    <path id="roundBody" d="M71 193C83 85 204 44 332 47C471 48 583 106 587 235C593 353 496 412 327 410C145 408 49 346 71 193Z"/>
+    <clipPath id="coatClip"><use xlink:href="#roundBody"/></clipPath>
+  </defs>
+  <g class="walkingZach">
+  <ellipse class="hoofShadow" cx="329" cy="455" rx="268" ry="21" stroke="none" fill="#090511" opacity=".65"/>
+  <g fill="#bfafc2">
+    <use class="leg" xlink:href="#zachLeg" transform="translate(225 444)"/>
+    <use class="leg" xlink:href="#zachLeg" transform="translate(515 444)"/>
+  </g>
+  <g fill="#fff7e2">
+    <use class="leg" xlink:href="#zachLeg" transform="translate(151 454)"/>
+    <use class="leg" xlink:href="#zachLeg" transform="translate(448 454)"/>
+  </g>
+  <g class="cowBody">
+    <g class="tail">
+      <path d="M108 169C74 125 38 155 48 203Q51 234 35 248" stroke-width="22" fill="none"/>
+      <path d="M108 169C74 125 38 155 48 203Q51 234 35 248" stroke-width="8" stroke="#fff6de" fill="none"/>
+      <path d="M36 235C34 255 4 259 28 298Q33 283 46 282Q71 262 36 235Z" fill="#332c43" stroke-width="7"/>
+      <path d="M41 254Q45 262 37 269" fill="none" stroke="#65607e" stroke-width="5"/>
+    </g>
+    <use xlink:href="#roundBody" fill="#fff9e9" stroke="none"/>
+    <g clip-path="url(#coatClip)" stroke="none">
+      <path fill="#352b43" d="M106 68C210 40 260 94 211 127C165 154 184 192 136 202Q75 215 52 193L55 70Z"/>
+      <path fill="#352b43" d="M359 24Q302 150 412 120Q450 116 462 162Q482 217 574 186L551 34Z"/>
+      <path fill="#352b43" d="M104 305C142 256 209 291 210 338Q203 366 246 380Q272 388 259 434L85 386Z"/>
+      <path fill="#352b43" d="M502 246Q431 221 435 278Q438 309 408 321Q356 335 382 371Q400 397 455 370C482 356 481 311 510 287Z"/>
+      <path fill="#352b43" d="M307 114C267 123 250 98 277 82Q293 73 301 80Q338 92 307 114Z"/>
+      <path d="M62 227C109 386 497 427 596 217L600 419H50Z" fill="#794688" opacity=".21"/>
+      <path d="M85 181Q101 123 164 103" stroke="#fff" stroke-opacity=".22" stroke-width="14" fill="none"/>
+    </g>
+    <use xlink:href="#roundBody" fill="none"/>
+    <path d="M247 365Q274 382 311 378" stroke="#9a7996" stroke-width="6" fill="none"/>
+    <g class="zachTag">
+      <g transform="rotate(-7 297 221)">
+        <rect x="174" y="151" width="245" height="161" rx="21" fill="#352b43" opacity=".24" stroke="none"/>
+        <rect x="171" y="144" width="245" height="161" rx="21" fill="#ff5e58" stroke-width="7"/>
+        <path d="M181 187H406V283Q406 295 394 295H193Q181 295 181 283Z" fill="#fffdf1" stroke="none"/>
+        <g fill="#fffdf1" stroke="none" font-family="Arial, sans-serif" font-weight="900">
+          <text x="193" y="177" font-size="26" letter-spacing=".5">HELLO</text>
+          <text x="291" y="176" font-size="19">my name is</text>
+        </g>
+        <g transform="translate(0 1) skewX(-3)" stroke-width="11.5" fill="none">
+          <path d="M211 214Q229 207 257 208L209 275Q234 267 260 268"/>
+          <path d="M300 237C277 214 248 269 271 270Q286 271 300 236Q291 273 304 269"/>
+          <path d="M344 234C331 220 306 246 316 264Q325 277 346 258"/>
+          <path d="M369 206L357 271Q369 228 386 233Q394 236 386 254Q382 271 396 265"/>
+        </g>
+      </g>
+    </g>
+    <path d="M511 177Q484 216 540 271" fill="none" stroke-width="33"/>
+    <path d="M511 177Q484 216 540 271" fill="none" stroke="#e95151" stroke-width="18"/>
+    <g class="cowBell" stroke-width="6">
+      <circle cx="525" cy="303" r="10" fill="#c27925"/>
+      <path d="M527 250Q539 255 535 271M514 257L519 248Q525 244 528 250" fill="none"/>
+      <path d="M497 292Q503 288 506 266Q519 248 537 263L547 286Q557 296 550 301L498 303Z" fill="#ffcf4c"/>
+      <path d="M518 265L513 283" stroke="#fff9df"/>
+      <path d="M501 292L546 290" stroke="#bd7026" stroke-width="4"/>
+    </g>
+    <g class="cowNod">
+      <g transform="translate(115 21) scale(1.18)">
+        <!--ZACH_HEAD-->
+      </g>
+    </g>
+  </g>
+  </g>
+</svg>

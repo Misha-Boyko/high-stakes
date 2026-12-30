@@ -1,0 +1,373 @@
+/* Roulette. Stationary seat labels sit over a moving steel cylinder. */
+.mode-3 .cylinder {
+  isolation: isolate;
+  container-type: inline-size;
+  margin: 5px auto 3px;
+  background: radial-gradient(
+    closest-side,
+    #212632 62%,
+    #0b101a 95%,
+    transparent 96%
+  );
+}
+.cylinder #disc {
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 #0a0d17) drop-shadow(0 5px 6px #06070ea6);
+}
+.cylinder .hub {
+  font:
+    9cqw / 1 Big,
+    sans-serif;
+  color: #ffdd97;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 3px #090b11;
+}
+.cylinder .hub b {
+  font-weight: normal;
+}
+.cylinder .hub small {
+  display: block;
+  margin: 2px auto 0;
+  letter-spacing: 0.12em;
+  font:
+    3.4cqw / 1 DM,
+    sans-serif;
+  color: #bdcadd;
+}
+.mode-3 .cylinder .seat {
+  --seatSize: 14.5cqw;
+  width: 26.5%;
+  height: var(--seatSize);
+  min-height: 0;
+  line-height: 1;
+}
+.cylinder .seat b {
+  width: var(--seatSize);
+  aspect-ratio: 1;
+  font-family: Big, sans-serif;
+  font-size: clamp(20px, 8.3cqw, 35px);
+  font-weight: normal;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #d8e2ed;
+}
+.cylinder .seat span {
+  display: flex;
+  align-items: baseline;
+  border-radius: 30px;
+  padding: 3px 6px;
+  color: #e8edf7;
+  background: #101622;
+  box-shadow:
+    inset 0 0 0 1px #6e829885,
+    0 2px 3px #080d16a8;
+  top: calc(100% + 2px);
+  font-size: clamp(11px, 3.7cqw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.cylinder .seat em {
+  font-style: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cylinder .seat i {
+  font-style: normal;
+  white-space: pre;
+  flex: none;
+}
+.cylinder .seat.hot b,
+.cylinder .seat.safe b {
+  font:
+    bold clamp(18px, 7.2cqw, 29px) / 1 DM,
+    sans-serif;
+}
+.cylinder .seat.safe b {
+  background: radial-gradient(circle at 40% 20%, #315846, #152930);
+  color: #a5ffe4;
+  border: 2px solid #79dac6;
+}
+.cylinder .seat.hot b {
+  background:
+    radial-gradient(circle, #fd9f88 40%, #8c3a26 42% 45%, transparent 48%),
+    linear-gradient(145deg, #f9ecab, #cf8846 56%, #ffe9ad);
+  border: 2px solid #f8d093;
+  color: #46151b;
+}
+.cylinder .seat.current b {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 12px #82f2c799;
+}
+.cylinder .seat.current.mineSeat b {
+  box-shadow:
+    0 0 0 2px #1f2e1b,
+    0 0 0 5px var(--lime),
+    0 0 19px #d4ff6170;
+}
+.cylinder .seat.current span {
+  color: var(--bg);
+  background: var(--accent);
+  box-shadow: 0 2px 5px #07111caa;
+}
+.cylinder .seat.current.mineSeat span {
+  background: var(--lime);
+  top: calc(100% + 5px);
+}
+.cylinder .seat.sel b {
+  outline: 3px solid #ffca58;
+  outline-offset: 2px;
+}
+.cylinder .seat.sel span {
+  background: #ffca58;
+  color: #1d1720;
+}
+.cylinder.in-motion .seat {
+  pointer-events: none;
+}
+.cylinder.in-motion .seat b {
+  outline: none;
+  box-shadow: none;
+}
+.cylinder.in-motion .seat b:after {
+  display: none;
+}
+.mode-3 .legend {
+  gap: clamp(14px, 5vw, 25px);
+  font-size: 14px;
+}
+.mode-3 .legend span:last-child {
+  color: #ffa58b;
+}
+.mode-3 .status {
+  color: #bbc0cf;
+  text-wrap: balance;
+}
+@media (max-width: 380px) {
+  .mode-3 .moves .row button {
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 680px) {
+  .mode-3 .cylinder {
+    margin: 2px auto;
+  }
+  .cylinder .seat span {
+    font-size: 11px;
+    padding: 2px 4px;
+  }
+  .mode-3 .status {
+    font-size: 13px;
+  }
+}
+
+/* The cylinder stays on its axle, even when the action row changes. */
+@media (orientation: portrait), (min-height: 571px) {
+  .game.mode-3 {
+    margin-block: max(0px, (100dvh - 780px) / 2) auto;
+  }
+}
+.mode-3 .turn {
+  height: 40px;
+  line-height: 1.16;
+  font-variant-numeric: tabular-nums;
+}
+.mode-3 .target {
+  display: block;
+  margin-top: 5px;
+  color: #ffdc84;
+  line-height: 1.25;
+}
+.mode-3 .cylinder .seat span {
+  top: calc(100% + 3px);
+}
+.cylinder button.hiddenChamber b {
+  color: var(--paper);
+  border: 1.5px solid #91edca85;
+  background: radial-gradient(ellipse at top, #91edca2a, transparent);
+}
+.cylinder .personal b::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  position: absolute;
+  background: #c9a1ff;
+  box-shadow: 0 0 0 2px #171621;
+  bottom: 0;
+  right: 24%;
+}
+.mode-3 .legend {
+  margin-bottom: 0;
+}
+/* Use one fixed slot between the turn label and the board for moves,
+   waiting and the result. Selecting a chamber changes just this slot. */
+.mode-3 .moveStage {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  height: 108px;
+}
+.mode-3 .moveStage .status {
+  margin: 0;
+  min-height: 0;
+}
+.mode-3 .moves {
+  width: min(100%, 390px);
+  margin: 0 auto;
+}
+.mode-3 .moves:has(.moveStart) {
+  display: flex;
+  width: min(100%, 340px);
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+.mode-3 .moves .moveStart p {
+  max-width: none;
+  color: var(--paper);
+}
+.mode-3 .toBoard {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 1.18em;
+  font-weight: bold;
+}
+.mode-3 .moveStart + .row .primary {
+  min-width: 0;
+  padding: 0 16px;
+  height: 44px;
+  min-height: 44px;
+  background: #233b37;
+  color: var(--accent);
+  border: 1px solid #91edca55;
+}
+.mode-3 .swapSource {
+  color: #ffe09c;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mode-3 .movePrompt {
+  display: grid;
+  position: relative;
+  place-items: center;
+  height: 46px;
+  color: var(--accent);
+}
+.mode-3 .movePrompt p {
+  margin: 0;
+  max-width: calc(100% - 64px);
+  font-size: clamp(14px, 4vw, 17px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mode-3 .movePrompt .icon {
+  position: absolute;
+  right: 0;
+  color: var(--soft);
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.mode-3 .moves .row {
+  height: 56px;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.mode-3 .moves .row button {
+  flex: 1;
+  white-space: nowrap;
+  height: 100%;
+  max-width: 185px;
+  padding: 0 2px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(13px, 3.6vw, 16px);
+  line-height: 1.2;
+}
+.mode-3 .moves .row button small {
+  display: block;
+  margin-top: 3px;
+  font-size: clamp(11px, 3.1vw, 13px);
+}
+.mode-3 .moves .row .move-peek {
+  background: #3d3357;
+  color: #e0ccff;
+}
+.mode-3 .moves .row .move-show {
+  background: #263e3c;
+  color: #adffdf;
+}
+.mode-3 .moves .row .move-swap {
+  color: #ffe09c;
+  background: #493924;
+}
+.mode-3 .moves .row .move-swap:only-child {
+  color: #1c1521;
+  background: #ffca58;
+}
+.mode-3 .status,
+.mode-3.ended p {
+  margin: 10px auto 0;
+  line-height: 1.28;
+}
+.mode-3.ended .moveStage h3 {
+  margin-top: 0;
+}
+@media (max-height: 680px) {
+  .mode-3 .moveStage {
+    height: 94px;
+  }
+  .mode-3 .movePrompt {
+    height: 42px;
+  }
+  .mode-3 .moves .row {
+    height: 48px;
+  }
+  .mode-3 .status {
+    margin-top: 7px;
+  }
+  .mode-3 .turn {
+    min-height: 37px;
+  }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  .mode-3 .cylinder {
+    width: min(
+      100%,
+      44dvh,
+      calc(
+        100dvh - 318px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+      )
+    );
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .game.mode-3 {
+    flex: 1;
+    margin-block: 0;
+    grid-template-rows: 40px auto 26px auto auto auto;
+  }
+  .game.mode-3 .cylinder {
+    grid-row: 1 / -1;
+  }
+  .mode-3 .moves .row button {
+    font-size: 13px;
+  }
+  .mode-3 .toBoard {
+    transform: rotate(90deg);
+  }
+  .mode-3 .moves .moveStart p {
+    font-size: 14px;
+  }
+  .mode-3 .moves .row button small {
+    font-size: 11px;
+  }
+  .mode-3 .status {
+    font-size: 12px;
+  }
+}
