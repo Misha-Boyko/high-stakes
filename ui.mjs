@@ -28,13 +28,15 @@ vc.on('error', (e) => {
 })
 let url = 'https://demo/'
 let html = await (await worker.fetch(new Request(url))).text()
-function makePhone(query = '') {
+function makePhone(query = '', saved = {}) {
   let dom = new JSDOM(html, {
     url: url + query,
     pretendToBeVisual: true,
     runScripts: 'dangerously',
     virtualConsole: vc,
     beforeParse(w) {
+      for (const [name, value] of Object.entries(saved))
+        w.localStorage.setItem(name, value)
       w.fetch = (p, o) => worker.fetch(new Request(url, o), env)
       w.matchMedia = () => ({ matches: false })
       w.visualViewport = Object.assign(new w.EventTarget(), {
@@ -1201,7 +1203,8 @@ async function testImposterPhones() {
     for (let i = 1; i < 7; i++) {
       const guest = makePhone('?join=' + code)
       phones.push(guest)
-      assert.equal(guest.$('#code').value, code)
+      assert(!guest.$('#code'))
+      assert.equal(guest.$('#roomEntry').dataset.room, code)
       guest.$('#nick').value = 'Guest ' + i
       guest.$('#modal form .primary').click()
       await guest.wait()
@@ -1408,3 +1411,188 @@ async function testPracticeLauncher() {
   )
 }
 await testPracticeLauncher()
+
+// Independent phone views follow the room while typing, waiting and leaving.
+async function testPartyControls() {
+  const leader = makePhone('?play=friends')
+  const phones = [leader]
+  const click = async (phone, selector) => {
+    const element = phone.$(selector)
+    assert(element, selector)
+    element.click()
+    await phone.wait()
+  }
+  try {
+    leader.$('#nick').value = 'Misha'
+    await click(leader, '#modal .primary')
+    const room = leader.w.eval('r.code')
+    const join = async (name) => {
+      const guest = makePhone('?join=' + room)
+      phones.push(guest)
+      guest.$('#nick').value = name
+      await click(guest, '#modal .primary')
+      return guest
+    }
+    await click(leader, '.inviteParty')
+    const guest = await join('Taylor')
+    await sync(leader)
+    assert.equal(leader.$('#inviteRoster .partyCount b').textContent, '2/7')
+    assert(leader.$('#inviteRoster .leaderCrown'))
+    assert(leader.$('#qr svg'))
+    await click(guest, '.managePlayers')
+    assert(!guest.$('.kick'))
+    assert.match(guest.$('#playerRows').textContent, /Party leader/)
+    guest.w.closeM()
+    await click(leader, '#inviteRoster .managePlayers')
+    const spare = await join('Max <test>')
+    await sync(leader)
+    assert.equal(leader.$('#partyCount').textContent, '3/7')
+    assert(!leader.$('#playerRows test'))
+    await click(leader, '#playerRows .memberRow:last-child .kick')
+    await click(leader, '.kickActions button')
+    assert.equal(leader.$('#partyCount').textContent, '3/7')
+    await click(leader, '#playerRows .memberRow:last-child .kick')
+    await click(leader, '.confirmKick')
+    assert.equal(leader.$('.partyCount b').textContent, '2/7')
+    assert.equal(await spare.w.send('poll'), false)
+    assert(spare.$('.home'))
+    assert.match(spare.$('#modal').textContent, /removed you/)
+    assert(!spare.w.sessionStorage.room)
+    const row = JSON.parse(
+      db.prepare('SELECT data FROM rooms WHERE code=?').get(room).data,
+    )
+    row.p[1].seen = Date.now() - 55000
+    db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
+      JSON.stringify(row),
+      room,
+    )
+    await sync(leader)
+    assert.match(leader.$('.playerChip.away').textContent, /Away/)
+    await sync(guest)
+    await sync(leader)
+    assert(!leader.$('.playerChip.away'))
+    assert(await leader.w.send('start', { g: 4 }))
+    await sync(guest)
+    const input = leader.$('#brainWord')
+    input.value = 'Hello'
+    input.dispatchEvent(new leader.w.Event('input', { bubbles: true }))
+    const late = await join('Jordan')
+    await sync(leader)
+    assert.equal(leader.$('#brainWord'), input)
+    assert.equal(input.value, 'Hello')
+    assert.equal(leader.$('#queueTag').textContent, '+1 next')
+    assert(late.$('.waitingRoom'))
+    assert(!late.$('#brainWord') && !late.$('#chat'))
+    assert.equal(late.w.eval('myAction(r)'), '')
+    await click(leader, '#queueTag')
+    assert.match(leader.$('#playerRows').textContent, /Next round/)
+    leader.w.closeM()
+    assert(await leader.w.send('answer', 'Hello'))
+    assert(await guest.w.send('answer', 'Hello'))
+    await sync(leader)
+    await click(leader, '.finish .primary')
+    await sync(late)
+    assert(late.$('#brainWord'))
+    assert.equal(late.w.eval('r.me'), 2)
+    assert(await leader.w.send('lobby'))
+    assert(await leader.w.send('start', { g: 3 }))
+    await sync(guest)
+    await sync(late)
+    const queued = await join('Alex')
+    await click(queued, '.leaveQueue')
+    assert(queued.$('.home'))
+    assert(!queued.w.sessionStorage.room)
+    const last = await join('Quinn')
+    await sync(leader)
+    await click(leader, '#queueTag')
+    await click(leader, '#playerRows .memberRow:last-child .kick')
+    assert(!leader.$('.gameWarning'))
+    await click(leader, '.confirmKick')
+    assert(leader.$('.mode-3'))
+    assert.equal(await last.w.send('poll'), false)
+    await click(guest, '.turnLogButton')
+    assert.match(guest.$('#turnFeed').textContent, /Moves will appear/)
+    assert(await leader.w.send('peek', [2]))
+    await sync(guest)
+    assert.match(guest.$('#turnFeed').textContent, /MishaPrivate peek/)
+    assert.doesNotMatch(guest.$('#turnFeed').textContent, /Jordan|Clear|Loaded/)
+    guest.w.closeM()
+    assert(await guest.w.send('show', [1]))
+    await sync(leader)
+    await click(leader, '.turnLogButton')
+    assert.match(leader.$('#turnFeed').textContent, /TaylorRevealed Taylor/)
+    leader.w.closeM()
+    await click(leader, '#queueTag')
+    await click(leader, '#playerRows .memberRow:nth-child(2) .kick')
+    assert(leader.$('.gameWarning'))
+    await click(leader, '.confirmKick')
+    assert(leader.$('.lobby'))
+    await sync(late)
+    assert.equal(late.w.eval('r.me'), 1)
+    assert.equal(await guest.w.send('poll'), false)
+    assert(guest.$('.home'))
+    assert(!guest.$('#disc'))
+    assert(!guest.w.sessionStorage.room)
+  } finally {
+    phones.forEach((phone) => phone.w.close())
+  }
+  console.log(
+    'Roster, presence, confirmation, waitlist, entry, private log and active kicks passed',
+  )
+}
+await testPartyControls()
+async function testPartyLinks() {
+  const leader = makePhone('?play=friends')
+  const phones = [leader]
+  const fromLink = async (link, saved) => {
+    const phone = makePhone(link, saved)
+    phones.push(phone)
+    await phone.wait()
+    return phone
+  }
+  try {
+    leader.$('#nick').value = 'Taylor'
+    leader.$('#roomEntry .primary').click()
+    await leader.wait()
+    const link = leader.w.location.search
+    assert.equal(link, '?join=' + leader.w.eval('r.code'))
+    const fresh = await fromLink(link)
+    assert(fresh.$('#nick') && !fresh.$('#code'))
+    fresh.$('#nick').value = 'Jordan'
+    fresh.$('#roomEntry .primary').click()
+    await fresh.wait()
+    assert(fresh.$('.lobby'))
+    assert.equal(fresh.w.location.search, link)
+    const auto = await fromLink(link.toLowerCase(), { nick: 'Casey' })
+    assert(auto.$('.lobby') && !auto.$('#modal').open)
+    const conflict = await fromLink(link, { nick: 'Casey' })
+    assert.match(conflict.$('#entryError').textContent, /nickname/)
+    assert(!conflict.$('#code'))
+    assert(await leader.w.send('start', { g: 0 }))
+    const late = await fromLink(link, { nick: 'Sam' })
+    assert(late.$('.waitingRoom'))
+    const reconnect = await fromLink(link, {
+      nick: 'Casey',
+      player: auto.w.localStorage.player,
+    })
+    assert(!reconnect.$('.waitingRoom') && reconnect.$('.roleCard'))
+    assert.equal(reconnect.w.eval('r.names.length'), 3)
+    const host = await fromLink(link, {
+      nick: 'Taylor',
+      player: leader.w.localStorage.player,
+    })
+    assert.equal(host.w.eval('r.me'), 0)
+    assert(await host.w.send('lobby'))
+    await sync(late)
+    assert.equal(late.w.eval('r.names.length'), 4)
+    const invalid = await fromLink('?join=00000', { nick: 'Sam' })
+    assert(invalid.$('#code'))
+    assert.match(invalid.$('#entryError').textContent, /expired/)
+  } finally {
+    phones.forEach((phone) => phone.w.close())
+  }
+  console.log(
+    'Room addresses, name-only invitations, automatic joins, reconnects and duplicate nicknames passed',
+  )
+}
+await testPartyLinks()

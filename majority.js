@@ -275,7 +275,7 @@ function majority() {
   const { voted, end } = r
   const instruction =
     voted == null
-      ? 'Pick the smaller side'
+      ? 'Pick the minority'
       : `${voted ? 'B' : 'A'} locked · ${r.total} of ${r.names.length} voted`
   const cards = r.q
     .map((text, j) =>

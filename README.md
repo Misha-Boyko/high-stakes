@@ -15,6 +15,14 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
 
+## Managing a room
+
+The lobby and invitation show everyone who has joined. A crown marks the party leader. Tap **Manage** in the lobby or **Players** in the game menu for the full list. A phone that stops checking in shows as **Away** and keeps its seat.
+
+- Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the seven places and can leave the queue. Private two-player links still have two seats.
+- Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.
+- Tap **Log** to follow the last 100 public actions and results by round. Private peeks hide the chamber and result. Majority Loses shows only vote totals. Same Brain and Wavelength entries appear after the reveal.
+
 ## Run locally
 
 Use Node.js 24.15 or newer in the 24.x line and npm.

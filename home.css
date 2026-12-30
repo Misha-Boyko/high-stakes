@@ -486,7 +486,7 @@ header:has(.homeShortcut) .icon:last-child {
   .lobby:has(.grid) {
     display: grid;
     grid-template-columns: 1fr 2.5fr;
-    grid-template-rows: repeat(4, auto);
+    grid-template-rows: auto;
     align-content: center;
     gap: 3px 14px;
     margin: auto;
@@ -498,7 +498,7 @@ header:has(.homeShortcut) .icon:last-child {
   }
   .lobby .grid {
     grid-column: 2;
-    grid-row: 1 / 5;
+    grid-row: 1;
     height: min(76dvh, 100dvh - 100px);
     margin: 0;
   }
@@ -529,5 +529,290 @@ header:has(.homeShortcut) .icon:last-child {
   .grid .tile.tile-5 strong {
     font-size: min(9.3cqw, 32cqh, 49px);
     white-space: nowrap;
+  }
+}
+
+/* The same group is visible from the lobby, invite and game menu. */
+.partyStrip {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+.lobby > .partyStrip {
+  margin: 0 auto;
+  width: min(100%, 740px);
+  background: #221f2e;
+  border: 1px solid #3a3549;
+  border-radius: 20px;
+  padding: 6px 12px 12px;
+}
+.partyBar,
+.joinedPlayers,
+.memberRow {
+  display: flex;
+  align-items: center;
+}
+.partyBar {
+  gap: 4px;
+  margin-bottom: 9px;
+}
+.partyBar button {
+  background: none;
+  font-weight: bold;
+  padding: 6px 10px;
+  min-height: 44px;
+}
+.partyBar .partyCount {
+  margin-right: auto;
+  padding-inline: 2px;
+  white-space: nowrap;
+  font-family: Big, sans-serif;
+  text-transform: uppercase;
+  font-size: 25px;
+  line-height: 1;
+}
+.partyCount b,
+#partyCount {
+  margin-left: 4px;
+  color: var(--accent);
+  font-weight: normal;
+}
+.partyBar .managePlayers {
+  color: var(--soft);
+  font-size: 14px;
+}
+.partyBar .inviteParty {
+  background: var(--signal);
+  color: var(--ink);
+  padding-inline: 17px;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 -3px #100f1a24,
+    0 2px #100f1a;
+}
+.joinedPlayers {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 12px;
+}
+.playerChip {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 3px;
+  flex: 1 0 14.28%;
+  max-width: 116px;
+  background: transparent;
+  line-height: 1.2;
+}
+.playerChip .chipName {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+}
+.playerChip .avatar,
+.memberRow .avatar {
+  position: relative;
+  flex: none;
+  font:
+    24px/1 Big,
+    sans-serif;
+  border-radius: 44% 46% 43% 47%;
+  box-shadow:
+    inset 0 -3px #130c242e,
+    0 0 0 2px var(--ink),
+    0 4px var(--ink);
+  text-transform: uppercase;
+}
+.leaderCrown {
+  position: absolute;
+  width: 24px;
+  height: 20px;
+  top: -13px;
+  left: -7px;
+  transform: rotate(-23deg);
+}
+.playerChip.mine .avatar {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+.playerChip.away .avatar {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.playerChip small {
+  position: absolute;
+  top: 20px;
+  background: #393445;
+  color: var(--paper);
+  border-radius: 6px;
+  padding: 1px 5px 2px;
+  font-size: 13px;
+}
+.memberRow {
+  text-align: left;
+  gap: 14px;
+  padding: 9px 2px;
+}
+.memberRow + .memberRow {
+  border-top: 1px solid var(--line);
+}
+.memberName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memberName small {
+  display: block;
+}
+.kick {
+  color: #ffa7a0;
+  background: #492d3b;
+  min-height: 44px;
+  padding: 8px 17px;
+}
+.gameWarning {
+  color: var(--signal);
+}
+.kickActions {
+  margin-top: 6px;
+}
+.kickActions button {
+  flex: 1;
+  padding-inline: 5px;
+}
+.confirmKick {
+  color: var(--ink);
+  background: #ff958d;
+  font-weight: bold;
+}
+#inviteRoster {
+  min-width: 0;
+}
+#modal:has(#inviteRoster) > .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (max-width: 545px) {
+  .playerChip {
+    flex-basis: 25%;
+    max-width: 108px;
+  }
+  .playerChip .avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 21px;
+  }
+  .playerChip small {
+    top: 16px;
+  }
+}
+@container (max-width: 305px) {
+  .partyBar .partyCount {
+    font-size: 21px;
+  }
+  .partyBar .inviteParty,
+  .partyBar .managePlayers {
+    font-size: 14px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 680px) {
+  .partyBar {
+    margin-bottom: 4px;
+  }
+  .joinedPlayers {
+    row-gap: 8px;
+  }
+  .playerChip .avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+  .leaderCrown {
+    width: 20px;
+    top: -11px;
+  }
+  .playerChip .chipName {
+    font-size: 14px;
+  }
+  .playerChip small {
+    top: 12px;
+  }
+  #modal:has(#inviteRoster) {
+    padding-block: 14px;
+  }
+  #modal:has(#inviteRoster) .stack {
+    gap: 6px;
+  }
+  #qr svg {
+    width: min(26dvh, 158px);
+    height: auto;
+  }
+}
+@media (max-height: 510px) and (min-width: 510px) {
+  .lobby:has(.grid) {
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2.5fr);
+  }
+  .lobby:has(.grid) > .partyStrip {
+    padding: 3px 6px 7px;
+  }
+  .lobby:has(.grid) .managePlayers {
+    display: none;
+  }
+}
+#queueTag {
+  position: relative;
+  background: none;
+  min-height: 0;
+  border-radius: 5px;
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+}
+#queueTag::before {
+  content: '';
+  position: absolute;
+  inset: -14px -5px -9px;
+}
+#queueTag.hasQueue,
+.playerChip .upNext {
+  color: var(--ink);
+  background: var(--accent);
+  font-weight: bold;
+}
+.waitingRoom {
+  width: min(100%, 520px);
+  margin: auto;
+}
+.waitingRoom h3 {
+  margin: 18px auto 0;
+  color: var(--accent);
+  font-size: clamp(32px, 9vw, 48px);
+}
+.waitingRoom p {
+  color: var(--soft);
+  text-wrap: balance;
+}
+.waitingRoom .partyStrip {
+  padding-block: 4px 14px;
+  border-block: 1px solid var(--line);
+}
+.leaveQueue {
+  margin-top: 18px;
+  background: transparent;
+  color: var(--soft);
+}
+@media (max-height: 520px) {
+  .waitingRoom .roleIcon {
+    display: none;
+  }
+  .waitingRoom h3,
+  .waitingRoom p,
+  .leaveQueue {
+    margin-block: 4px;
   }
 }

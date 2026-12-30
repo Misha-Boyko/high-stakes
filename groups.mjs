@@ -591,3 +591,164 @@ for (let g = 0; g < 5; g++) {
 }
 assert.equal(errors, 0)
 console.log('All five private test games passed', requests)
+
+// Late arrivals cannot read or affect a running game. Each deal promotes
+// them before allocating player-specific state, even when pairs change modes.
+async function makeLiveRoom(count, game) {
+  session = round = undefined
+  code = (await play(0, 'create')).code
+  for (let j = 1; j < count; j++) await play(j, 'join')
+  if (game == null) return play(0, 'poll')
+  const state = await play(0, 'start', { g: game })
+  session = state.session
+  round = state.round
+  return state
+}
+for (const game of [0, 1, 2, 3, 4, 5]) {
+  const count = game < 2 ? 3 : 2
+  const initial = await makeLiveRoom(count, game)
+  const arrival = await play(count, 'join')
+  assert(arrival.waiting)
+  assert.deepEqual(arrival.waitingNames, ['P' + count])
+  for (const field of [
+    'score',
+    'secret',
+    'target',
+    'rules',
+    'messages',
+    'activity',
+    'log',
+    'private',
+    'memberIds',
+    'waitlist',
+    'p',
+    'answers',
+    'cue',
+    'q',
+  ])
+    assert(!(field in arrival), field)
+  for (const action of [
+    'kick',
+    'vote',
+    'peek',
+    'answer',
+    'guess',
+    'chat',
+    'spin',
+    'next',
+  ])
+    assert((await play(count, action, { negativeTest: true })).error)
+  assert((await play(count, 'join')).waiting)
+  let live = await play(0, 'poll')
+  assert.deepEqual(live.names, initial.names)
+  assert.equal(live.memberIds.length, count + 1)
+  assert.equal(live.turn, initial.turn)
+  assert.deepEqual(live.activity, [])
+  if (game === 0) live = await play(0, 'reveal')
+  if (game === 1) {
+    await play(0, 'vote', 1)
+    await play(1, 'vote', 0)
+    live = await play(2, 'vote', 0)
+    assert.equal(live.activity[0].name, null)
+    assert(!JSON.stringify(live.activity).includes('P0'))
+  }
+  if (game === 2) {
+    live = await play(0, 'pass')
+    assert.match(live.activity[0].text, /P1.*50/)
+    for (let i = 0; i < 8; i++) live = await play(live.turn, 'spin')
+  }
+  if (game === 3) {
+    live = await play(0, 'peek', [1])
+    const pub = await play(7, 'tv')
+    assert.deepEqual(pub.activity, [
+      { round: 1, name: 'P0', text: 'Private peek · −2 pts' },
+    ])
+    live = await play(1, 'show', [0])
+    assert.match(live.activity[0].text, /Revealed P0 · (Loaded|Clear)/)
+    live = await play(0, 'swap', [0, 1])
+    assert.match(live.activity[0].text, /Swapped P0 & P1/)
+  }
+  if (game === 4) {
+    live = await play(0, 'answer', 'secret')
+    assert.deepEqual(live.activity, [])
+    live = await play(1, 'answer', 'secret')
+    assert(live.activity.some((item) => item.text.includes('secret')))
+  }
+  if (game === 5) live = await play(1, 'guess', 50)
+  assert(live.end)
+  assert(live.activity.length > 0)
+  assert((await play(count, 'poll')).waiting)
+  const next = await play(0, 'next')
+  round = next.round
+  assert.equal(round, 2)
+  assert.equal(next.names.length, count + 1)
+  assert.deepEqual(next.waitingNames, [])
+  assert.deepEqual(next.activity, live.activity)
+  const newcomer = await play(count, 'poll')
+  assert(!newcomer.waiting)
+  assert.equal(newcomer.me, count)
+  assert.equal(newcomer.score[count], game === 2 ? 500 : 0)
+  if (game === 0) assert(newcomer.secret)
+  if (game === 1) assert.equal(next.score[0], 2)
+  if (game === 2) {
+    assert(newcomer.penalty)
+    assert.equal(newcomer.passes.length, 3)
+  }
+  if (game === 3) assert.equal(newcomer.private.length, 3)
+  if (game === 4) {
+    assert(!newcomer.coop)
+    assert.deepEqual(newcomer.score, [0, 0, 0])
+  }
+  if (game === 5) assert.equal(newcomer.turn, 1)
+  const lobby = await play(0, 'lobby')
+  assert(!lobby.activity)
+}
+{
+  const room = await makeLiveRoom(6, 3)
+  const [a, b] = await Promise.all(
+    [6, 7].map((j) => play(j, 'join', { negativeTest: true })),
+  )
+  assert.equal([a, b].filter((s) => s.waiting).length, 1)
+  assert.match(a.error ?? b.error, /full/)
+  const waiting = a.waiting ? 6 : 7
+  const roster = await play(0, 'poll')
+  const denied = { negativeTest: true, id: roster.memberIds[1] }
+  assert((await play(1, 'kick', denied)).error)
+  assert((await play(0, 'kick', { ...denied, id: room.memberIds[0] })).error)
+  let state = await play(0, 'kick', { id: roster.memberIds[6] })
+  assert.equal(state.g, 3)
+  assert.deepEqual(state.names, room.names)
+  assert.deepEqual(state.waitingNames, [])
+  for (const action of ['join', 'poll', 'tv'])
+    assert((await play(waiting, action, { negativeTest: true })).removed)
+  assert((await play(waiting === 6 ? 7 : 6, 'join')).waiting)
+  state = await play(0, 'kick', { id: roster.memberIds[1] })
+  assert.equal(state.g, -1)
+  assert.equal(state.names.length, 6)
+  assert(!state.names.includes('P1'))
+  assert(!state.removed)
+  assert.equal(state.messages.length, 0)
+  session = round = undefined
+  assert((await play(0, 'kick', denied)).error)
+  assert.equal((await play(2, 'poll')).me, 1)
+  assert((await play(1, 'join', { negativeTest: true })).removed)
+  for (const key of players) assert(!JSON.stringify(state).includes(key))
+}
+// A guest at the last Majority vote participates in the replay, not its tally.
+{
+  await makeLiveRoom(3, 1)
+  await play(0, 'vote', 1)
+  await play(1, 'vote', 0)
+  await play(2, 'vote', 0)
+  await play(3, 'join')
+  assert((await play(0, 'finishMajority')).over)
+  assert((await play(3, 'poll')).waiting)
+  const replay = await play(0, 'replayMajority')
+  assert.equal(replay.names.length, 4)
+  assert.equal(replay.round, 1)
+  assert.deepEqual(replay.activity, [])
+}
+assert.equal(errors, 0)
+console.log(
+  'Late seating in all six games, public logs, private data, full rooms and leader-only kicks passed',
+)

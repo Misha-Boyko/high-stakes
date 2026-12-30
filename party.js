@@ -27,24 +27,122 @@ function imposterEntry() {
   )
 }
 
+// Only people who joined the room get a row. Extra Pass & Play cards are local.
+const activeSize = () => r.humans ?? r.names.length
+const partyNames = () =>
+  r.names.slice(0, activeSize()).concat(r.waitingNames ?? [])
+const partyCount = () => partyNames().length + '/' + (r.quickPair ? 2 : 7)
+function waitingRoom() {
+  return `<section class="waitingRoom">
+    <div class="roleIcon">${art(r.g)}</div>
+    <h3 role="status">You’re in next round</h3>
+    <p>${r.over ? 'Game over. You’ll join when the next game starts.' : r.end ? 'Round finished. Waiting for ' + esc(r.names[0]) + ' to start the next one.' : 'Keep this open. You’ll join automatically.'}</p>
+    ${partyStrip()}
+    ${btn('Leave room', "send('leaveQueue')", 'leaveQueue')}
+  </section>`
+}
+function queueLabel() {
+  return r.waitingNames?.length ? '+' + r.waitingNames.length + ' next' : r.code
+}
+function memberFace(name, j) {
+  const crown =
+    j === 0
+      ? '<svg class="leaderCrown" aria-hidden="true" viewBox="0 0 26 21"><path d="M5 18 2 5l7 5 4-8 4 8 7-5-3 13Z" fill="#ffbd50" stroke="#14101d" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+      : ''
+  return `<span aria-hidden="true" class="avatar" style="--av:${colors[j] || '#b1daff'}">${esc([...name][0].toUpperCase())}${crown}</span>`
+}
+function memberRole(j) {
+  return [
+    j === 0 && 'Party leader',
+    j === r.me && 'You',
+    j >= activeSize() && 'Next round',
+    r.away?.[j] && 'Away',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+function partyStrip(inviteButton = false) {
+  const people = partyNames()
+    .map((name, j) => {
+      const role = memberRole(j)
+      const label = esc(name + (role ? ' · ' + role : ''))
+      return `<button class="playerChip${j === r.me ? ' mine' : ''}${r.away?.[j] ? ' away' : ''}" aria-label="${label}" title="${label}" onclick="playersPanel()">
+      ${memberFace(name, j)}<span class="chipName">${esc(name)}</span>
+      ${r.away?.[j] ? '<small>Away</small>' : j >= activeSize() ? '<small class="upNext">Next</small>' : ''}</button>`
+    })
+    .join('')
+  return `<div class="partyStrip">
+    <div class="partyBar">
+      <button class="partyCount" onclick="playersPanel()" aria-haspopup="dialog">Players <b>${partyCount()}</b></button>
+      ${!display ? btn(r.me === 0 ? 'Manage' : 'View all', 'playersPanel()', 'managePlayers') : ''}
+      ${inviteButton && !display ? btn('Invite', 'invite()', 'inviteParty') : ''}
+    </div>
+    <div class="joinedPlayers" aria-live="polite">${people}</div>
+  </div>`
+}
+function playerRows() {
+  return partyNames()
+    .map((name, j) => {
+      const role = memberRole(j)
+      return `<div class="memberRow">${memberFace(name, j)}
+      <div class="memberName"><b>${esc(name)}</b>${role ? '<small>' + role + '</small>' : ''}</div>
+      ${r.me === 0 && j > 0 ? `<button class="kick" aria-label="Kick ${esc(name)}" onclick="confirmKick(${j})">Kick</button>` : ''}
+    </div>`
+    })
+    .join('')
+}
+function playersPanel() {
+  panel(
+    `Players <span id="partyCount">${partyCount()}</span>`,
+    `<div id="playerRows" aria-live="polite">${playerRows()}</div>`,
+  )
+}
+function refreshPlayers() {
+  const tag = $('#queueTag')
+  if (tag) {
+    tag.textContent = queueLabel()
+    tag.classList.toggle('hasQueue', !!r.waitingNames?.length)
+  }
+  if (!modal.open) return
+  if ($('#playerRows')) {
+    $('#partyCount').textContent = partyCount()
+    $('#playerRows').innerHTML = playerRows()
+  }
+  if ($('#inviteRoster')) $('#inviteRoster').innerHTML = partyStrip()
+  if ($('#menuPlayers')) $('#menuPlayers').textContent = partyCount()
+}
+function confirmKick(j) {
+  const id = r.memberIds?.[j]
+  if (r.me !== 0 || !id || j === 0) return
+  const name = partyNames()[j]
+  panel(
+    'Kick player?',
+    `
+    <div class="memberRow">${memberFace(name, j)}<b class="memberName">${esc(name)}</b></div>
+    <div>They won’t be able to rejoin this room from this browser.</div>
+    ${r.g >= 0 && j < activeSize() ? '<b class="gameWarning">This ends the game and takes everyone back to the lobby.</b>' : ''}
+    <div class="row kickActions">${btn('Cancel', 'playersPanel()')}<button class="confirmKick">Kick player</button></div>`,
+  )
+  const button = $('.confirmKick')
+  button.onclick = async () => {
+    button.disabled = true
+    const ok = await send('kick', { id })
+    if (ok && modal.open && button.isConnected) closeM()
+    button.disabled = false
+  }
+}
 function imposterLobby() {
   const leader = r.me === 0
   const shared = leader && r.rules.passPlay
   const ready = shared || r.humans >= 3
-  const line = shared
-    ? 'Pass & Play · ' + r.rules.players + ' players'
-    : r.humans + ' of 7 joined'
-  const list = r.names
-    .map((name, i) => `<span>${esc(name)}${i === r.me ? ' (you)' : ''}</span>`)
-    .join('')
   const action = ready
     ? primary('Deal cards', 'launch(0,r.rules)')
     : primary('Invite players', 'invite()')
   return `<section class="imposterLobby">
     <div class="roleIcon">${art(0)}</div>
     <h3>Imposter</h3>
-    <p>${line}</p>
-    <div class="joinedPlayers">${list}</div>
+    ${shared ? '<p>Pass &amp; Play · ' + r.rules.players + ' players</p>' : ''}
+    ${partyStrip()}
     ${
       leader
         ? `<small>${shared ? 'Pass your phone around for the private cards.' : ready ? 'Everyone gets a card on their own phone.' : 'You need at least 3 players to deal.'}</small>

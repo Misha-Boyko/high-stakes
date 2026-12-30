@@ -168,15 +168,32 @@ function help(g, play = false) {
   )
 }
 function header() {
+  if (r.waiting)
+    return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
     r.g === 1 && r.over
       ? 'Game over'
       : 'Round ' +
         r.round +
         (r.g === 1 ? '/' + Math.max(r.round, r.voteRounds) : '')
+  const logButton =
+    r.g < 0
+      ? ''
+      : '<button class="turnLogButton" aria-label="Turn log" aria-haspopup="dialog" onclick="turnLog()">Log</button>'
   if (r.practice)
-    return `<header><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button><div class="title"><h2>${names[r.g]}</h2><small>Solo test · ${roundLabel}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
-  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + roundLabel + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
+    return `<header><div class="gameTools"><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button>${logButton}</div><div class="title"><h2>${names[r.g]}</h2><small>Solo test · ${roundLabel}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
+  const label =
+    r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]
+  const room = r.sharedWheel
+    ? 'One phone'
+    : r.quickPair
+      ? 'Two players'
+      : `<button id="queueTag" class="${r.waitingNames?.length ? 'hasQueue' : ''}" aria-label="View players" onclick="playersPanel()">${queueLabel()}</button>`
+  const subtitle = r.g < 0 ? '' : `<small>${room} · ${roundLabel}</small>`
+  const chat = !display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end)
+  return `<header><div class="gameTools">${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}${logButton}</div>
+    <div class="title"><h2>${label}</h2>${subtitle}</div>
+    ${chat ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
 }
 function roomMenu() {
   let playing = r.g >= 0,
@@ -187,10 +204,17 @@ function roomMenu() {
       : r.sharedWheel || r.quickPair
         ? 'Two players'
         : 'Room ' + r.code,
-    (playing
-      ? btn('How to play', 'help(r.g)') +
-        (r.g === 0 ? '' : btn('Scores & moves', 'historyView()'))
+    (!r.practice && !r.sharedWheel
+      ? btn(
+          'Players · <span id="menuPlayers">' + partyCount() + '</span>',
+          'playersPanel()',
+        )
       : '') +
+      (playing
+        ? btn('How to play', 'help(r.g)') +
+          (r.g === 0 ? '' : btn('Scores', 'historyView()')) +
+          btn('Turn log', 'turnLog()')
+        : '') +
       (host && canRevealSpot()
         ? btn('Reveal guesses early', 'confirmSpotReveal()')
         : '') +
@@ -243,9 +267,49 @@ function toggle() {
   sound = !sound
   roomMenu()
 }
+function turnLog() {
+  panel('Turn log', '<div id="turnFeed" role="log" aria-live="polite"></div>')
+  refreshLog()
+}
+function refreshLog() {
+  const feed = $('#turnFeed')
+  if (!modal.open || !feed) return
+  // A spin is recorded by the server before the wheel stops on the phones.
+  const spinning = r.g === 2 && landedSpin && !r.practice && !r.sharedWheel
+  const turns = (r.activity ?? []).slice(spinning ? 1 : 0)
+  const rows = []
+  let round
+  function group(n) {
+    if (round === n) return
+    round = n
+    rows.push(`<div class="logRound">Round ${n}</div>`)
+  }
+  group(r.round)
+  if (spinning) rows.push('<p>Wheel spinning…</p>')
+  else if (turns[0]?.round !== r.round)
+    rows.push(
+      '<p>' +
+        ([2, 3].includes(r.g)
+          ? 'Moves will appear here.'
+          : 'Results appear after the reveal.') +
+        '</p>',
+    )
+  for (const entry of turns) {
+    group(entry.round)
+    const seat = r.names.indexOf(entry.name)
+    rows.push(`<div class="logRow">
+      ${seat < 0 ? '' : memberFace(entry.name, seat)}
+      <div>${entry.name ? '<b>' + esc(entry.name) + '</b>' : ''}<span>${esc(entry.text)}</span></div>
+    </div>`)
+  }
+  const offset = feed.scrollTop
+  const height = feed.scrollHeight
+  feed.innerHTML = rows.join('')
+  if (offset > 0) feed.scrollTop = offset + feed.scrollHeight - height
+}
 function historyView() {
   panel(
-    'Scores & moves',
+    'Scores',
     scoreboard() +
       (r.result?.contracts
         ?.map(
@@ -253,9 +317,7 @@ function historyView() {
             `<div class="history">${esc(r.names[k])} targeted ${esc(r.names[j])}${r.result.hits.includes(j) ? ' +1' : ''}</div>`,
         )
         .join('') || '') +
-      (r.log.length
-        ? '<div class="history">' + r.log.map(esc).join('<br>') + '</div>'
-        : '') +
+      btn('Turn log', 'turnLog()') +
       btn('Done', 'closeM()'),
   )
 }
@@ -284,7 +346,7 @@ function lobby() {
   if (r.quickPair) {
     if (r.names.length === 1)
       return `<section class="lobby"><h3>Waiting for your friend…</h3><p>Open this link on a second phone. ${names[r.pairGame ?? 3]} starts when your friend joins.</p>${primary('Copy link', 'copyPair(this)')}</section>`
-    return `<section class="lobby"><h3>${r.names.map(esc).join(' &amp; ')}</h3>${host ? grid() : '<p>Waiting for the party leader…</p>'}</section>`
+    return `<section class="lobby">${partyStrip()}${host ? grid() : '<p>Waiting for the party leader…</p>'}</section>`
   }
   const games = !host
     ? '<p>Waiting for the party leader…</p>'
@@ -293,10 +355,11 @@ function lobby() {
       : r.rules?.passPlay
         ? primary('Play Imposter', 'pickGame(0)')
         : '<p>Invite a friend to start.</p>'
-  return `<section class="lobby"><h3>${r.names.length} of 7 players</h3><small>Party leader · ${esc(r.names[0])}</small><p>${r.names.map(esc).join(' · ')}</p><div class="row">${btn('Invite', 'invite()', r.names.length === 1 ? 'primary' : '')}</div>${games}</section>`
+  return `<section class="lobby">${partyStrip(true)}${games}</section>`
 }
 function myAction(state) {
-  if (!state || state.g < 0 || state.end || state.me < 0) return ''
+  if (!state || state.waiting || state.g < 0 || state.end || state.me < 0)
+    return ''
   if (state.g === 1)
     return state.voted == null &&
       (!state.voteDeadline || gameNow() < state.voteDeadline)
@@ -344,11 +407,14 @@ function render() {
   )
   app.innerHTML =
     header() +
-    (r.g < 0
-      ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength][r.g]()}${r.end ? finish() : ''}</section>`)
+    (r.waiting
+      ? waitingRoom()
+      : r.g < 0
+        ? lobby()
+        : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength][r.g]()}${r.end ? finish() : ''}</section>`)
   updateBadge()
   updateVoteClock()
+  refreshLog()
   if (retryCode) connectionStatus(true)
 }
 function finish() {
@@ -384,6 +450,12 @@ async function copyPair(button) {
     '/?pair=' +
     r.code.slice(1) +
     (r.pairGame === 2 ? '&game=wheel' : '')
+  return copyRoomLink(button, link)
+}
+async function copyRoomLink(
+  button,
+  link = location.origin + '/?join=' + r.code,
+) {
   try {
     await navigator.clipboard.writeText(link)
     button.textContent = 'Copied!'
@@ -395,31 +467,45 @@ async function copyPair(button) {
     input.select()
   }
 }
-function entry(join, code = '') {
-  show(
-    '<form class="stack" onsubmit="event.preventDefault();enter(' +
-      join +
-      ')"><h2>' +
-      (join ? 'Join a room' : 'Host a room') +
-      '</h2><input id=nick required maxlength=15 placeholder="Nickname" value="' +
-      esc(localStorage.nick || '') +
-      '">' +
-      (join
-        ? '<input required id=code maxlength=5 placeholder="Room code" value="' +
-          esc(code) +
-          '">'
-        : '') +
-      '<button class=primary>Continue</button></form><br>' +
-      btn('Cancel', 'closeM()') +
-      '</div>',
-  )
+function entry(join, code = '', error = '') {
+  const linked = join && /^[A-Z0-9]{5}$/.test(code)
+  const title = linked
+    ? 'Join room ' + code
+    : join
+      ? 'Join a room'
+      : 'Host a room'
+  show(`<form class="stack" id="roomEntry" data-room="${linked ? code : ''}" onsubmit="event.preventDefault();enter(${join})">
+    <h2>${title}</h2>
+    <input id="nick" aria-label="Nickname" required maxlength="15" placeholder="Your nickname" value="${esc(localStorage.nick || '')}">
+    ${join && !linked ? '<input required id="code" aria-label="Room code" maxlength="5" placeholder="Room code" autocapitalize="characters" value="' + esc(code) + '">' : ''}
+    <small id="entryError" role="status">${esc(error)}</small>
+    <button class="primary">${join ? 'Join room' : 'Host room'}</button>
+    ${!join && url.get('play') === 'friends' ? '<button type="button" onclick="entry(true)">Join with a code</button>' : ''}
+    <button type="button" class="cancelEntry" onclick="closeM()">Cancel</button>
+  </form>`)
+}
+function openInvitation(value) {
+  const code = value.trim().toUpperCase()
+  if (!/^[A-Z0-9]{5}$/.test(code) || !localStorage.nick?.trim()) {
+    entry(true, code)
+    return
+  }
+  show(`<div role="status">Joining room ${code}…</div>`)
+  send('join', null, code)
 }
 function enter(join, imposter = false) {
-  localStorage.nick = $('#nick').value.trim()
+  const name = $('#nick').value.trim()
+  if (!name) {
+    if ($('#entryError')) $('#entryError').textContent = 'Enter your nickname.'
+    return
+  }
+  localStorage.nick = name
+  if ($('#entryError'))
+    $('#entryError').textContent = join ? 'Joining…' : 'Opening…'
   send(
     join ? 'join' : 'create',
     imposter ? { imposter: true } : null,
-    $('#code')?.value.trim().toUpperCase(),
+    $('#roomEntry')?.dataset.room || $('#code')?.value.trim().toUpperCase(),
   )
 }
 function invite() {
@@ -432,13 +518,10 @@ function invite() {
       r.code +
       '</h3><div id=qr>' +
       q.createSvgTag(4, 4) +
-      '</div><small>Scan with a phone that has access to this site.</small>' +
-      btn(
-        'Copy link',
-        "navigator.clipboard.writeText('" +
-          u +
-          "').then(()=>this.textContent='Copied')",
-      ) +
+      '</div><div id="inviteRoster">' +
+      partyStrip() +
+      '</div>' +
+      btn('Copy invite link', 'copyRoomLink(this)') +
       btn('Open TV display', "window.open('/?tv=" + r.code + "','_blank')") +
       primary('Done', 'closeM()') +
       '</div>',
@@ -520,7 +603,7 @@ function send(a, x, code = r?.code) {
     name: localStorage.nick || 'You',
     session: r?.session,
     round: r?.round,
-    moveIndex: r?.g === 3 && protect ? r.log.length : undefined,
+    moveIndex: r?.g === 3 && protect ? r.log?.length : undefined,
   }
   pending++
   let job = queue
@@ -538,7 +621,8 @@ function send(a, x, code = r?.code) {
 }
 function gameState(s) {
   if (!s) return ''
-  let { messages, ...game } = s
+  // Keep the game mounted when someone's phone goes to sleep.
+  let { messages, away, memberIds, waitingNames, ...game } = s
   // A new vote must not replace a choice under someone's finger.
   if (myAction(s) === 'vote') delete game.total
   if (myAction(s) === 'guess') delete game.total
@@ -577,7 +661,43 @@ async function request(payload) {
     retryAt = 0
     retryCode = ''
     connectionStatus(false)
+    if (s.left) {
+      history.replaceState(null, '', '/')
+      sessionStorage.removeItem('room')
+      r = undefined
+      closeM()
+      home()
+      return true
+    }
     if (s.error) {
+      if (s.removed) {
+        sessionStorage.removeItem('room')
+        r = undefined
+        landedSpin = null
+        chatClose()
+        closeM()
+        messenger.replaceChildren()
+        drafts = {}
+        openRole = false
+        display = false
+        history.replaceState(null, '', '/')
+        home()
+        updateBadge()
+        panel(
+          'Removed from room',
+          '<div>' + esc(s.error) + '</div>' + primary('All games', 'closeM()'),
+        )
+        return false
+      }
+      if (a === 'join' && !r) {
+        if (s.error.includes('nickname') || s.error.includes('full')) {
+          entry(true, payload.code, s.error)
+        } else {
+          history.replaceState(null, '', '/')
+          entry(true, '', s.error)
+        }
+        return false
+      }
       if (a === 'pair' && $('#pairError')) {
         $('#pairError').textContent = s.error
         return false
@@ -594,26 +714,37 @@ async function request(payload) {
     }
     if (['create', 'join', 'duo', 'pair'].includes(a)) {
       closeM()
-      if (a !== 'pair') history.replaceState(null, '', '/')
+      // Copying the browser address works just like sharing the room QR.
+      if (a !== 'pair')
+        history.replaceState(null, '', a === 'duo' ? '/' : '/?join=' + s.code)
       sessionStorage.room = s.code
     }
     let old = r,
       changed =
         !old ||
+        old.waiting !== s.waiting ||
         old.g !== s.g ||
         old.session !== s.session ||
         old.code !== s.code,
       newRound = changed || old.round !== s.round
-    let newUI = gameState(old) !== gameState(s)
+    const rosterChanged =
+      JSON.stringify(old?.names) !== JSON.stringify(s.names) ||
+      JSON.stringify(old?.waitingNames) !== JSON.stringify(s.waitingNames) ||
+      JSON.stringify(old?.away) !== JSON.stringify(s.away) ||
+      JSON.stringify(old?.memberIds) !== JSON.stringify(s.memberIds)
+    let newUI =
+      gameState(old) !== gameState(s) ||
+      ((s.g < 0 || s.waiting) && rosterChanged)
     if (
       modal.open &&
-      ((newRound && $('#drinkPicker')) || (s.g === 1 && s.over && !old?.over))
+      ((newRound && ($('#drinkPicker') || $('.confirmKick'))) ||
+        (s.g === 1 && s.over && !old?.over))
     )
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
     if (s.g === 4 && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.
-    const liveWheel = s.g === 2 && !s.practice && !s.sharedWheel
+    const liveWheel = s.g === 2 && !s.waiting && !s.practice && !s.sharedWheel
     const watchSpin =
       liveWheel && (newRound || s.spin?.id !== old?.spin?.id) && isLiveSpin(s)
     const animatedMove = [
@@ -656,6 +787,7 @@ async function request(payload) {
     if (newRound) handoff = ''
     if (newRound || s.cursor !== old?.cursor || s.end) openRole = false
     r = s
+    if (rosterChanged) refreshPlayers()
     // Count from the visible handoff, after the previous move's animation.
     if (s.practice && s.g === 3 && s.turn !== s.me) lastPoll = Date.now()
     if (s.g === 5 && !newUI && $('.spotCount'))
@@ -682,6 +814,10 @@ async function request(payload) {
     return true
   } catch (e) {
     if (visit !== practiceVisit) return false
+    if (a === 'join' && !r) {
+      entry(true, payload.code, 'Couldn’t connect. Tap Join room to retry.')
+      return false
+    }
     if (a === 'pair' && $('#pairError')) {
       $('#pairError').textContent = 'Couldn’t connect. Tap Join game to retry.'
       return false
@@ -765,7 +901,7 @@ if (url.has('tv')) {
   display = true
   send('tv', null, url.get('tv'))
 } else if (/^[a-f0-9]{32}$/.test(url.get('pair') || '')) pairEntry()
-else if (url.has('join')) entry(true, url.get('join'))
+else if (url.has('join')) openInvitation(url.get('join'))
 else if (url.get('play') === 'duo') send('duo')
 else if (url.get('play') === 'friends') entry(false)
 else if (target >= 0) pickGame(target)

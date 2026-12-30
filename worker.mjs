@@ -229,6 +229,13 @@ function settleAnswers(r) {
         r.guesses[Math.floor(Math.random() ** 1.6 * r.guesses.length)]
   groupAnswers(r)
   payAnswers(r)
+  for (const j of indices(r.p).reverse())
+    recordTurn(
+      r,
+      j,
+      r.answers[j] ? 'Wrote “' + r.answers[j] + '”' : 'Missed the timer',
+    )
+  recordTurn(r, null, r.cue)
   r.end = true
 }
 function mergeAnswers(r, x) {
@@ -276,6 +283,17 @@ function settleScale(r) {
   awards[r.turn] = Math.round(awards.reduce((a, b) => a + b, 0) / count)
   r.score = r.score.map((score, j) => score + awards[j])
   r.result = { target, guesses, awards }
+  for (const j of indices(r.p)) {
+    if (j !== r.turn)
+      recordTurn(
+        r,
+        j,
+        guesses[j] == null
+          ? 'No guess'
+          : 'Guessed ' + guesses[j] + ' · +' + awards[j],
+      )
+  }
+  recordTurn(r, r.turn, r.scale.join(' ↔ ') + ' · Target ' + target)
   r.end = true
 }
 function guessScale(r, i, guess) {
@@ -300,6 +318,16 @@ function guessScale(r, i, guess) {
 }
 const categoryNames = Object.keys(words)
 const connected = (r) => r.p.filter((t) => !!t.key && !t.bot)
+const roster = (r) => connected(r).concat(r.waitlist ?? [])
+// Identify a particular admission, never a seat number or a phone's secret key.
+// Existing rooms predate seat IDs. Their unique names last until the next join.
+const memberId = (player) => player.id ?? 'original:' + player.name
+const newMember = (name, key) => ({
+  name,
+  key,
+  id: crypto.randomUUID(),
+  seen: Date.now(),
+})
 function practiceSeats(owner, count = 7) {
   const guests = ['Alex', 'Jake', 'Maya', 'David', 'Zoe', 'Sam', 'Max']
     .filter((name) => name.toLowerCase() !== owner.name.toLowerCase())
@@ -309,7 +337,9 @@ function practiceSeats(owner, count = 7) {
 function lobbyState(r, imposterLobby) {
   return {
     quickPair: r.quickPair,
-    p: r.g === 0 ? connected(r) : r.p,
+    pairGame: r.pairGame,
+    removed: r.removed,
+    p: roster(r),
     code: r.code,
     used: r.used,
     deck: r.deck,
@@ -406,7 +436,28 @@ function deal(r) {
   r.cursor = 0
   r.hintEnabled = r.rules.hint
 }
+// Admit the whole queue in the same revision as the next deal. No index
+// belonging to a live card, guess, message or payout moves in the process.
+function admitWaiting(r) {
+  if (!r.waitlist?.length) return
+  const wasPair = r.p.length === 2
+  r.p = roster(r)
+  delete r.waitlist
+  r.score = r.p.map((_, j) => r.score[j] ?? (r.g === 2 ? 500 : 0))
+  if (r.g === 4 && r.coop) {
+    // A pair counts matches together. Larger groups start with individual balances.
+    delete r.coop
+    r.score.fill(0)
+  }
+  if (r.g === 2 && wasPair) {
+    // Replace the two-phone quiet deck with the party challenges.
+    r.wheelSpice = rulesFor(r).spice
+    setupWheel(r)
+  }
+}
 function start(r, g, settings = {}) {
+  admitWaiting(r)
+  r.activity = []
   r.rules = rulesFor(r, settings)
   let ids = indices(r.p)
   r.session = crypto.randomUUID()
@@ -428,7 +479,13 @@ function next(r) {
   let ids = indices(r.p),
     n = ids.length
   const first =
-    r.practice || r.round === 0 ? 0 : r.g === 2 ? r.turn : r.round % n
+    r.practice || r.round === 0
+      ? 0
+      : r.g === 2
+        ? r.turn
+        : r.g === 5
+          ? (r.turn + 1) % n
+          : r.round % n
   Object.assign(r, {
     round: r.round + 1,
     turn: first,
@@ -504,6 +561,12 @@ function settleVote(r) {
   const minority = Math.min(red, blue)
   const w = minority && red !== blue ? Number(blue < red) : -1
   r.result = { counts: [red, blue], w, missed: r.p.length - n }
+  const outcome = w < 0 ? 'No minority' : w ? 'B wins' : 'A wins'
+  recordTurn(
+    r,
+    null,
+    `A · ${red} — ${r.q[0]}\nB · ${blue} — ${r.q[1]}\n${outcome}`,
+  )
   r.end = true
   payMinority(r)
 }
@@ -550,6 +613,17 @@ function giveDrink(r, i, x) {
   r.score[i] -= cost * seats.length
   for (const j of seats) r.drinks[j] = { from: i, cost, round: r.round }
 }
+// Public history travels with the game, separate from the current round's
+// action counter. Record only resolved public facts, never raw commands.
+function recordTurn(r, seat, text) {
+  r.activity ??= []
+  r.activity.unshift({
+    round: r.round,
+    name: seat == null ? null : r.p[seat].name,
+    text,
+  })
+  if (r.activity.length > 100) r.activity.length = 100
+}
 function move(r, i, a, x) {
   let ids = indices(r.p),
     n = ids.length,
@@ -580,6 +654,11 @@ function move(r, i, a, x) {
       r.score[i] -= passCost
       r.lastPass = { name, cost: passCost }
       r.log.unshift(name + ' passed · −$' + passCost)
+      recordTurn(
+        r,
+        i,
+        'Passed to ' + r.p[(i + 1) % n].name + ' · −$' + passCost,
+      )
     } else if (a == 'spin') {
       const k = rand(r.wheel.length),
         before = r.wheel.slice(),
@@ -614,6 +693,13 @@ function move(r, i, a, x) {
       } else
         r.score[i] += { '+$200': 200, '−$100': -100, 'Jackpot +$400': 400 }[s]
       r.log.unshift(name + ' · ' + result)
+      recordTurn(
+        r,
+        i,
+        s === 'Swap scores with the next player'
+          ? 'Swapped balances with ' + r.p[j].name
+          : result,
+      )
       r.end = r.spinsLeft === 0
     } else return
     r.turn = (i + 1) % n
@@ -635,21 +721,32 @@ function move(r, i, a, x) {
     )
       return
     const [u, v] = targets
-    let line = name + ' · '
+    let action
     if (a == 'peek' || a == 'show') {
       if (a === 'peek') r.known[i][u] = r.b[u]
       else r.public[u] = r.b[u]
-      line += a === 'peek' ? 'Private peek' : 'Revealed ' + r.p[u].name
+      action = a === 'peek' ? 'Private peek' : 'Revealed ' + r.p[u].name
     } else {
       for (let row of [r.b, r.public, ...r.known]) {
         if (a == 'swap') [row[u], row[v]] = [row[v], row[u]]
         else row.unshift(...row.splice(a == 'double' ? -2 : -1))
       }
-      line +=
+      action =
         a == 'swap'
           ? 'Swapped ' + r.p[u].name + ' & ' + r.p[v].name
           : 'Rotated +' + (a == 'double' ? 2 : 1)
     }
+    const line = name + ' · ' + action
+    const detail = a === 'show' ? (r.b[u] ? ' · Loaded' : ' · Clear') : ''
+    const description =
+      a === 'double' || a === 'rotate'
+        ? 'Rotated right ' + (a === 'double' ? 2 : 1)
+        : action
+    recordTurn(
+      r,
+      i,
+      description + detail + ' · −' + cost + (cost === 1 ? ' pt' : ' pts'),
+    )
     if (r.practice && i === 0) {
       r.ownMove = { line }
       if (a === 'peek' || a === 'show') r.ownMove.value = r.b[u]
@@ -705,9 +802,40 @@ function message(r, to, i, body) {
   r.msg.push({ to, i, body, at: Date.now(), id: crypto.randomUUID() })
   r.msg = r.msg.slice(-150)
 }
+function rosterView(r, i) {
+  const people = roster(r)
+  return {
+    memberIds: i === 0 ? people.map(memberId) : undefined,
+    waitingNames: r.waitlist?.map((t) => t.name) ?? [],
+    away: people.map(
+      (t, j) => j !== i && !!t.seen && Date.now() - t.seen > 45000,
+    ),
+  }
+}
+// Only the roster and round progress belong on a waiting phone. Never pass
+// the waiting index into view(), where it could coincide with a local card.
+function waitingView(r, index) {
+  const names = connected(r).map((t) => t.name)
+  const me = names.length + index
+  const { code, session, g, round, end, over } = r
+  return {
+    code,
+    session,
+    g,
+    round,
+    end,
+    over,
+    names,
+    me,
+    waiting: true,
+    ...rosterView(r, me),
+  }
+}
 function view(r, i) {
   let {
     p,
+    removed,
+    waitlist,
     msg,
     word,
     spy,
@@ -738,6 +866,7 @@ function view(r, i) {
   s.names = p.map((t) => t.name)
   s.me = r.sharedWheel && i === 0 ? r.turn : i
   s.leader = 0
+  if (!r.practice && !r.sharedWheel) Object.assign(s, rosterView(r, i))
   if (i === 0) s.rules = rulesFor(r)
   if (r.g === 0 || r.g === -1) s.humans = connected(r).length
   if (r.g === 0) s.count = (spies || [spy]).length
@@ -810,6 +939,8 @@ const actions = new Set([
   'practice',
   'tv',
   'join',
+  'kick',
+  'leaveQueue',
   'poll',
   'chat',
   'start',
@@ -890,7 +1021,7 @@ export default {
         code,
         quickPair: true,
         pairGame: x?.g === 2 ? 2 : 3,
-        p: [{ name, key }],
+        p: [newMember(name, key)],
         g: -1,
         used: [],
         msg: [],
@@ -907,7 +1038,7 @@ export default {
     if (a === 'create' || a === 'duo' || a === 'practice') {
       let r = {
         code: '',
-        p: [{ name, key }],
+        p: [newMember(name, key)],
         imposterLobby: a === 'create' && x?.imposter === true,
         g: -1,
         used: [],
@@ -954,6 +1085,11 @@ export default {
         return fail('Room expired or code not found')
       let r = JSON.parse(row.data),
         i = r.p.findIndex((t) => t.key === key)
+      if (r.removed?.includes(key))
+        return Response.json({
+          removed: true,
+          error: 'The party leader removed you from this room.',
+        })
       if (
         r.practice &&
         (i !== 0 || ['tv', 'join', 'chat', 'lobby', 'start'].includes(a))
@@ -995,7 +1131,7 @@ export default {
           return fail('Both seats are taken. Ask for a new link.')
         if (r.p[0].name.toLowerCase() === name.toLowerCase())
           return fail('Choose a different nickname.')
-        r.p.push({ key, name })
+        r.p.push(newMember(name, key))
         start(r, r.pairGame === 2 ? 2 : 3)
         if (await saveRoom(db, r, row.rev)) return Response.json(view(r, 1))
         continue
@@ -1032,24 +1168,78 @@ export default {
         }
       }
       if (a === 'tv') return Response.json(view(r, -1))
+      const queued = r.waitlist?.findIndex((t) => t.key === key) ?? -1
+      if (queued >= 0) {
+        if (a === 'leaveQueue') {
+          r.waitlist.splice(queued, 1)
+          if (!(await saveRoom(db, r, row.rev))) continue
+          return Response.json({ left: true })
+        }
+        if (a !== 'join' && a !== 'poll') return fail('You’re in next round.')
+        const player = r.waitlist[queued]
+        if (Date.now() - player.seen >= 20000) {
+          player.seen = Date.now()
+          if (!(await saveRoom(db, r, row.rev))) continue
+        }
+        return Response.json(waitingView(r, queued))
+      }
+      if (a === 'leaveQueue') return fail('The next round already started.')
       if (a == 'join' && i < 0) {
-        if (r.g != -1 || r.p.length >= 7)
-          return fail(
-            'Ask the host to open a multiplayer lobby with a free seat',
-          )
-        if (r.p.some((t) => t.name.toLowerCase() == name.toLowerCase()))
+        const people = roster(r)
+        if (people.length >= 7)
+          return fail('Room full. All seven places are taken.')
+        if (people.some((t) => t.name.toLowerCase() == name.toLowerCase()))
           return fail('Pick a different nickname')
-        i = r.p.push({ name, key }) - 1
+        if (r.g >= 0) {
+          r.waitlist ??= []
+          const index = r.waitlist.push(newMember(name, key)) - 1
+          if (!(await saveRoom(db, r, row.rev))) continue
+          return Response.json(waitingView(r, index))
+        }
+        i = r.p.push(newMember(name, key)) - 1
       }
       if (i < 0) return fail('Join this room first')
+      // Coalesce presence updates. Polls never advance a turn or displace a
+      // player who put their phone down. The same revision guard covers kicks.
+      if (
+        !r.practice &&
+        !r.sharedWheel &&
+        Date.now() - (r.p[i].seen || 0) >= 20000
+      ) {
+        r.p[i].seen = Date.now()
+        if (a === 'poll' && !(await saveRoom(db, r, row.rev))) continue
+      }
       if (a === 'poll') return Response.json(view(r, i))
+      if (a === 'kick') {
+        if (i !== 0 || r.practice)
+          return fail('Only the party leader can do that.')
+        // A stale lobby confirmation must not end a game started in another tab.
+        if (session !== r.session || round !== r.round)
+          return fail('The round changed. Check the player list again.')
+        const guest = roster(r).find((t) => memberId(t) === x?.id)
+        if (!guest || guest === r.p[0])
+          return fail('Pick a guest still in the room.')
+        r.removed = [...(r.removed ?? []), guest.key]
+        if (r.waitlist?.includes(guest)) {
+          r.waitlist = r.waitlist.filter((t) => t !== guest)
+          if (await saveRoom(db, r, row.rev)) return Response.json(view(r, i))
+          continue
+        }
+        // All six games index private state by seat. Clear the hand and
+        // conversations before reusing a seat for another person.
+        const lobby = lobbyState(r, r.g === 0 || r.imposterLobby)
+        lobby.p = lobby.p.filter((t) => t !== guest)
+        if (await saveRoom(db, lobby, row.rev))
+          return Response.json(view(lobby, i))
+        continue
+      }
       if (session && session !== r.session && a !== 'poll')
         return fail('Game changed. Reopen the room.')
       if (round && r.round !== round && a !== 'poll' && a !== 'chat')
         return Response.json(view(r, i))
       if (a === 'guestMove') {
         // Retrying the same turn, even from another tab, must not play
-        // the next seat. A poll is always read-only.
+        // the next seat. A poll never plays a move.
         if (
           !r.practice ||
           r.g !== 3 ||
@@ -1134,6 +1324,16 @@ export default {
         ) {
           r.end = true
           r.result = { spies: r.spies, word: r.word, category: r.cat }
+          recordTurn(
+            r,
+            null,
+            'Word · ' +
+              r.word +
+              ' — ' +
+              (r.spies.length === 1 ? 'Imposter' : 'Imposters') +
+              ' · ' +
+              r.spies.map((j) => r.p[j].name).join(', '),
+          )
         }
         if (a === 'lobby') {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
@@ -1166,14 +1366,18 @@ export default {
         if (a === 'next' && r.end && !(r.g === 1 && r.over)) {
           if (r.g === 1 && r.round >= r.voteRounds) {
             finishMajority(r)
-          } else if (r.g === 0) {
-            r.rules = rulesFor(r, imposterSettings(x))
-            if (!r.practice && !r.rules.passPlay && connected(r).length < 3)
+          } else {
+            admitWaiting(r)
+            if (r.g === 0) r.rules = rulesFor(r, imposterSettings(x))
+            else if (x?.settings) r.rules = rulesFor(r, x.settings)
+            if (
+              r.g === 0 &&
+              !r.practice &&
+              !r.rules.passPlay &&
+              connected(r).length < 3
+            )
               r = lobbyState(r, true)
             else next(r)
-          } else {
-            if (x?.settings) r.rules = rulesFor(r, x.settings)
-            next(r)
           }
         }
       }

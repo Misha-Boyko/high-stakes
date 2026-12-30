@@ -1368,3 +1368,89 @@ dialog > .bar + .stack {
 .title .connection {
   color: #ffd068;
 }
+
+.gameTools {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+}
+.turnLogButton {
+  background: var(--panel);
+  color: var(--paper);
+  font-size: 15px;
+  padding: 0 12px;
+  min-height: 44px;
+  border-radius: 22px;
+}
+#turnFeed {
+  min-width: 0;
+  max-height: min(62dvh, 530px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.logRound {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 0 7px;
+  color: var(--accent);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font:
+    22px/1 Big,
+    sans-serif;
+  text-transform: uppercase;
+}
+.logRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 5px;
+}
+.logRow + .logRow {
+  border-top: 1px solid #393446;
+}
+.logRow .avatar {
+  flex: none;
+  position: relative;
+  width: 33px;
+  height: 33px;
+}
+.logRow b {
+  display: block;
+  margin-bottom: 2px;
+}
+.logRow div span {
+  white-space: pre-line;
+}
+.logRow div span,
+#turnFeed p {
+  color: var(--soft);
+}
+@media (max-width: 420px) {
+  .gameTools .icon {
+    width: 37px;
+  }
+  .turnLogButton {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  header:has(.turnLogButton) {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 3px;
+  }
+  header:has(.turnLogButton) .title small {
+    font-size: 12px;
+  }
+}
+#entryError:empty {
+  display: none;
+}
+.cancelEntry {
+  background: transparent;
+  color: var(--soft);
+}
