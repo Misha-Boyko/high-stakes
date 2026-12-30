@@ -64,12 +64,74 @@ function majoritySplit({ counts, missed = 0 }) {
   </div>`
 }
 
+const pointCount = (n) => n + (n === 1 ? ' pt' : ' pts')
+const drinkName = (cost) => (cost === 5 ? 'Shot' : 'Sip')
+
+function drinkOffer() {
+  const offer = r.incomingDrink
+  if (!offer || display) return ''
+  const clear = act('clearDrink', offer.round)
+  return `<div class="drinkOffer">
+    <span role="status"><b>${drinkName(offer.cost)} from ${esc(r.names[offer.from])}</b><small>Optional · Any drink</small></span>
+    ${btn('Pass', clear, 'passDrink')}${btn('Got it', clear)}
+  </div>`
+}
+
+function majorityFinish() {
+  if (display) return ''
+  const { me, sentDrink, drinkTargets } = r
+  const next = me === 0 ? primary('Next round', act('next')) : ''
+  let action = ''
+  if (sentDrink)
+    action = `<small class="drinkSent" role="status">${drinkName(sentDrink.cost)} sent to ${esc(r.names[sentDrink.to])}</small>`
+  else if (drinkTargets?.length)
+    action = btn('Use points', 'pickDrink()', 'usePoints')
+  else if (!next) action = '<small>Waiting for the next round</small>'
+  return `<div class="finish">${action}${next}</div>${drinkOffer()}`
+}
+
+function pickDrink() {
+  const targets = r.drinkTargets
+  if (!targets?.length) return
+  const choices = targets
+    .map(
+      (i) =>
+        `<label><input type="radio" name="recipient" value="${i}" onchange="enableDrinks()"><span>${esc(r.names[i])}</span></label>`,
+    )
+    .join('')
+  panel(
+    'Use points',
+    `<div id="drinkPicker">
+    <b>${pointCount(r.score[r.me])} available · Pick a friend</b>
+    <div class="drinkTargets">${choices}</div>
+    <div class="drinkCosts">${btn('Sip · 1 pt', 'sendDrink(1)', 'giveSip', true)}${btn('Shot · 5 pts', 'sendDrink(5)', 'giveShot', true)}</div>
+    <small>One per round. Your friend can pass for free.</small>
+  </div>`,
+  )
+}
+
+function enableDrinks() {
+  const target = $('#drinkPicker input:checked')
+  const valid = target && r.drinkTargets?.includes(Number(target.value))
+  $('.giveSip').disabled = !valid
+  $('.giveShot').disabled = !valid || r.score[r.me] < 5
+}
+
+function sendDrink(cost) {
+  const target = $('#drinkPicker input:checked')
+  if (!target || actionLock) return
+  const to = Number(target.value)
+  closeM()
+  if (!r.drinkTargets?.includes(to))
+    return notice('Already picked. Choose someone else.')
+  return send('giveDrink', { to, cost })
+}
+
 function majorityOutcome() {
-  const { result, me, voted, score, stake = 100 } = r
-  const { counts, w } = result
+  const { result, me, voted, score } = r
+  const { counts, w, award } = result
   const winners = w < 0 ? 0 : counts[w]
   const crowd = Math.max(...counts)
-  const pool = winners ? crowd * stake : 0
   const win = voted === w
   let verdict
   if (!crowd) verdict = 'Time’s up!'
@@ -84,17 +146,15 @@ function majorityOutcome() {
   let summary
   if (display)
     summary = !winners
-      ? 'No money moved'
-      : winners === 1
-        ? 'One player takes ' + cash(pool)
-        : winners + ' players split ' + cash(pool)
+      ? 'No points this round'
+      : pointCount(award) + (winners === 1 ? ' for the solo win' : ' each')
   else if (voted == null)
-    summary = `No vote · No change · ${cash(score[me])} total`
+    summary = `No vote · No change · ${pointCount(score[me])}`
   else {
-    const gain = !winners ? 0 : win ? Math.floor(pool / winners) : -stake
-    const delta = gain === 0 ? 'No change' : (gain > 0 ? '+' : '') + cash(gain)
-    const color = gain === 0 ? '' : win ? 'wonVote' : 'lostVote'
-    summary = `You picked ${voted ? 'B' : 'A'} · <b class="${color}">${delta}</b> · ${cash(score[me])} total`
+    const delta = win
+      ? `<b class="wonVote">+${pointCount(award)}</b>`
+      : 'No change'
+    summary = `You picked ${voted ? 'B' : 'A'} · ${delta} · ${pointCount(score[me])} left`
   }
   return `<div class="outcome" role="status"><h3>${verdict}</h3><p>${summary}</p></div>`
 }
@@ -115,11 +175,11 @@ function majority() {
       ),
     )
     .join('')
-  const stake = r.stake ?? 100
+  const balance = display ? '' : pointCount(r.score[r.me]) + ' · '
   const feedback = end
     ? majorityOutcome()
-    : `<div class="voteHelp"><b>${instruction}</b><small>Risk ${cash(stake)} · Win up to ${cash((r.names.length - 1) * stake)} alone</small></div>`
-  return `${voteHeader()}<div class="duel">${cards}</div>${feedback}`
+    : `<div class="voteHelp"><b>${instruction}</b><small>${balance}Sip 1 pt · Shot 5 pts</small></div>`
+  return `${voteHeader()}<div class="duel">${cards}</div>${feedback}${end ? '' : drinkOffer()}`
 }
 
 async function animateMajority(old, s) {

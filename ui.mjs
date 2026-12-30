@@ -658,11 +658,41 @@ for (let round = 1; round <= 5; round++) {
   await sync(alex)
   assert.equal(w.eval('r.result.counts.join()'), '1,2')
   assert($('.duel .picked'))
-  assert.match($('.outcome').textContent, /You picked A.*\+\$200/)
-  assert.match(alex.$('.outcome').textContent, /You picked B.*−\$100/)
+  assert.match($('.outcome').textContent, /You picked A.*\+3 pts/)
+  assert.match(alex.$('.outcome').textContent, /You picked B.*No change/)
   assert($('.voteSplit'))
+  if (round <= 2) {
+    assert.equal(w.eval('r.score[0]'), round === 1 ? 3 : 5)
+    $('.usePoints').click()
+    assert($('.giveSip').disabled)
+    $('#drinkPicker input[value="1"]').click()
+    assert(!$('.giveSip').disabled)
+    assert.equal($('.giveShot').disabled, round === 1)
+    $(round === 1 ? '.giveSip' : '.giveShot').click()
+    await wait()
+    const kind = round === 1 ? 'Sip' : 'Shot'
+    assert($('.drinkSent').textContent.startsWith(kind))
+    assert.equal(w.eval('r.score[0]'), round === 1 ? 2 : 0)
+    assert(!$('.usePoints'))
+    await sync(alex)
+    assert(alex.$('.drinkOffer b').textContent.startsWith(kind))
+    if (round === 1) {
+      alex.$('.passDrink').click()
+      await alex.wait()
+      assert(!alex.$('.drinkOffer'))
+      assert.equal(alex.w.eval('r.score[r.me]'), 0)
+    }
+  }
   $('.finish .primary').click()
   await wait()
+  if (round === 2) {
+    await sync(alex)
+    assert.match(alex.$('.drinkOffer b').textContent, /^Shot/)
+    alex.$('.drinkOffer button:last-child').click()
+    await alex.wait()
+    assert(!alex.$('.drinkOffer'))
+    assert(!alex.$('.duel button').disabled)
+  }
   assert.equal(w.eval('r.round'), round + 1)
 }
 console.log(

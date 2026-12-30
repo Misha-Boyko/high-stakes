@@ -251,7 +251,7 @@ function scoreboard() {
     ids
       .map(
         (j) =>
-          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${[1, 2].includes(r.g) || (r.g === 4 && !r.coop) ? cash(r.score[j]) : r.score[j] + ' pts'}</b></div>`,
+          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${r.g === 2 || (r.g === 4 && !r.coop) ? cash(r.score[j]) : pointCount(r.score[j])}</b></div>`,
       )
       .join('') +
     '</div>'
@@ -327,13 +327,14 @@ function render() {
   if (retryCode) connectionStatus(true)
 }
 function finish() {
+  if (r.g === 1) return majorityFinish()
   if (r.g === 2 && landedSpin) return ''
   if (r.g === 0)
     return r.me === 0
       ? `<div class="finish">${primary('Deal again', act('next'))}${btn('Rules', "editRules(0,'next')")}</div>`
       : '<small>Waiting for the party leader</small>'
 
-  return `<div class="finish">${r.sharedWheel || r.me === 0 ? primary(r.over ? 'Play again' : 'Next round', act('next')) : '<small>Waiting for the next round</small>'}${r.g === 1 ? '' : btn('Scores', 'historyView()')}</div>`
+  return `<div class="finish">${r.sharedWheel || r.me === 0 ? primary(r.over ? 'Play again' : 'Next round', act('next')) : '<small>Waiting for the next round</small>'}${btn('Scores', 'historyView()')}</div>`
 }
 function pairEntry() {
   panel(
@@ -424,9 +425,9 @@ const tips = [
     'Guess the Imposters together. The party leader reveals the answer.',
   ],
   [
-    'Read both options. Predict what your friends will pick.',
-    'Make deals aloud or in chat. Vote in secret before time runs out. A missed vote leaves your balance unchanged.',
-    'Each majority voter pays the stake. The minority splits the pot, rounded down. Ties and unanimous votes score zero.',
+    'Make deals, then vote in secret. The smaller side earns points. Ties, unanimous votes and missed votes earn zero.',
+    'Win alone for 3 points, in a pair for 2 each, or in a trio for 1 each. Your points carry over.',
+    'After a vote, send a sip for 1 point or a shot for 5. One sent and one received per round. Any drink counts and passing is free.',
   ],
   [
     'Tap a slice to preview it. Spin for free or use a pass and pay $50 in play money to skip.',
@@ -570,6 +571,7 @@ async function request(payload) {
         old.code !== s.code,
       newRound = changed || old.round !== s.round
     let newUI = gameState(old) !== gameState(s)
+    if (newRound && modal.open && $('#drinkPicker')) closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
     if (s.g === 4 && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.

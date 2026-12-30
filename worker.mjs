@@ -300,7 +300,6 @@ function rulesFor(r, input = {}) {
           ),
         )
       : 1,
-    stake: [50, 100, 200].includes(v.stake) ? v.stake : 100,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
@@ -358,7 +357,7 @@ function start(r, g, settings = {}) {
   r.score = ids.map(() => 0)
   r.msg = []
 
-  if (g === 1) r.score.fill(1000)
+  if (g === 1) r.drinks = {}
   // Two people cannot compete to match each other, so they play as a team.
   if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
   if (g === 2) r.score.fill(500)
@@ -381,7 +380,10 @@ function next(r) {
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
   if (r.g == 1) {
-    r.stake = r.rules.stake
+    // Unseen offers survive a fast host. Cleared offers block a second
+    // assignment until the next round, then leave the room state.
+    for (const [seat, offer] of Object.entries(r.drinks))
+      if (offer.cleared || r.practice) delete r.drinks[seat]
     r.voteSeconds = r.rules.voteSeconds
     r.voteDeadline = r.voteSeconds ? Date.now() + r.voteSeconds * 1000 : null
     r.q = drawCard(r, 'deck', qs)[0].split('|')
@@ -440,11 +442,30 @@ function settleVote(r) {
   const w = minority && red !== blue ? Number(blue < red) : -1
   r.result = { counts: [red, blue], w, missed: r.p.length - n }
   r.end = true
-  if (w < 0) return
-  const stake = r.stake ?? 100
-  const payout = Math.floor((stake * (n - minority)) / minority)
+  payMinority(r)
+}
+function payMinority(r) {
+  const { counts, w } = r.result
+  r.result.award = w < 0 ? 0 : 4 - counts[w]
   for (const [j, v] of Object.entries(r.votes))
-    r.score[j] += v === w ? payout : -stake
+    if (v === w) r.score[j] += r.result.award
+}
+function sentDrink(r, i) {
+  for (const [to, offer] of Object.entries(r.drinks))
+    if (offer.round === r.round && offer.from === i)
+      return { to: Number(to), cost: offer.cost }
+  return null
+}
+function giveDrink(r, i, x) {
+  if (!r.end) return 'Wait for the results.'
+  const { to, cost } = x ?? {}
+  if (!Number.isInteger(to) || !r.p[to] || to === i)
+    return 'Choose another player.'
+  if (![1, 5].includes(cost) || r.score[i] < cost) return 'Check your points.'
+  if (sentDrink(r, i)) return 'You already sent one this round.'
+  if (r.drinks[to]) return 'Already picked. Choose someone else.'
+  r.score[i] -= cost
+  r.drinks[to] = { from: i, cost, round: r.round }
 }
 function move(r, i, a, x) {
   let ids = indices(r.p),
@@ -624,6 +645,7 @@ function view(r, i) {
     wheelSpice,
     cueDeck,
     answers,
+    drinks,
     guesses,
     base,
     used,
@@ -663,6 +685,15 @@ function view(r, i) {
   }
   if (r.g === 1) {
     s.score = r.score.map((v, j) => (j === i ? v : null))
+    if (i >= 0) {
+      const offer = drinks[i]
+      if (offer && !offer.cleared) s.incomingDrink = offer
+      if (r.end) {
+        s.sentDrink = sentDrink(r, i)
+        if (!s.sentDrink && r.score[i] > 0)
+          s.drinkTargets = indices(p).filter((j) => j !== i && !drinks[j])
+      }
+    }
   }
   s.total = Object.keys(votes || {}).length
   if (r.g === 4) {
@@ -693,6 +724,8 @@ const actions = new Set([
   'next',
   'lobby',
   'vote',
+  'giveDrink',
+  'clearDrink',
   'answer',
   'merge',
   'unmerge',
@@ -839,6 +872,14 @@ export default {
         r = lobbyState({ ...r, p: connected(r) }, false)
         i = r.p.findIndex((t) => t.key === key)
       }
+      // A pre-points room can still be in progress. Keep the question
+      // and votes, without treating old dollar balances as drink points.
+      if (r.g === 1 && !r.drinks) {
+        delete r.stake
+        r.drinks = {}
+        r.score.fill(0)
+        if (r.end) payMinority(r)
+      }
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
       if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
         // Older rooms keep the same positions, balances and turns.
@@ -905,6 +946,18 @@ export default {
         return fail('Game changed. Reopen the room.')
       if (round && r.round !== round && a !== 'poll' && a !== 'chat')
         return Response.json(view(r, i))
+      if (a === 'giveDrink' || a === 'clearDrink') {
+        if (r.g !== 1 || session !== r.session || round !== r.round)
+          return fail('This round has ended.')
+        if (a === 'giveDrink') {
+          const error = giveDrink(r, i, x)
+          if (error) return fail(error)
+        } else if (r.drinks[i]?.round === x && Number.isInteger(x)) {
+          // Passing and accepting look identical to everyone else.
+          if (x === r.round) r.drinks[i].cleared = true
+          else delete r.drinks[i]
+        }
+      }
       if (
         [
           'start',
