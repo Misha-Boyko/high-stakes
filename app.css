@@ -138,7 +138,6 @@ main {
 header,
 .row,
 .step,
-.legend,
 #composer,
 .threadRow,
 #chat,
@@ -153,7 +152,6 @@ header,
   justify-content: space-between;
 }
 .row,
-.legend,
 #chat {
   justify-content: center;
 }
@@ -278,18 +276,6 @@ header .icon {
 .seat.sel b {
   outline: 3px solid var(--signal);
   outline-offset: 2px;
-}
-.legend {
-  font-size: 14px;
-  color: var(--soft);
-  gap: 20px;
-  margin: 0 0 18px;
-}
-.legend span:nth-child(2) {
-  color: #90eccd;
-}
-.legend span:last-child {
-  color: #ff958e;
 }
 .moves p {
   margin: 8px 0 13px;
@@ -749,9 +735,6 @@ dialog > .bar + .stack {
   .mode-2 .dial {
     width: min(100%, 29dvh);
   }
-  .legend {
-    margin-bottom: 6px;
-  }
   .moves .row {
     gap: 4px;
   }
@@ -823,28 +806,19 @@ dialog > .bar + .stack {
     max-width: 720px;
     width: 100%;
   }
-  .mode-3,
   .mode-2:not(.ended) {
     display: grid;
     grid-template-columns: 43% 57%;
     align-items: center;
     align-content: center;
   }
-  .mode-3 > *,
   .mode-2:not(.ended) > * {
     grid-column: 2;
   }
-  .mode-3 .dial,
   .mode-2:not(.ended) .dial {
     grid-column: 1;
     grid-row: 1 / span 9;
     width: min(100%, 74dvh);
-  }
-  .mode-3 .seat b {
-    width: 36px;
-  }
-  .mode-3 .seat span {
-    font-size: 12px;
   }
   .mode-2 .slices {
     font-size: 13px;
@@ -990,7 +964,6 @@ dialog > .bar + .stack {
 .seat.current.mineSeat span {
   color: var(--bg);
   background: var(--signal);
-  top: calc(100% + 6px);
 }
 .seat.sel b {
   outline: 3px solid #ffca58;
@@ -1014,9 +987,6 @@ dialog > .bar + .stack {
 .mode-3 .status {
   min-height: 2.8em;
 }
-.legend {
-  margin: 5px auto 10px;
-}
 .mode-3.ended h3 {
   font-size: 30px;
 }
@@ -1034,9 +1004,6 @@ dialog > .bar + .stack {
   .mode-3 .status {
     min-height: unset;
     margin: 4px auto;
-  }
-  .mode-3 .legend {
-    margin-bottom: 5px;
   }
   .moves .row button {
     padding: 7px;
@@ -1057,9 +1024,6 @@ dialog > .bar + .stack {
   }
   .seat span {
     font-size: 12px;
-  }
-  .mode-3 .legend {
-    gap: 12px;
   }
 }
 @media (orientation: landscape) and (max-height: 570px) {

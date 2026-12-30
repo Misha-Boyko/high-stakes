@@ -64,7 +64,6 @@ function majoritySplit({ counts, missed = 0 }) {
   </div>`
 }
 
-const pointCount = (n) => n + (n === 1 ? ' pt' : ' pts')
 const drinkName = (cost) => (cost === 5 ? 'Shot' : 'Sip')
 
 function drinkOffer() {
@@ -73,19 +72,21 @@ function drinkOffer() {
   const clear = act('clearDrink', offer.round)
   return `<div class="drinkOffer">
     <span role="status"><b>${drinkName(offer.cost)} from ${esc(r.names[offer.from])}</b><small>Optional · Any drink</small></span>
-    ${btn('Pass', clear, 'passDrink')}${btn('Got it', clear)}
+    ${btn('Got it', clear)}
   </div>`
 }
 
 function majorityFinish() {
   if (display) return ''
-  const { me, sentDrink, drinkTargets } = r
+  const { me, sentDrinks, drinkTargets } = r
   const next = me === 0 ? primary('Next round', act('next')) : ''
   let action = ''
-  if (sentDrink)
-    action = `<small class="drinkSent" role="status">${drinkName(sentDrink.cost)} sent to ${esc(r.names[sentDrink.to])}</small>`
-  else if (drinkTargets?.length)
-    action = btn('Use points', 'pickDrink()', 'usePoints')
+  if (drinkTargets?.length)
+    action = btn(
+      sentDrinks?.length ? 'Send more' : 'Use points',
+      'pickDrink()',
+      'usePoints',
+    )
   else if (!next) action = '<small>Waiting for the next round</small>'
   return `<div class="finish">${action}${next}</div>${drinkOffer()}`
 }
@@ -96,35 +97,65 @@ function pickDrink() {
   const choices = targets
     .map(
       (i) =>
-        `<label><input type="radio" name="recipient" value="${i}" onchange="enableDrinks()"><span>${esc(r.names[i])}</span></label>`,
+        `<label><input type="checkbox" name="recipient" value="${i}" onchange="enableDrinks()"><span>${esc(r.names[i])}</span></label>`,
     )
     .join('')
   panel(
     'Use points',
     `<div id="drinkPicker">
-    <b>${pointCount(r.score[r.me])} available · Pick a friend</b>
+    <b id="drinkBalance" aria-live="polite"></b>
     <div class="drinkTargets">${choices}</div>
     <div class="drinkCosts">${btn('Sip · 1 pt', 'sendDrink(1)', 'giveSip', true)}${btn('Shot · 5 pts', 'sendDrink(5)', 'giveShot', true)}</div>
-    <small>One per round. Your friend can pass for free.</small>
+    <small>One sip each, or pick one person for a shot.</small>
   </div>`,
+  )
+  enableDrinks()
+}
+
+function drinkSelection() {
+  return Array.from(
+    document.querySelectorAll('#drinkPicker input:checked'),
+    (el) => Number(el.value),
   )
 }
 
 function enableDrinks() {
-  const target = $('#drinkPicker input:checked')
-  const valid = target && r.drinkTargets?.includes(Number(target.value))
-  $('.giveSip').disabled = !valid
-  $('.giveShot').disabled = !valid || r.score[r.me] < 5
+  const balance = r.score[r.me]
+  const options = document.querySelectorAll('#drinkPicker input')
+  // A friend can receive another player's offer while this picker is open.
+  for (const option of options) {
+    const taken = !r.drinkTargets?.includes(Number(option.value))
+    option.closest('label').hidden = taken
+    if (taken) option.checked = false
+  }
+  const count = drinkSelection().length
+  for (const option of options)
+    option.disabled = !option.checked && count >= balance
+  $('#drinkBalance').textContent = r.drinkTargets?.length
+    ? pointCount(balance) +
+      ' available · ' +
+      (count ? count + ' selected' : 'Pick friends')
+    : 'Everyone has an offer'
+  $('.giveSip').disabled = !count || count > balance
+  $('.giveSip').textContent =
+    count > 1 ? `Send ${count} sips · ${pointCount(count)}` : 'Sip · 1 pt'
+  $('.giveShot').hidden = count > 1 || !!r.sentDrinks?.length
+  $('.giveShot').disabled = count !== 1 || balance < 5 || !!r.sentDrinks?.length
+  $('#drinkPicker small').textContent = r.sentDrinks?.length
+    ? 'Select a different friend for each sip.'
+    : 'One sip each, or pick one person for a shot.'
 }
 
 function sendDrink(cost) {
-  const target = $('#drinkPicker input:checked')
-  if (!target || actionLock) return
-  const to = Number(target.value)
+  const targets = drinkSelection()
+  if (actionLock || !targets.length || (cost === 5 && targets.length !== 1))
+    return
+  if (targets.some((i) => !r.drinkTargets?.includes(i))) return enableDrinks()
   closeM()
-  if (!r.drinkTargets?.includes(to))
-    return notice('Already picked. Choose someone else.')
-  return send('giveDrink', { to, cost })
+  return send('giveDrink', {
+    to: targets.length === 1 ? targets[0] : targets,
+    cost,
+  })
 }
 
 function majorityOutcome() {
@@ -148,7 +179,14 @@ function majorityOutcome() {
     summary = !winners
       ? 'No points this round'
       : pointCount(award) + (winners === 1 ? ' for the solo win' : ' each')
-  else if (voted == null)
+  else if (r.sentDrinks?.length) {
+    const [first] = r.sentDrinks
+    const sent =
+      r.sentDrinks.length === 1
+        ? drinkName(first.cost) + ' sent to ' + esc(r.names[first.to])
+        : r.sentDrinks.length + ' sips sent'
+    summary = `<span class="drinkSent">${sent}</span> · ${pointCount(score[me])} left`
+  } else if (voted == null)
     summary = `No vote · No change · ${pointCount(score[me])}`
   else {
     const delta = win

@@ -99,6 +99,15 @@ body:not(:has(.home)) .tableArt {
   margin: 0 auto var(--space);
   line-height: 0;
 }
+@media (min-width: 960px) and (min-height: 511px) {
+  main:has(> .home) {
+    max-width: clamp(1000px, 660px + 64dvh, 1280px);
+  }
+  .home .tile:not(.tile-4) strong {
+    font-size: min(5.1vw, 6.6dvh, 56px);
+    line-height: 0.96;
+  }
+}
 .mark svg {
   display: block;
   width: 100%;

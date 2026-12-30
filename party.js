@@ -2,7 +2,7 @@ const allCategories = '__CATEGORY_LIST__'
 let openRole = false,
   handoff = ''
 function optionRow(label, id, values, current) {
-  const money = ['credits', 'goal'].includes(id)
+  const money = id === 'goal'
   return `<label class="bar rule">${label}<select id="${id}" ${id === 'players' ? 'onchange="updateDealMode()"' : ''}>${values.map((n) => `<option ${n === current ? 'selected' : ''} value="${n}">${money ? cash(n) : n}</option>`).join('')}</select></label>`
 }
 // One setting covers every game with written prompts.
@@ -147,10 +147,10 @@ function editRules(g, task = 'save') {
   } else {
     content =
       (r.names.length === 2
-        ? '<small>One chamber is loaded. The first player to hit $0 triggers the reveal.</small>'
-        : '<small>Avoid the two loaded chambers. When three players hit $0, the round ends.</small>') +
+        ? '<small>One chamber is loaded. The first player out of points triggers the reveal.</small>'
+        : '<small>Two chambers are loaded. The round ends when three players run out of points.</small>') +
       optionRow(
-        'Starting play money',
+        'Action points per round',
         'credits',
         [6, 10, 14],
         options.credits ?? 6,
