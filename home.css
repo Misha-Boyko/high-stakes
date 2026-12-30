@@ -103,7 +103,7 @@ body:not(:has(.home)) .tableArt {
   main:has(> .home) {
     max-width: clamp(1000px, 660px + 64dvh, 1280px);
   }
-  .home .tile:not(.tile-4) strong {
+  .home .tile strong {
     font-size: min(5.1vw, 6.6dvh, 56px);
     line-height: 0.96;
   }
@@ -116,21 +116,14 @@ body:not(:has(.home)) .tableArt {
   filter: drop-shadow(1px 5px 0 #0a081560);
 }
 .grid {
-  /* The short, full-width Same Brain cover can move to the top when
-     the host opens a room from that game. Let the grid fit the room. */
-  --pair: minmax(0, 1fr);
-  --wide: minmax(0, 0.65fr);
   display: grid;
   width: 100%;
   height: min(58dvh, 62vw, 570px);
   min-height: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: var(--pair) var(--pair) var(--wide);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 2.35dvh, 22px) clamp(14px, 2vw, 24px);
   margin: 0 auto var(--space);
-}
-.grid:has(.tile-4:first-child) {
-  grid-template-rows: var(--wide) var(--pair) var(--pair);
 }
 .lobby .grid {
   margin: 18px auto 9px;
@@ -160,7 +153,11 @@ body:not(:has(.home)) .tableArt {
   --base: #172b51;
   --tint: #2766a9;
   --tilt: -4deg;
-  grid-column: 1 / -1;
+}
+.tile-5 {
+  --base: #492040;
+  --tint: #aa3866;
+  --tilt: 3deg;
 }
 .tile {
   --origin-x: 78%;
@@ -408,7 +405,8 @@ header:has(.homeShortcut) .icon:last-child {
     line-height: 1;
     white-space: nowrap;
   }
-  .tile-1 strong {
+  .tile-1 strong,
+  .tile-5 strong {
     font-size: min(6.2vw, 3.75dvh, 31px);
   }
   .tile-1 .tileText {
@@ -487,36 +485,6 @@ header:has(.homeShortcut) .icon:last-child {
     padding: 6px 14px;
   }
 }
-.tile.tile-4 {
-  --origin-x: 65%;
-  --origin-y: 50%;
-  padding: 0;
-  flex-direction: row-reverse;
-  justify-content: center;
-  gap: min(6vw, 64px);
-}
-.tile-4 svg {
-  position: static;
-  height: 95%;
-  width: auto;
-  max-width: 39%;
-  max-height: none;
-  aspect-ratio: 1.4;
-}
-.tile-4 .tileText {
-  width: auto;
-}
-.tile-4 strong,
-.tile-4 .tileText {
-  text-align: left;
-  white-space: nowrap;
-}
-.tile-4 strong {
-  font-size: min(8vw, 5.6dvh, 46px);
-}
-.tile-4 small {
-  margin-top: clamp(5px, 0.9dvh, 10px);
-}
 @container (height < 81px) {
   .tileText small {
     display: none;
@@ -524,19 +492,9 @@ header:has(.homeShortcut) .icon:last-child {
 }
 @media (max-width: 650px) and (min-height: 511px) {
   @container (height < 131px) {
-    .tile:not(.tile-4) small {
+    .tile small {
       display: none;
     }
-  }
-  .tile-4 {
-    gap: 8vw;
-  }
-  .tile-4::before {
-    mask-image: radial-gradient(
-      ellipse 47% 100% at 70% 50%,
-      black,
-      transparent
-    );
   }
 }
 @media (max-height: 510px) and (min-width: 510px) {
@@ -559,7 +517,7 @@ header:has(.homeShortcut) .icon:last-child {
     height: min(76dvh, 100dvh - 100px);
     margin: 0;
   }
-  .lobby .tile:not(.tile-4) strong {
+  .lobby .tile strong {
     font-size: min(12cqw, 34cqh, 34px);
   }
 }
@@ -579,5 +537,12 @@ header:has(.homeShortcut) .icon:last-child {
   }
   .grid {
     column-gap: 9px;
+  }
+}
+
+@media (min-width: 651px), (max-height: 510px) {
+  .grid .tile.tile-5 strong {
+    font-size: min(9.3cqw, 32cqh, 49px);
+    white-space: nowrap;
   }
 }

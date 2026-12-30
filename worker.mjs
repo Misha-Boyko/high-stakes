@@ -242,6 +242,62 @@ function mergeAnswers(r, x) {
   r.result.merged = true
   payAnswers(r)
 }
+function dealScale(r) {
+  let deck = (r.scaleDeck?.remaining ?? []).filter((j) => scaleCards[j])
+  if (!deck.length) deck = indices(scaleCards)
+  // Keep the last card out of the first draw after a refill, even through the lobby.
+  const card = pick(
+    deck.length > 1 ? deck.filter((j) => j !== r.scaleDeck?.last) : deck,
+  )
+  r.scaleDeck = { remaining: deck.filter((j) => j !== card), last: card }
+  const [left, right, clue, example] = scaleCards[card]
+  r.scale = [left, right]
+  r.guesses = r.p.map(() => null)
+  if (r.practice) {
+    // The real player always guesses. A different guest reads the example each round.
+    r.turn = 1 + ((r.round - 1) % (r.p.length - 1))
+    r.clue = clue
+    r.scaleTarget = example
+  } else r.scaleTarget = rand(101)
+}
+function settleScale(r) {
+  const target = r.scaleTarget
+  const guesses = r.guesses
+  let count = 0
+  const awards = guesses.map((guess) => {
+    if (guess == null) return 0
+    count++
+    const distance = Math.abs(guess - target)
+    return distance <= 5 ? 3 : distance <= 15 ? 2 : distance <= 25 ? 1 : 0
+  })
+  if (!count) return
+  // The speaker earns the average of the submitted guesses. In a pair,
+  // both players therefore earn the same points for the shared score.
+  awards[r.turn] = Math.round(awards.reduce((a, b) => a + b, 0) / count)
+  r.score = r.score.map((score, j) => score + awards[j])
+  r.result = { target, guesses, awards }
+  r.end = true
+}
+function guessScale(r, i, guess) {
+  if (
+    i === r.turn ||
+    r.guesses[i] != null ||
+    !Number.isInteger(guess) ||
+    guess < 0 ||
+    guess > 100
+  )
+    return
+  r.guesses[i] = guess
+  if (r.practice) {
+    for (let j = 1; j < r.p.length; j++)
+      if (j !== r.turn)
+        r.guesses[j] = Math.max(
+          0,
+          Math.min(100, r.scaleTarget + rand(36) - rand(36)),
+        )
+  }
+  if (r.guesses.every((n, j) => j === r.turn || n != null)) settleScale(r)
+}
 const categoryNames = Object.keys(words)
 const connected = (r) => r.p.filter((t) => !!t.key && !t.bot)
 function practiceSeats(owner, count = 7) {
@@ -259,6 +315,7 @@ function lobbyState(r, imposterLobby) {
     deck: r.deck,
     challengeDeck: r.challengeDeck,
     cueDeck: r.cueDeck,
+    scaleDeck: r.scaleDeck,
     brainBest: r.brainBest,
     rules: r.rules,
     g: -1,
@@ -383,6 +440,7 @@ function next(r) {
   r.rules = rulesFor(r)
   r.contracts = r.g === 3 && r.rules.contracts
   if (r.g === 0) deal(r)
+  if (r.g === 5) dealScale(r)
   if (r.g == 1) {
     // Unseen offers survive a fast host. Cleared offers block a second
     // assignment until the next round, then leave the room state.
@@ -498,6 +556,10 @@ function move(r, i, a, x) {
     name = r.p[i].name
   if (r.end) return
   if (r.g === 0) return
+  if (r.g === 5) {
+    if (a === 'guess') guessScale(r, i, x)
+    return
+  }
   if (a === 'vote' && r.g === 1 && r.votes[i] == null && [0, 1].includes(x)) {
     r.votes[i] = x
     if (r.practice || Object.keys(r.votes).length === n) settleVote(r)
@@ -665,6 +727,8 @@ function view(r, i) {
     penaltyDeck,
     wheelSpice,
     cueDeck,
+    scaleDeck,
+    scaleTarget,
     answers,
     drinks,
     guesses,
@@ -725,6 +789,11 @@ function view(r, i) {
     }
   }
   s.total = Object.keys(votes || {}).length
+  if (r.g === 5) {
+    if (r.end || i === r.turn) s.target = scaleTarget
+    if (i >= 0) s.guess = guesses[i]
+    s.total = guesses.filter((guess) => guess != null).length
+  }
   if (r.g === 4) {
     // Show who has finished, never what they wrote, until the reveal.
     s.locked = Object.keys(answers).map(Number)
@@ -758,6 +827,7 @@ const actions = new Set([
   'giveDrink',
   'clearDrink',
   'answer',
+  'guess',
   'merge',
   'unmerge',
   'peek',
@@ -846,7 +916,8 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4].includes(x?.g)) return fail('Pick a game first.')
+        if (![0, 1, 2, 3, 4, 5].includes(x?.g))
+          return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
@@ -1018,6 +1089,13 @@ export default {
           }
         }
         if (a === 'rules') r.rules = rulesFor(r, x)
+        if (
+          a === 'reveal' &&
+          r.g === 5 &&
+          !r.end &&
+          (i === r.turn || r.guesses[i] != null)
+        )
+          settleScale(r)
         if (a === 'merge') mergeAnswers(r, x)
         if (a === 'unmerge' && r.g === 4 && r.end) {
           groupAnswers(r)
@@ -1045,7 +1123,7 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (a === 'start' && r.g === -1 && [0, 1, 2, 3, 4].includes(x?.g)) {
+        if (a === 'start' && r.g === -1 && [0, 1, 2, 3, 4, 5].includes(x?.g)) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -1102,6 +1180,7 @@ export default {
         [
           'vote',
           'answer',
+          'guess',
           'peek',
           'show',
           'rotate',

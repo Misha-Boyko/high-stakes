@@ -1,0 +1,129 @@
+// The slider's draft only lives on this phone. Another player's guess
+// updates the count in place without taking the slider out of your hand.
+function spotCount() {
+  return r.total + ' of ' + (r.names.length - 1) + ' locked'
+}
+function canRevealSpot() {
+  return (
+    r.g === 5 &&
+    !r.end &&
+    r.me === 0 &&
+    r.total > 0 &&
+    (r.me === r.turn || r.guess != null)
+  )
+}
+function confirmSpotReveal() {
+  if (!canRevealSpot()) return closeM()
+  panel(
+    'Reveal early?',
+    '<small>Anyone still guessing will miss this round.</small>' +
+      primary('Keep waiting', 'closeM()') +
+      btn('Reveal now', "closeM();send('reveal')"),
+  )
+}
+function tuneSpot(input) {
+  const value = input.valueAsNumber
+  input.closest('.tuner').style.setProperty('--spot', value + '%')
+  $('.tuner output').textContent = value
+  $('.lockSpot').textContent = 'Lock in ' + value
+}
+function lockSpot() {
+  if (myAction(r) !== 'guess' || !$('#spot')) return
+  return send('guess', $('#spot').valueAsNumber)
+}
+function spectrum(value, editable) {
+  const [left, right] = r.scale.map(esc)
+  const wave = many(49, (i) => {
+    const height = 15 + 54 * Math.abs(Math.cos(i * 0.39) * Math.sin(i * 0.8))
+    const x = 4 + 8 * i
+    return `M${x} ${40 - height / 2}v${height}`
+  })
+  const pin =
+    value == null
+      ? ''
+      : `<div class="needle"><output ${editable ? 'for="spot"' : ''}>${value}</output></div>`
+  const dots = r.end
+    ? r.result.guesses
+        .map((guess, j) =>
+          guess == null
+            ? ''
+            : `<i class="spotDot${j === r.me ? ' ownDot' : ''}" style="left:${guess}%"></i>`,
+        )
+        .join('')
+    : ''
+  return `<div class="tuner" style="--spot:${value ?? 50}%;--start:${r.guess ?? 50}%">
+    <div class="poles"><span>${left}</span><span>${right}</span></div>
+    <div class="frequency">
+      <svg viewBox="0 0 392 80" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="frequencyColors"><stop stop-color="#6ce6e0"/><stop offset=".5" stop-color="#bf9bff"/><stop offset="1" stop-color="#ff8888"/></linearGradient></defs>
+        <g stroke="url(#frequencyColors)" stroke-width="5" stroke-linecap="round"><path d="${wave}"/></g>
+      </svg>
+      ${dots}${pin}
+      ${editable ? `<input id="spot" type="range" min="0" max="100" value="${value}" aria-label="Your guess from ${left} to ${right}" oninput="tuneSpot(this)">` : ''}
+    </div>
+    <div class="scaleTicks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+  </div>`
+}
+function spotResults() {
+  const { awards, guesses, target } = r.result
+  const team = r.names.length === 2
+  const order = r.names.map((_, j) => j).filter((j) => j !== r.turn)
+  const distance = (j) =>
+    guesses[j] == null ? 101 : Math.abs(guesses[j] - target)
+  order.sort((a, b) => distance(a) - distance(b))
+  const row = (j) => {
+    const speaker = j === r.turn
+    const label = speaker ? 'Clue giver' : (guesses[j] ?? 'Missed')
+    return `<li class="${j === r.me ? 'ownSpot' : ''}">
+      <span>${j === r.me ? 'You' : esc(r.names[j])}</span>
+      <b>${label}</b><span>+${pointCount(awards[j])}</span>
+    </li>`
+  }
+  const summary = team
+    ? 'Team · ' + pointCount(r.score[0])
+    : display
+      ? 'Round scores'
+      : 'Your total · ' + pointCount(r.score[r.me])
+  return `<div class="spotResults">
+    <div class="spotSummary"><b>${summary}</b>${r.practice ? `<span>“${esc(r.clue)}”</span>` : ''}</div>
+    <ol>${order.map(row).join('')}${team ? '' : row(r.turn)}</ol>
+  </div>`
+}
+function wavelength() {
+  const speaker = r.me === r.turn
+  const locked = r.guess != null
+  const interactive = !display && !speaker && !locked && !r.end
+  const name = esc(r.names[r.turn])
+  const readout = r.end
+    ? r.result.target
+    : speaker
+      ? r.target
+      : display
+        ? null
+        : (r.guess ?? 50)
+  if (r.end) {
+    return `<div class="waveTitle">The target</div>${spectrum(readout, false)}${spotResults()}`
+  }
+  const cue = r.practice
+    ? `<q>${esc(r.clue)}</q>`
+    : speaker
+      ? 'Give a clue out loud'
+      : `${name} gives the clue`
+  const note = speaker
+    ? 'Give an example that fits this spot. Keep the number secret.'
+    : display
+      ? 'Everyone else guesses on their phone.'
+      : locked
+        ? 'Guess locked. Waiting for the others.'
+        : 'Drag to where the clue belongs.'
+  return `<div class="waveIntro">
+    <div class="waveRole${speaker ? ' secretSpot' : ''}">${speaker ? 'Only you see the target' : r.practice ? name + '’s clue' : display ? 'Listen up' : locked ? 'Locked in' : 'Your guess'}</div>
+    <h3>${cue}</h3>
+  </div>
+  ${spectrum(readout, interactive)}
+  <div class="waveFooter">
+    <p>${note}</p>
+    ${interactive ? btn('Lock in 50', 'lockSpot()', 'primary lockSpot') : ''}
+    ${r.practice ? '<small>Within 5 → 3 pts · 15 → 2 pts · 25 → 1 pt</small>' : `<small class="spotCount" role="status">${spotCount()}</small>`}
+  </div>`
+}

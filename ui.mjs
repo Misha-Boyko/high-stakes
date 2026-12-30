@@ -165,7 +165,8 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 5)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 6)
+assert.equal($('.tile-5 strong').textContent, 'Wavelength')
 assert.equal($('.tile-4 svg').getAttribute('viewBox'), '0 0 280 200')
 // Each phone owns a different session and uses the real worker and room.
 const host = { w, $, wait }
@@ -1276,8 +1277,8 @@ async function testPracticeLauncher() {
     await wait()
   }
   try {
-    for (const game of [0, 1, 2, 3, 4]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 5)
+    for (const game of [0, 1, 2, 3, 4, 5]) {
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 6)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)
@@ -1338,6 +1339,22 @@ async function testPracticeLauncher() {
           await tap('.brainForm button')
           assert.equal(w.eval('r.answered'), 'ball')
           assert($('.brainRows') && $('.outcome'))
+        } else if (game === 5) {
+          assert.equal($('.waveIntro q').textContent, w.eval('r.clue'))
+          const slider = $('#spot')
+          assert.equal(slider.value, '50')
+          slider.value = String(round * 37)
+          slider.dispatchEvent(new w.Event('input'))
+          assert.equal($('.lockSpot').textContent, 'Lock in ' + slider.value)
+          assert.equal($('.tuner output').textContent, slider.value)
+          await tap('.lockSpot')
+          assert.equal(w.eval('r.result.guesses[0]'), round * 37)
+          assert.equal(
+            $('.tuner output').textContent,
+            String(w.eval('r.result.target')),
+          )
+          assert.equal(w.document.querySelectorAll('.spotResults li').length, 7)
+          assert.equal($('.lockSpot'), null)
         } else {
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))
