@@ -120,7 +120,13 @@ function editRules(g, task = 'save') {
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`
   } else if (g === 1) {
     content =
-      '<small>Win alone for 3 points, in a pair for 2 each or in a trio for 1 each. Send a sip for 1 point or a shot for 5. Always optional.</small>' +
+      '<small>Minority +2 · Majority −1<br>Final tally · 10 points per shot, then 2 per sip. Below zero counts double. Drinks are optional.</small>' +
+      optionRow(
+        'Rounds',
+        'voteRounds',
+        [5, 10, 15, 20],
+        options.voteRounds ?? 10,
+      ) +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
       spiceRow(options.spice)
   } else if (g === 2) {

@@ -34,7 +34,8 @@ function gameNow() {
   return Date.now() + serverOffset
 }
 const cash = (n) => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US')
-const pointCount = (n) => n + (n === 1 ? ' pt' : ' pts')
+const pointCount = (n) =>
+  (n < 0 ? '−' : '') + Math.abs(n) + (Math.abs(n) === 1 ? ' pt' : ' pts')
 const esc = (s) =>
   String(s)
     .replaceAll('&', '&amp;')
@@ -164,9 +165,15 @@ function help(g, play = false) {
   )
 }
 function header() {
+  const roundLabel =
+    r.g === 1 && r.over
+      ? 'Game over'
+      : 'Round ' +
+        r.round +
+        (r.g === 1 ? '/' + Math.max(r.round, r.voteRounds) : '')
   if (r.practice)
-    return `<header><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button><div class="title"><h2>${names[r.g]}</h2><small>Solo test · Round ${r.round}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
-  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + 'Round ' + r.round + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
+    return `<header><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button><div class="title"><h2>${names[r.g]}</h2><small>Solo test · ${roundLabel}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
+  return `<header>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}<div class="title"><h2>${r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]}</h2>${r.g >= 0 ? '<small>' + (r.g === 0 && r.passPlay ? 'Pass & Play · ' : r.sharedWheel ? 'One phone · ' : r.quickPair ? 'Two players · ' : r.code + ' · ') + roundLabel + '</small>' : ''}</div>${!display && !r.sharedWheel && r.g > 0 && (r.g !== 4 || r.end) ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
 }
 function roomMenu() {
   let playing = r.g >= 0,
@@ -198,9 +205,14 @@ function roomMenu() {
         ? btn('Choose another game', "closeM();send('lobby')")
         : '') +
       btn('Sound ' + (sound ? 'on' : 'off'), 'toggle()') +
-      (playing && host && !r.sharedWheel && !r.practice
-        ? btn('End game for everyone', "closeM();send('lobby')")
-        : '') +
+      (playing && host && r.g === 1 && !r.over && (r.end || r.round > 1)
+        ? btn('Finish game', 'confirmTally()')
+        : playing && host && !r.sharedWheel && !r.practice
+          ? btn(
+              r.g === 1 && r.over ? 'Back to lobby' : 'End game for everyone',
+              "closeM();send('lobby')",
+            )
+          : '') +
       btn(
         r.practice || r.sharedWheel ? 'All games' : 'Leave room',
         'exitRoom()',
@@ -426,9 +438,9 @@ const tips = [
     'Guess the Imposters together. The party leader reveals the answer.',
   ],
   [
-    'Make deals, then vote in secret. The smaller side earns points. Ties, unanimous votes and missed votes earn zero.',
-    'Win alone for 3 points, in a pair for 2 each, or in a trio for 1 each. Your points carry over.',
-    'Pick friends to send one sip each for 1 point apiece, or send one person a shot for 5. Each person can receive one offer per round. Drinks are optional.',
+    'Vote in secret. Gain 2 in the minority or lose 1 in the majority. Ties, unanimous votes and missed votes leave scores unchanged.',
+    'Between rounds, send a sip for 1 point or a shot for 5. Each friend can receive one offer per round.',
+    'At the end, count 1 shot per 10 points, then 1 sip per 2 left. Below zero counts double. For example, −6 and +12 both mean 1 shot and 1 sip. Drinks are optional.',
   ],
   [
     'Tap a slice to preview it. Spin for free or use a pass and pay $50 in play money to skip.',
@@ -477,8 +489,9 @@ function send(a, x, code = r?.code) {
   if (protect && actionLock) return Promise.resolve(false)
   if (protect) actionLock = true
   const nextButton = a === 'next' && r?.g === 1 && $('.finish .primary')
+  const nextLabel = nextButton?.textContent
   if (nextButton) {
-    nextButton.textContent = 'Dealing…'
+    nextButton.textContent = r.round >= r.voteRounds ? 'Counting…' : 'Dealing…'
     nextButton.setAttribute('aria-busy', 'true')
   }
   let payload = {
@@ -495,7 +508,7 @@ function send(a, x, code = r?.code) {
     .then(() => request(payload))
     .finally(() => {
       if (nextButton?.isConnected) {
-        nextButton.textContent = 'Next round'
+        nextButton.textContent = nextLabel
         nextButton.removeAttribute('aria-busy')
       }
       pending--
@@ -572,7 +585,11 @@ async function request(payload) {
         old.code !== s.code,
       newRound = changed || old.round !== s.round
     let newUI = gameState(old) !== gameState(s)
-    if (newRound && modal.open && $('#drinkPicker')) closeM()
+    if (
+      modal.open &&
+      ((newRound && $('#drinkPicker')) || (s.g === 1 && s.over && !old?.over))
+    )
+      closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
     if (s.g === 4 && newRound && messenger.open) chatClose()
     // A live Wheel spin belongs to the room. Other moves animate locally.

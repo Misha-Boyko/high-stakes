@@ -123,17 +123,28 @@ function rouletteArt() {
 }
 
 function sameBrainArt() {
-  return `<g transform="rotate(-8 100 100)">
-    <path fill="#ff8fad" d="M100 52C95 21 61 23 54 45Q24 45 25 79C7 88 7 113 23 124Q21 152 51 156C58 180 96 178 100 151C108 176 139 171 147 152Q179 151 176 123C194 113 192 86 175 78Q177 48 146 44C138 19 105 24 100 52Z"/>
-    <path fill="#eb4f83" stroke="none" d="M25 124Q39 132 50 122Q40 145 65 147Q79 158 96 138L108 130Q116 162 141 138Q164 136 160 113Q181 107 180 86Q199 113 174 122Q176 151 145 150Q120 183 100 150Q78 191 52 154Q23 151 25 124Z"/>
-    <path d="M54 45Q51 58 61 63M25 79Q39 70 49 83M23 124Q38 133 48 119M51 156Q47 143 59 136M100 52L100 151M147 152Q150 138 141 133M176 123Q164 130 152 121M175 78Q159 70 151 85M146 44Q149 58 139 62" fill="none"/>
-    <path d="M37 104Q54 109 60 95Q62 86 75 86M61 63Q77 58 79 70M56 110Q66 111 67 124M127 77Q124 61 139 62M137 98Q145 94 151 102Q157 109 166 105M145 113Q127 108 127 126" fill="none" stroke-width="4.5"/>
-    <path d="M35 65Q37 56 46 55M65 45Q70 35 81 40M114 46Q121 34 133 41M25 93L22 100" stroke="#ffdaca" stroke-width="5" fill="none"/>
-    <path d="M115 41L69 110L95 108L85 161L134 88L108 90Z" fill="#ffbc32" stroke-width="6"/>
-    <path d="M108 60L76 106L99 104L98 112L105 99L87 100Z" fill="#fff8b7" stroke="none"/>
-  </g>
-  <path d="M90 21L85 9M102 20L104 11M79 24L72 18M107 179L110 191M96 180L93 189" fill="none" stroke="${cream}" stroke-width="4"/>
-  ${glint(25, 39, 0.93)}${glint(168, 158, 1.12, '#ffc44c')}${glint(174, 32, 0.65, '#ffbd50')}`
+  // One illustration, reflected around the shared spark.
+  const twin = `<g transform="rotate(10 67 105)">
+    <path fill="#9c82b2" d="M14 91C5 73 16 59 39 55Q89 41 121 73L119 95Z"/>
+    <path fill="#ff87a7" d="M19 92Q4 84 12 62Q17 49 29 48C29 29 51 18 68 29C81 14 107 22 107 42Q133 47 124 74Q133 86 118 102Z"/>
+    <path fill="#db466f" stroke="none" d="M12 70Q20 83 38 71Q50 83 60 72Q73 81 85 72C110 77 121 62 118 53Q126 63 121 76L118 97L19 91Z"/>
+    <g fill="none">
+      <path d="M29 48Q27 61 41 62Q51 64 51 74M68 29Q80 37 74 48Q69 56 76 62M107 42Q94 39 91 50M48 47Q60 41 65 56M124 74Q115 62 105 69"/>
+      <path d="M40 41Q44 31 56 35M82 32Q90 27 98 35M20 66L22 62" stroke="#ffdfc7" stroke-width="5"/>
+    </g>
+    <path fill="${cream}" d="M9 80Q59 95 123 79Q131 93 122 120Q128 143 110 148L107 164Q100 174 65 169Q57 167 54 153Q29 154 28 135Q7 123 9 80Z"/>
+    <path fill="#ceafba" stroke="none" d="M12 86L26 90Q22 114 42 131Q34 148 61 147L65 162L104 161L101 165Q70 173 60 162L56 150Q33 152 31 133Q11 119 12 86Z"/>
+    <path d="M52 131Q32 125 39 105Q42 96 53 99L81 108Q80 135 52 131ZM98 107L117 95Q124 117 114 124Q101 130 98 107Z" fill="${ink}" stroke-width="4"/>
+    <path fill="${ink}" d="M93 125L101 139L92 137L84 141Z" stroke-width="3"/>
+    <path fill="none" d="M72 169L71 155M89 169L88 155M28 134L33 130" stroke-width="4"/>
+    <path fill="#ffcb52" stroke="none" d="M59 106L72 110L58 114L69 118L55 126L59 117L50 114ZM107 106L115 102L112 110L116 111L109 119L110 112L105 112Z"/>
+    <path d="M19 93L22 105M29 95L30 99" stroke="#fffdf3" stroke-width="4" fill="none"/>
+  </g>`
+  return `${twin}<g transform="translate(280 0) scale(-1 1)">${twin}</g>
+    <path d="M140 21V7M120 23L113 14M160 23L167 14M129 170L123 181M149 173L153 183" fill="none" stroke="${cream}" stroke-width="5"/>
+    <path d="M157 34L111 95L134 94L125 148L171 76L148 78Z" fill="#ffb732" stroke-width="7"/>
+    <path fill="#fff5b4" stroke="none" d="M148 52L118 91L139 90L134 114L146 85L129 87Z"/>
+    ${glint(15, 32, 1.1)}${glint(262, 155, 1.06, '#ffbd50')}${glint(22, 161, 0.84, '#ffbd50')}`
 }
 
 function art(g) {
@@ -146,6 +157,7 @@ function art(g) {
   ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,
+    g === 4 ? '0 0 280 200' : undefined,
   )
 }
 

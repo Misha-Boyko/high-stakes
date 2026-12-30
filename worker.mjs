@@ -301,6 +301,7 @@ function rulesFor(r, input = {}) {
         )
       : 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
+    voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
     passes: [0, 1, 2].includes(v.passes) ? v.passes : 1,
     credits: [6, 10, 14].includes(v.credits) ? v.credits : 6,
     contracts: v.contracts === true,
@@ -357,7 +358,10 @@ function start(r, g, settings = {}) {
   r.score = ids.map(() => 0)
   r.msg = []
 
-  if (g === 1) r.drinks = {}
+  if (g === 1) {
+    r.drinks = {}
+    r.over = false
+  }
   // Two people cannot compete to match each other, so they play as a team.
   if (g === 4 && ids.length === 2) r.coop = { matches: 0, streak: 0, misses: 0 }
   if (g === 2) r.score.fill(500)
@@ -384,6 +388,7 @@ function next(r) {
     // assignment until the next round, then leave the room state.
     for (const [seat, offer] of Object.entries(r.drinks))
       if (offer.cleared || r.practice) delete r.drinks[seat]
+    r.voteRounds = r.rules.voteRounds
     r.voteSeconds = r.rules.voteSeconds
     r.voteDeadline = r.voteSeconds ? Date.now() + r.voteSeconds * 1000 : null
     r.q = drawCard(r, 'deck', qs)[0].split('|')
@@ -445,10 +450,17 @@ function settleVote(r) {
   payMinority(r)
 }
 function payMinority(r) {
-  const { counts, w } = r.result
-  r.result.award = w < 0 ? 0 : 4 - counts[w]
+  const { w } = r.result
+  r.result.award = w < 0 ? 0 : 2
+  r.result.loss = w < 0 ? 0 : 1
   for (const [j, v] of Object.entries(r.votes))
-    if (v === w) r.score[j] += r.result.award
+    r.score[j] += v === w ? r.result.award : -r.result.loss
+}
+function finishMajority(r) {
+  // If the leader stops between questions, count only completed votes.
+  r.completedRounds = r.end ? r.round : r.round - 1
+  r.end = r.over = true
+  r.voteDeadline = null
 }
 function sentDrinks(r, i) {
   const sent = []
@@ -458,6 +470,7 @@ function sentDrinks(r, i) {
   return sent
 }
 function giveDrink(r, i, x) {
+  if (r.over) return 'The final tally is in.'
   if (!r.end) return 'Wait for the results.'
   const { to, cost } = x ?? {}
   const seats = Array.isArray(to) ? to : [to]
@@ -700,7 +713,14 @@ function view(r, i) {
     if (i >= 0) {
       const offer = drinks[i]
       if (offer && !offer.cleared) s.incomingDrink = offer
-      if (r.end) {
+      if (r.over) {
+        // Double the size of a deficit once, then use the same conversion.
+        const points = r.score[i] < 0 ? -2 * r.score[i] : r.score[i]
+        s.tally = {
+          shots: Math.floor(points / 10),
+          sips: Math.floor((points % 10) / 2),
+        }
+      } else if (r.end) {
         s.sentDrinks = sentDrinks(r, i)
         s.sentDrink = s.sentDrinks[0] ?? null // Older clients show one receipt.
         if (s.sentDrink?.cost !== 5 && r.score[i] > 0)
@@ -735,6 +755,8 @@ const actions = new Set([
   'passCard',
   'reveal',
   'next',
+  'finishMajority',
+  'replayMajority',
   'lobby',
   'vote',
   'giveDrink',
@@ -893,6 +915,7 @@ export default {
         r.score.fill(0)
         if (r.end) payMinority(r)
       }
+      if (r.g === 1) r.voteRounds ??= rulesFor(r).voteRounds
       if (r.g === 2 && !r.wheelKinds) setupWheel(r, true)
       if (r.g === 2 && !quietWheel(r) && !r.penaltyDeck) {
         // Older rooms keep the same positions, balances and turns.
@@ -978,6 +1001,8 @@ export default {
           'passCard',
           'reveal',
           'next',
+          'finishMajority',
+          'replayMajority',
           'lobby',
           'merge',
           'unmerge',
@@ -986,6 +1011,16 @@ export default {
       )
         return fail('Only the party leader can do that.')
       if (i == 0) {
+        if (a === 'finishMajority' || a === 'replayMajority') {
+          if (r.g !== 1 || session !== r.session || round !== r.round)
+            return fail('This game has changed.')
+          if (a === 'finishMajority' && !r.over && (r.end || r.round > 1))
+            finishMajority(r)
+          if (a === 'replayMajority' && r.over) {
+            delete r.completedRounds
+            start(r, 1)
+          }
+        }
         if (a === 'rules') r.rules = rulesFor(r, x)
         if (a === 'merge') mergeAnswers(r, x)
         if (a === 'unmerge' && r.g === 4 && r.end) {
@@ -1038,8 +1073,10 @@ export default {
             start(r, x.g, settings)
           }
         }
-        if (a === 'next' && r.end) {
-          if (r.g === 0) {
+        if (a === 'next' && r.end && !(r.g === 1 && r.over)) {
+          if (r.g === 1 && r.round >= r.voteRounds) {
+            finishMajority(r)
+          } else if (r.g === 0) {
             r.rules = rulesFor(r, imposterSettings(x))
             if (!r.practice && !r.rules.passPlay && connected(r).length < 3)
               r = lobbyState(r, true)

@@ -76,10 +76,51 @@ function drinkOffer() {
   </div>`
 }
 
+function confirmTally() {
+  panel(
+    'Finish game?',
+    '<small>' +
+      (r.end ? '' : 'The open vote won’t count. ') +
+      'Everyone will see their own final tally. No more points can be spent.</small>' +
+      primary('Show final tally', "closeM();send('finishMajority')") +
+      btn('Keep playing', 'closeM()'),
+  )
+}
+
+function finalTally() {
+  const rounds =
+    r.completedRounds + (r.completedRounds === 1 ? ' round' : ' rounds')
+  const title = display ? 'Final tally' : 'Your final tally'
+  const head = `${art(1)}<h3>${title}</h3>`
+  if (display)
+    return `<div class="finalTally">${head}<p>${rounds} played · Check your phones</p></div>`
+  const points = r.score[r.me]
+  const count = (value, name) =>
+    `<div><strong>${value}</strong> ${name}${value === 1 ? '' : 's'}</div>`
+  const totals = count(r.tally.shots, 'shot') + count(r.tally.sips, 'sip')
+  return `<div class="finalTally" role="status">
+    ${head}<p>${pointCount(points)} · ${rounds}</p>
+    <div class="drinkTotals" role="group" aria-label="Optional drinks">${totals}</div>
+    <small>${points < 0 ? 'Below zero counts double · −5 per shot, −1 per sip' : points < 2 ? 'No drinks this time' : '10 per shot, then 2 per sip'}${points < 0 || points >= 2 ? '<br>Optional · Any drink' : ''}</small>
+  </div>`
+}
+
 function majorityFinish() {
   if (display) return ''
   const { me, sentDrinks, drinkTargets } = r
-  const next = me === 0 ? primary('Next round', act('next')) : ''
+  if (r.over) {
+    const options =
+      me === 0
+        ? primary('Play again', act('replayMajority')) +
+          (r.practice
+            ? btn('All games', 'exitRoom()')
+            : btn('Lobby', act('lobby')))
+        : '<small>Waiting for the party leader</small>'
+    return `<div class="finish">${options}</div>${drinkOffer()}`
+  }
+  const last = r.round >= r.voteRounds
+  const next =
+    me === 0 ? primary(last ? 'Final tally' : 'Next round', act('next')) : ''
   let action = ''
   if (drinkTargets?.length)
     action = btn(
@@ -87,7 +128,10 @@ function majorityFinish() {
       'pickDrink()',
       'usePoints',
     )
-  else if (!next) action = '<small>Waiting for the next round</small>'
+  else if (!next)
+    action = last
+      ? '<small>Waiting for the final tally</small>'
+      : '<small>Waiting for the next round</small>'
   return `<div class="finish">${action}${next}</div>${drinkOffer()}`
 }
 
@@ -160,7 +204,7 @@ function sendDrink(cost) {
 
 function majorityOutcome() {
   const { result, me, voted, score } = r
-  const { counts, w, award } = result
+  const { counts, w, award, loss } = result
   const winners = w < 0 ? 0 : counts[w]
   const crowd = Math.max(...counts)
   const win = voted === w
@@ -178,7 +222,9 @@ function majorityOutcome() {
   if (display)
     summary = !winners
       ? 'No points this round'
-      : pointCount(award) + (winners === 1 ? ' for the solo win' : ' each')
+      : 'Minority +' +
+        pointCount(award) +
+        (loss ? ' · Majority ' + pointCount(-loss) : '')
   else if (r.sentDrinks?.length) {
     const [first] = r.sentDrinks
     const sent =
@@ -191,13 +237,16 @@ function majorityOutcome() {
   else {
     const delta = win
       ? `<b class="wonVote">+${pointCount(award)}</b>`
-      : 'No change'
-    summary = `You picked ${voted ? 'B' : 'A'} · ${delta} · ${pointCount(score[me])} left`
+      : loss
+        ? `<b class="lostVote">${pointCount(-loss)}</b>`
+        : 'No change'
+    summary = `You picked ${voted ? 'B' : 'A'} · ${delta} · ${pointCount(score[me])} total`
   }
   return `<div class="outcome" role="status"><h3>${verdict}</h3><p>${summary}</p></div>`
 }
 
 function majority() {
+  if (r.over) return finalTally()
   const { voted, end } = r
   const instruction =
     voted == null
@@ -216,7 +265,7 @@ function majority() {
   const balance = display ? '' : pointCount(r.score[r.me]) + ' · '
   const feedback = end
     ? majorityOutcome()
-    : `<div class="voteHelp"><b>${instruction}</b><small>${balance}Sip 1 pt · Shot 5 pts</small></div>`
+    : `<div class="voteHelp"><b>${instruction}</b><small>${balance}Minority +2 · Majority −1</small></div>`
   return `${voteHeader()}<div class="duel">${cards}</div>${feedback}${end ? '' : drinkOffer()}`
 }
 

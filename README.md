@@ -10,7 +10,7 @@ Five browser party games for up to seven people. Host a room, share the QR code 
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | The Wheel      | 2–7     | Watch each spin together. Pay $50 to use a pass or spin for free. The highest balance after eight spins wins.                             |
 | Roulette       | 2–7     | Spend action points to peek, reveal, swap or rotate. Keep your chamber clear. The center counts players out of points. |
-| Majority Loses | 3–7     | Choose the smaller side to earn points. Send different friends a sip each for 1 point apiece, or one person a shot for 5 points. Drinks are optional. |
+| Majority Loses | 3–7     | Gain 2 in the minority or lose 1 in the majority. Spend points between rounds. Negative scores count double in your private final tally. |
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
 
@@ -27,7 +27,11 @@ Open [the lobby](http://127.0.0.1:5173/) or [try all five games solo](http://127
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. Drafts stay on your phone. After the reveal, the host can tap two answers to count them as a match or undo the merges.
 
-[Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). A solo win earns 3 points, a pair earns 2 each and a trio earns 1 each. Points carry over. After a reveal, choose **Use points** and select friends for one sip each. Choose **Send more** to add other friends or save the remaining points. Alternatively, select one friend for a single shot. Each person receives at most one private offer per round.
+[Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10. A split vote awards each minority voter 2 points and costs each majority voter 1. Ties, unanimous votes and missed votes leave scores unchanged.
+
+After a reveal, choose **Use points** to send one sip per friend at 1 point each, or send one friend a shot for 5. Each person can receive one private offer per round. All drinks are optional.
+
+Choose **Final tally** after the last vote, or use **Finish game** in the host menu to count only completed rounds. Each phone converts its remaining score into shots first, then sips. Above zero, every 10 points makes a shot and every 2 remaining points makes a sip. Below zero, every 5 points makes a shot and every remaining point makes a sip. For example, +12 and −6 each give 1 shot and 1 sip. Zero gives neither.
 
 The development server listens on the local machine. It keeps rooms and messages in memory, so a restart clears them. For separate phones, deploy the server over HTTPS.
 
