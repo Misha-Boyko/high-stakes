@@ -1,16 +1,20 @@
+function majorityScore() {
+  if (display) return ''
+  const score = r.score[r.me]
+  return `<div class="majorityScore" role="status" aria-atomic="true">
+    <span>Your points</span><strong>${score < 0 ? '−' + Math.abs(score) : score}</strong>
+  </div>`
+}
+
 function voteHeader() {
-  if (r.end) return `<div class="turn">${majoritySplit(r.result)}</div>`
-  const status = display
-    ? `${r.total} of ${r.names.length} votes`
-    : r.voted != null
-      ? `Vote locked · ${r.total} of ${r.names.length}`
-      : '<span class="now">Your vote</span>'
+  const score = majorityScore()
+  if (r.end) return `<div class="turn">${score}${majoritySplit(r.result)}</div>`
   const timed = r.voteDeadline != null && r.voteSeconds > 0
   const timer = timed
     ? '<b></b><span class="timeTrack" aria-hidden="true"><i></i></span>'
     : 'No time limit'
-  return `<div class="turn"><div class="voteStatus">
-    <div class="voteState">${status}</div>
+  return `<div class="turn">${score}<div class="voteStatus">
+    ${display ? `<div class="voteState">${r.total} of ${r.names.length} votes</div>` : ''}
     <div class="voteTimer" role="timer">${timer}</div>
   </div></div>`
 }
@@ -28,7 +32,8 @@ function updateVoteClock() {
   if (!timer) return
   const remaining = r.voteDeadline - gameNow()
   if (remaining <= 0) {
-    $('.game .turn').textContent = r.g === 4 ? 'Time’s up' : 'Voting closed'
+    $('.game .voteStatus').textContent =
+      r.g === 4 ? 'Time’s up' : 'Voting closed'
     document.querySelectorAll('.brainForm > *').forEach((field) => {
       field.disabled = true
     })
@@ -147,7 +152,7 @@ function pickDrink() {
   panel(
     'Use points',
     `<div id="drinkPicker">
-    <b id="drinkBalance" aria-live="polite"></b>
+    <div class="pickerSummary">${majorityScore()}<b id="drinkBalance" aria-live="polite"></b></div>
     <div class="drinkTargets">${choices}</div>
     <div class="drinkCosts">${btn('Sip · 1 pt', 'sendDrink(1)', 'giveSip', true)}${btn('Shot · 5 pts', 'sendDrink(5)', 'giveShot', true)}</div>
     <small>One sip each, or pick one person for a shot.</small>
@@ -176,9 +181,9 @@ function enableDrinks() {
   for (const option of options)
     option.disabled = !option.checked && count >= balance
   $('#drinkBalance').textContent = r.drinkTargets?.length
-    ? pointCount(balance) +
-      ' available · ' +
-      (count ? count + ' selected' : 'Pick friends')
+    ? count
+      ? count + ' selected'
+      : 'Pick friends'
     : 'Everyone has an offer'
   $('.giveSip').disabled = !count || count > balance
   $('.giveSip').textContent =
@@ -203,7 +208,7 @@ function sendDrink(cost) {
 }
 
 function majorityOutcome() {
-  const { result, me, voted, score } = r
+  const { result, voted } = r
   const { counts, w, award, loss } = result
   const winners = w < 0 ? 0 : counts[w]
   const crowd = Math.max(...counts)
@@ -231,16 +236,15 @@ function majorityOutcome() {
       r.sentDrinks.length === 1
         ? drinkName(first.cost) + ' sent to ' + esc(r.names[first.to])
         : r.sentDrinks.length + ' sips sent'
-    summary = `<span class="drinkSent">${sent}</span> · ${pointCount(score[me])} left`
-  } else if (voted == null)
-    summary = `No vote · No change · ${pointCount(score[me])}`
+    summary = `<span class="drinkSent">${sent}</span>`
+  } else if (voted == null) summary = 'No vote · No change'
   else {
     const delta = win
       ? `<b class="wonVote">+${pointCount(award)}</b>`
       : loss
         ? `<b class="lostVote">${pointCount(-loss)}</b>`
         : 'No change'
-    summary = `You picked ${voted ? 'B' : 'A'} · ${delta} · ${pointCount(score[me])} total`
+    summary = `You picked ${voted ? 'B' : 'A'} · ${delta}`
   }
   return `<div class="outcome" role="status"><h3>${verdict}</h3><p>${summary}</p></div>`
 }
@@ -251,7 +255,7 @@ function majority() {
   const instruction =
     voted == null
       ? 'Pick the smaller side'
-      : 'You picked ' + (voted ? 'B' : 'A')
+      : `${voted ? 'B' : 'A'} locked · ${r.total} of ${r.names.length} voted`
   const cards = r.q
     .map((text, j) =>
       btn(
@@ -262,10 +266,9 @@ function majority() {
       ),
     )
     .join('')
-  const balance = display ? '' : pointCount(r.score[r.me]) + ' · '
   const feedback = end
     ? majorityOutcome()
-    : `<div class="voteHelp"><b>${instruction}</b><small>${balance}Minority +2 · Majority −1</small></div>`
+    : `<div class="voteHelp"><b>${instruction}</b><small class="voteRules"><span>Minority <b class="wonVote">+2</b></span><span>Majority <b class="lostVote">−1</b></span></small></div>`
   return `${voteHeader()}<div class="duel">${cards}</div>${feedback}${end ? '' : drinkOffer()}`
 }
 
@@ -280,7 +283,7 @@ async function animateMajority(old, s) {
     document.hidden
   )
     return
-  const bar = $('.mode-1 .turn')
+  const bar = $('.mode-1 .voteStatus')
   if (!bar || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const cards = document.querySelectorAll('.mode-1 .duel button')
   cards.forEach((card, j) => {
@@ -290,9 +293,8 @@ async function animateMajority(old, s) {
   cards[s.voted]?.classList.add('localVote')
   tone(580, 0.09, 0.04)
   if (!s.end) {
-    const status = bar.querySelector('.voteState')
-    if (status)
-      status.textContent = 'Vote locked · ' + s.total + ' of ' + s.names.length
+    const status = $('.mode-1 .voteHelp > b')
+    if (status) status.textContent = 'Vote locked'
     await new Promise((done) => setTimeout(done, 190))
     return
   }

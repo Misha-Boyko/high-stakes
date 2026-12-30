@@ -18,6 +18,61 @@
 .mode-1 .turn {
   font-variant-numeric: tabular-nums;
 }
+.mode-1 .turn:has(.majorityScore),
+.pickerSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 4vw, 20px);
+}
+.majorityScore {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 13px;
+  height: 42px;
+  color: var(--paper);
+  background: #362a24;
+  box-shadow:
+    inset 0 0 0 1px #ffbd5066,
+    0 2px var(--ink);
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.majorityScore strong {
+  color: var(--signal);
+  min-width: 1.12em;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.mode-1 .majorityScore + .voteStatus {
+  display: flex;
+  width: auto;
+  justify-content: flex-end;
+}
+.mode-1 .majorityScore + .voteStatus .voteTimer {
+  width: clamp(98px, 28vw, 132px);
+}
+.mode-1 .majorityScore + .voteSplit {
+  flex: 1;
+  min-width: 0;
+  max-width: 300px;
+  gap: clamp(5px, 1.9vw, 10px);
+  font-size: clamp(14px, 3.6vw, 16px);
+}
+.mode-1 .voteSplit > small:only-child {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.15;
+}
+.mode-1 .voteSplit span ~ small {
+  position: absolute;
+  top: calc(100% - 1px);
+  line-height: 1;
+  font-size: 12px;
+}
 :is(.mode-1, .mode-4) .voteStatus {
   display: grid;
   align-items: center;
@@ -63,6 +118,7 @@
   color: var(--paper);
 }
 .mode-1 .voteSplit {
+  position: relative;
   width: min(100%, 384px);
   font-size: 16px;
   white-space: nowrap;
@@ -160,7 +216,22 @@
   padding-top: 4px;
   display: grid;
   align-content: center;
-  gap: 3px;
+  gap: 7px;
+}
+.voteRules {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  line-height: 1.1;
+}
+.voteRules span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 15px;
+}
+.voteRules b {
+  padding-left: 3px;
+  font-size: 16px;
 }
 .mode-1 .outcome {
   display: flex;
@@ -315,6 +386,19 @@
   }
 }
 @media (max-width: 360px), (max-height: 590px) {
+  .mode-1 .voteClock {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .majorityScore {
+    font-size: 13px;
+    height: 34px;
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  .majorityScore strong {
+    font-size: 27px;
+  }
   .game.mode-1 .duel button {
     font-size: 15px;
     padding: 8px;

@@ -653,11 +653,33 @@ for (let round = 1; round <= 5; round++) {
 }
 console.log('Three phones finished five rounds of Roulette')
 
+function checkMyPoints({ w, $ }, location = '.mode-1 .turn') {
+  const expected = String(w.eval('r.score[r.me]')).replace('-', '−')
+  const counter = $(location + ' .majorityScore')
+  assert.equal(counter.querySelector('span').textContent, 'Your points')
+  assert.equal(counter.querySelector('strong').textContent, expected)
+  assert.equal($('.voteHelp .majorityScore, .outcome .majorityScore'), null)
+}
+
 assert(await w.send('lobby'))
 assert(await w.send('start', { g: 1, settings: { voteRounds: 5 } }))
+{
+  const tv = makePhone('?tv=' + code)
+  try {
+    await tv.wait()
+    assert(tv.$('.voteStatus'))
+    assert(!tv.$('.majorityScore'))
+  } finally {
+    tv.w.close()
+  }
+}
 for (let round = 1; round <= 5; round++) {
   await Promise.all([alex, sam].map(sync))
   assert($('header small').textContent.includes('Round ' + round + '/5'))
+  checkMyPoints(host)
+  assert.equal($('.voteRules .wonVote').textContent, '+2')
+  assert.equal($('.voteRules .lostVote').textContent, '−1')
+  assert.doesNotMatch($('.voteHelp').textContent, /pts?\b|points/i)
   const cards = $('.duel')
   const text = cards.textContent
   const header = $('header')
@@ -676,6 +698,8 @@ for (let round = 1; round <= 5; round++) {
   for (const other of [alex, sam]) {
     other.$('.duel button:last-child').click()
     await other.wait()
+    checkMyPoints(other)
+    assert.match(other.$('.voteHelp').textContent, /B locked/)
     await sync(host)
     assert.equal($('header'), header)
     assert.equal($('.duel'), cards)
@@ -690,9 +714,12 @@ for (let round = 1; round <= 5; round++) {
   assert.match(alex.$('.outcome').textContent, /You picked B.*−1 pt/)
   assert.equal(alex.w.eval('r.score[r.me]'), -round)
   assert($('.voteSplit'))
+  checkMyPoints(host)
+  checkMyPoints(alex)
   if (round === 1 || round === 3) {
     assert.equal(w.eval('r.score[0]'), round === 1 ? 2 : 5)
     $('.usePoints').click()
+    checkMyPoints(host, '.pickerSummary')
     assert($('.giveSip').disabled)
     $('#drinkPicker input[value="1"]').click()
     assert(!$('.giveSip').disabled)
@@ -702,6 +729,7 @@ for (let round = 1; round <= 5; round++) {
     const kind = round === 1 ? 'Sip' : 'Shot'
     assert($('.drinkSent').textContent.startsWith(kind))
     assert.equal(w.eval('r.score[0]'), round === 1 ? 1 : 0)
+    checkMyPoints(host)
     if (round === 1) {
       assert.equal($('.usePoints').textContent, 'Send more')
       $('.usePoints').click()
@@ -740,6 +768,7 @@ for (let round = 1; round <= 5; round++) {
     await wait()
     assert.equal($('.drinkSent').textContent, '2 sips sent')
     assert.equal(w.eval('r.score[0]'), 0)
+    checkMyPoints(host)
     assert(!$('.usePoints'))
     for (const phone of [alex, sam]) {
       await sync(phone)
@@ -854,6 +883,7 @@ async function testVoteTimer() {
     now = deadline
     w.updateVoteClock()
     assert.match($('.turn').textContent, /Voting closed/)
+    checkMyPoints(host)
     assert.equal(w.document.querySelectorAll('.duel button:disabled').length, 2)
     // Simulate an in-flight vote arriving a fraction too late.
     assert(await w.send('vote', 1))
