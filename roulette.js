@@ -40,6 +40,24 @@ function refreshMoves(tapped) {
 function chamberName(j) {
   return j === r.me ? 'You' : esc(r.names[j])
 }
+
+// Use the same silhouette on the board, halfway through a flip and in Help.
+const cartridge = `<svg class="cartridge" aria-hidden="true" viewBox="0 0 48 48">
+  <circle cx="24" cy="24" r="22.75" fill="#4b1e2b" stroke="#ff806b" stroke-width="2.5"/>
+  <path d="M5 23A19 19 0 0 1 31 6L6 31Q5 27 5 23Z" fill="#782e39"/>
+  <g transform="rotate(32 24 24)" stroke="#170f1c" stroke-width="2.3" stroke-linejoin="round">
+    <path d="M17 21V17Q17 9 24 4Q31 9 31 17V21Z" fill="#ff7144"/>
+    <path d="M16 18H32V36H16Z" fill="#ffbf4a"/>
+    <path d="M28 20H31V35H28Z" stroke="none" fill="#cf702c"/>
+    <path d="M20 16Q20 13 23 10M20 22V31" stroke="#fff7cf" stroke-linecap="round" fill="none"/>
+    <rect x="15" y="35" width="18" height="5" rx="1.5" fill="#ffdc78"/>
+  </g>
+</svg>`
+
+function chamberMark(value) {
+  return value == null ? '?' : value ? cartridge : '✓'
+}
+
 function rouletteActions() {
   const budget = r.credit[r.me]
   const price = (a, text, cost, note, action = act(a, selected)) =>
@@ -67,10 +85,14 @@ function rouletteActions() {
         chamberName(selected[0]) +
         ' · 4 pts</small>'
   } else if (selected.length) {
+    const j = selected[0]
+    const known = r.public[j] ?? r.private?.[j]
     prompt =
-      selected[0] === r.me
-        ? 'Your chamber'
-        : chamberName(selected[0]) + '’s chamber'
+      known != null
+        ? (known ? 'Loaded' : 'Clear') + ' · ' + chamberName(j)
+        : j === r.me
+          ? 'Your chamber'
+          : chamberName(j) + '’s chamber'
     buttons =
       price('peek', 'Peek', 2, 'Only you') +
       price('show', 'Reveal', 1, 'Everyone') +
@@ -120,7 +142,7 @@ function roulette() {
         (personal ? ' · Private' : '') +
         (r.end ? '' : ' · ' + pointCount(r.credit[j]))
       return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" title="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
-      <b>${value == null ? '?' : value ? '✹' : '✓'}</b>
+      <b>${chamberMark(value)}</b>
       <span><em>${name}</em>${r.end ? '' : '<i>' + r.credit[j] + '</i>'}</span>
     </${tag}>`
     })
@@ -324,7 +346,7 @@ async function animateRoulette(old, s) {
     await Promise.all(animations)
     seats[j].classList.remove('sel', 'hiddenChamber')
     seats[j].classList.add(loaded ? 'hot' : 'safe')
-    symbol.textContent = loaded ? '✹' : '✓'
+    symbol.innerHTML = chamberMark(loaded)
     tone(loaded ? 175 : 580, 0.12, 0.04)
     run(
       symbol,
