@@ -53,6 +53,15 @@ const vote = (counts, winner, voted) => ({
 assert.equal(moment({}, vote([1, 2], 0, 0)), '+2 ptsSolo win')
 assert.equal(moment({}, vote([2, 3], 0, 0)), '+2 pts')
 assert.equal(moment({}, vote([1, 2], 0, 1)), '−1 pt')
+const spot = (me, awards) => ({
+  g: 5,
+  me,
+  turn: 1,
+  result: { awards, guesses: [40, null, 80] },
+})
+assert.equal(moment({}, spot(0, [3, 2, 0])), 'Spot on!+3 pts')
+assert.equal(moment({}, spot(2, [3, 2, 0])), 'Way off!')
+assert.equal(moment({}, spot(1, [2, 2, 0])), 'Close!+2 pts')
 // Finishing early shows a tally, not a vote.
 assert.equal(moment({}, { g: 1, over: true, result: null }), '')
 assert.equal(moment({}, vote([1, 1], -1, 0)), 'Dead even!')

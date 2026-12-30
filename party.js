@@ -105,6 +105,7 @@ function pickGame(g) {
 }
 function editRules(g, task = 'save') {
   if (r && r.me !== 0 && !r.sharedWheel) return
+  if (g === 5) return help(g, task === 'play')
   const options = r?.rules ?? {}
   let content = ''
   if (g === 0) {

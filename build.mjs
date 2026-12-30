@@ -20,6 +20,7 @@ page = page
       'majority.css',
       'brain.css',
       'fx.css',
+      'wavelength.css',
       'wheel.css',
       'imposter.css',
       'chat.css',
@@ -39,6 +40,7 @@ page = page
       'party.js',
       'majority.js',
       'brain.js',
+      'wavelength.js',
       'roulette.js',
       'wheel-art.js',
       'wheel.js',
@@ -114,6 +116,8 @@ write(
     JSON.stringify(spicyChallenges) +
     ',cues=' +
     JSON.stringify(cues) +
+    ',scaleCards=' +
+    JSON.stringify(JSON.parse(file('wavelength.json'))) +
     ',page=' +
     JSON.stringify(page) +
     ',words=' +

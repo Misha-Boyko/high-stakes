@@ -120,6 +120,11 @@ await maya.wait()
 assert.equal(all(maya.w, '.tile-3 .wishes i').length, 1)
 await maya.w.send('wish', 9)
 assert.equal(all(maya.w, '.wishes i').length, 1)
+maya.$('.surprise').click()
+await maya.wait()
+assert.equal(all(maya.w, '.surprise .wishes i').length, 1)
+assert.equal(all(maya.w, '.wishes i').length, 2)
+assert.equal(all(host.w, '.tile').length, 6)
 
 // Majority Loses never shares a tally, or even the order.
 const party = [host, maya, jake]
@@ -195,7 +200,10 @@ await host.w.send('answer', 'alone')
 await maya.w.send('answer', 'pair')
 await jake.w.send('answer', 'pair')
 await host.sync()
-assert.match(host.$('.ranks').textContent, /Maya\$600.*Eric\$300▼1.*Jake\$300▲1/)
+assert.match(
+  host.$('.ranks').textContent,
+  /Maya\$600.*Eric\$300▼1.*Jake\$300▲1/,
+)
 host.w.roomMenu()
 host.button('End game').click()
 assert.match(host.$('#modal').textContent, /scores are cleared/)

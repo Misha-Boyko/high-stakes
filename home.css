@@ -121,7 +121,7 @@ body:not(:has(.home)) .tableArt {
   height: min(58dvh, 62vw, 570px);
   min-height: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 2.35dvh, 22px) clamp(14px, 2vw, 24px);
   margin: 0 auto var(--space);
 }
@@ -155,9 +155,9 @@ body:not(:has(.home)) .tableArt {
   --tilt: -4deg;
 }
 .tile-5 {
-  --base: #471f3f;
-  --tint: #a83f86;
-  --tilt: 6deg;
+  --base: #492040;
+  --tint: #aa3866;
+  --tilt: 3deg;
 }
 .tile {
   --origin-x: 78%;
@@ -405,7 +405,8 @@ header:has(.homeShortcut) .icon:last-child {
     line-height: 1;
     white-space: nowrap;
   }
-  .tile-1 strong {
+  .tile-1 strong,
+  .tile-5 strong {
     font-size: min(6.2vw, 3.75dvh, 31px);
   }
   .tile-1 .tileText {
@@ -538,14 +539,10 @@ header:has(.homeShortcut) .icon:last-child {
     column-gap: 9px;
   }
 }
-/* Six covers fit three across when there is room. */
-@media (min-width: 651px) {
-  .grid {
-    height: min(46dvh, 40vw, 430px);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .home .tile strong,
-  .lobby .tile strong {
-    font-size: min(13cqw, 30cqh, 44px);
+
+@media (min-width: 651px), (max-height: 510px) {
+  .grid .tile.tile-5 strong {
+    font-size: min(9.3cqw, 32cqh, 49px);
+    white-space: nowrap;
   }
 }

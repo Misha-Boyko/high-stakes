@@ -289,7 +289,7 @@ function rouletteImpact(old, s) {
   }
   if (s.log.length <= old.log.length) return
   // Only a public reveal is an event for the whole table.
-  const line = s.practice ? s.ownMove?.line : s.log[0]
+  const line = s.ownMove?.line ?? s.log[0]
   if (!line?.includes(' · Revealed ')) return
   const found = s.public.findIndex(
     (v, j) => v === true && old.public[j] !== true,
@@ -342,6 +342,19 @@ function brainImpact(s) {
   if (mine?.pay) return impact('cash', '+' + cash(mine.pay), 'Too obvious')
   impact('thud', mine ? 'Nobody!' : 'Too slow!')
 }
+function spotImpact(s) {
+  const { awards, guesses } = s.result
+  const at = $('.needle')
+  // On TV, and for the clue giver, the closest guess is the moment.
+  const watching = display || s.me === s.turn
+  if (!watching && guesses[s.me] == null) return impact('thud', 'Too slow!')
+  const best = watching
+    ? Math.max(...awards.filter((_, j) => j !== s.turn))
+    : awards[s.me]
+  if (best === 3) return impact('win', 'Spot on!', '+3 pts', at)
+  if (best) return impact('cash', 'Close!', '+' + pointCount(best), at)
+  impact('lose', 'Way off!')
+}
 // Fire once, only for a phone that watched this round finish.
 function momentImpact(old, s) {
   if (!old || old.session !== s.session || old.round !== s.round || old.end)
@@ -359,4 +372,5 @@ function momentImpact(old, s) {
   }
   if (s.g === 1) majorityImpact(s)
   if (s.g === 4) brainImpact(s)
+  if (s.g === 5) spotImpact(s)
 }

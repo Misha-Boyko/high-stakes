@@ -28,8 +28,21 @@ function qrCode() {
 function lobbyInvite() {
   return `<div class="joinCard">${qrCode()}<div><small>${display ? 'Scan to join, or enter the code at ' + esc(location.host) : 'Friends scan this or type the code'}</small><strong class="roomCode">${r.code}</strong></div></div>`
 }
+// A vote for any game. It has no number of its own, so adding a game to the
+// pack never moves it.
+const anyGame = -1
+function surpriseButton() {
+  const voting = r && r.me !== 0
+  const mine = voting && r.wishes?.[r.me] === anyGame
+  const dice = svg(
+    `<g stroke="${ink}" stroke-width="7" stroke-linejoin="round">${diceArt()}</g>`,
+  )
+  return `<button class="surprise${mine ? ' wished' : ''}" ${voting ? `aria-pressed="${mine}"` : ''} onclick="${voting ? `send('wish',${anyGame})` : 'surpriseMe()'}">${dice}<span>Surprise me</span>${wishTags(anyGame)}</button>`
+}
 function surpriseMe() {
-  const games = !r || r.names.length > 2 ? [0, 1, 2, 3, 4] : [2, 3, 4]
+  // Imposter and Majority Loses need a third player.
+  const needsThird = r && r.names.length < 3 ? [0, 1] : []
+  const games = names.map((_, g) => g).filter((g) => !needsThird.includes(g))
   pickGame(games[Math.floor(Math.random() * games.length)])
 }
 function wishTags(g) {
@@ -60,7 +73,7 @@ function standingRows(rows) {
       const total =
         score == null
           ? ''
-          : `<i>${r.g === 3 ? pointCount(score) : cash(score)}</i>`
+          : `<i>${[3, 5].includes(r.g) ? pointCount(score) : cash(score)}</i>`
       return `<li class="${j === r.me ? 'own' : ''}"><b style="--av:${playerColor(j)}">${rank}</b><span>${esc(r.names[j])}</span>${total}${move}</li>`
     })
     .join('')
@@ -130,6 +143,7 @@ const goals = [
   'Highest balance after eight spins wins.',
   'Don’t be on a loaded chamber when the points run out.',
   'Write what exactly one other person will write.',
+  'Land close to the secret spot. The clue is your only hint.',
 ]
 let briefTimer
 function showBrief() {

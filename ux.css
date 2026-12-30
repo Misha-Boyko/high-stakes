@@ -535,3 +535,72 @@ button.danger {
     --wheel-size: min(100%, 390px, 47dvh, calc(100dvh - 460px));
   }
 }
+
+/* Surprise me sits beside the main action, so the games keep an even grid. */
+.surprise {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.surprise svg {
+  width: 32px;
+  height: 32px;
+}
+.surprise .wishes {
+  top: -8px;
+}
+.homeActions {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+.homeActions .surprise {
+  border-radius: 16px;
+}
+.home .homeActions .primary {
+  width: auto;
+}
+.home .homeActions .primary::before,
+.home .homeActions .primary::after {
+  display: none;
+}
+@media (max-width: 650px) {
+  .home .homeActions > button {
+    flex: 1 0 auto;
+    padding-inline: 8px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .homeActions .surprise svg {
+    width: 26px;
+  }
+}
+
+/* The Wavelength board on a TV. */
+.tv .mode-5 {
+  --track: 24vh;
+  max-width: none;
+  align-self: center;
+}
+.tv .mode-5 h3 {
+  font-size: 7vh;
+}
+.tv .mode-5 .poles {
+  font-size: 5vh;
+}
+.tv .mode-5.ended .spotResults {
+  display: none;
+}
+.scaleTicks span {
+  white-space: nowrap;
+}
+.tv .mode-5 :is(.waveRole, .waveTitle, .scaleTicks, output) {
+  font-size: 3vh;
+}

@@ -47,17 +47,26 @@ function chamberName(j) {
   return j === r.me ? 'You' : esc(r.names[j])
 }
 
-// Use the same silhouette on the board, halfway through a flip and in Help.
+// Rear view inside the cylinder. Shared by the board, the flip and Help.
 const cartridge = `<svg class="cartridge" aria-hidden="true" viewBox="0 0 48 48">
-  <circle cx="24" cy="24" r="22.75" fill="#4b1e2b" stroke="#ff806b" stroke-width="2.5"/>
-  <path d="M5 23A19 19 0 0 1 31 6L6 31Q5 27 5 23Z" fill="#782e39"/>
-  <g transform="rotate(32 24 24)" stroke="#170f1c" stroke-width="2.3" stroke-linejoin="round">
-    <path d="M17 21V17Q17 9 24 4Q31 9 31 17V21Z" fill="#ff7144"/>
-    <path d="M16 18H32V36H16Z" fill="#ffbf4a"/>
-    <path d="M28 20H31V35H28Z" stroke="none" fill="#cf702c"/>
-    <path d="M20 16Q20 13 23 10M20 22V31" stroke="#fff7cf" stroke-linecap="round" fill="none"/>
-    <rect x="15" y="35" width="18" height="5" rx="1.5" fill="#ffdc78"/>
+  <circle cx="24" cy="24" r="23.3" fill="#b96427" stroke="#351b18" stroke-width="1.4"/>
+  <circle cx="24" cy="23" r="22" fill="#ffcf6c"/>
+  <path d="M3 23A21 21 0 0 1 35 5" stroke="#fff1b3" stroke-width="2.4" fill="none"/>
+  <circle cx="24" cy="24" r="19.6" fill="#e89333" stroke="#723516" stroke-width="1.7"/>
+  <path d="M6 23A18 18 0 0 1 40 16L10 35Q6 30 6 23" fill="#ffc655"/>
+  <path d="M14 39A18 18 0 0 0 42 21Z" fill="#ffbb46"/>
+  <g fill="#7a391b"><circle cx="9" cy="24" r="1.55"/><circle cx="39" cy="24" r="1.55"/></g>
+  <g fill="none" stroke="#78371a" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">
+    <path transform="rotate(-15 24 24)" d="M22.3 6.6V11.2M25.7 6.6V11.2M22.3 8.9H25.7"/>
+    <path transform="rotate(15 24 24)" d="M25.6 6.6H22.4V8.9H25.6V11.2H22.4"/>
+    <path transform="rotate(26 24 24)" d="M22.5 36.7H25.5V41.3H22.5M23 39H25.5"/>
+    <path d="M25.5 36.7H22.5V39H25.5V41.3H22.5"/>
+    <path transform="rotate(-26 24 24)" d="M22.5 36.7H25.5L23.8 41.3"/>
   </g>
+  <circle cx="24" cy="24" r="10.2" fill="#4a271a" stroke="#ffdf82" stroke-width="1.3"/>
+  <circle cx="24" cy="24" r="7.7" fill="#9791a0"/>
+  <circle cx="24" cy="23" r="6.7" fill="#e7d9c8"/>
+  <path d="M19.6 22Q20.6 18.6 24.5 18.6" stroke="#fffcef" stroke-linecap="round" stroke-width="2.1" fill="none"/>
 </svg>`
 
 function chamberMark(value) {
@@ -179,7 +188,7 @@ function roulette() {
     ? 'Hit · ' + hits
     : (remaining === 0 ? 'Out of points · ' : '') +
       esc(r.names[r.turn]) +
-      ' is choosing'
+      '’s turn'
   const title = turnLabel('Your turn · ' + pointCount(remaining ?? 0), active)
   const target =
     r.target == null
