@@ -59,6 +59,7 @@ createServer(async (req, res) => {
         'games3d/wingsuit.js',
         'games3d/balance.js',
         'games3d/mech.js',
+        'games3d/brawl.js',
         'games3d/grapple.js',
         'games3d/getaway.js',
         'wavelength.css',

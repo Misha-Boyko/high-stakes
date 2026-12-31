@@ -3,8 +3,8 @@
 // the next roof, so all you need is the right moment.
 const roofRun = 7.4,
   // How long your legs keep spinning in mid-air before you drop.
-  roofHover = 0.28,
-  roofZone = 4
+  roofHover = 0.2,
+  roofZone = 3.5
 const roofX = (b, t) =>
   b.x + (b.amp ? b.amp * Math.sin(t * b.rate + b.turn) : 0)
 const roofEdge = (b) => b.z + b.d / 2
@@ -16,6 +16,14 @@ const roofFell = ['MIND THE GAP', 'GRAVITY WINS', 'SPLAT', 'WRONG WAY: DOWN']
 const roofCheer = ['CLEAN', 'SMOOTH', 'FILTHY', 'SHOW-OFF', 'UNREAL']
 // What the jump button says right now. Set while drawing.
 let roofWord = 'JUMP'
+// How far apart two neighbours can run before the chain between them bites.
+// Mates are seen about half a second late, so it is long and springy.
+const roofSlack = 11
+const roofMates = (p, run) =>
+  run.crews[p.team].members
+    .map((m) => m.p)
+    .filter((q) => Math.abs(q.idx - p.idx) === 1)
+const roofHangs = (q) => q.mask === 5
 const roofMouse = () => matchMedia('(pointer: fine)').matches
 const roofSay = (p, text) => {
   p.pop = text
@@ -40,7 +48,7 @@ function roofJump(p, run, again) {
   if (!b) return false
   const front = roofFront(b)
   const z = Math.min(b.z, front + 1.5)
-  if (z - p.z > 15 || p.y < b.top - 4.5) return false
+  if (z - p.z > 15 || p.y < b.top - 3) return false
   if (b.how === 'double' && !again) {
     // Too far for one jump. This gets you half way.
     p.leap = { i: p.at + 1, kind: 'mid', x: b.x, left: 1.3 }
@@ -70,7 +78,7 @@ function roofJump(p, run, again) {
 }
 arcade.push({
   name: 'Rooftop Run',
-  how: 'Jump when the floor glows. Nobody launches without the crew.',
+  how: 'You are chained together. Jump on the glow, all at once!',
   button: 'LEFT runs · RIGHT jumps',
   did: '% done without a rescue',
   roast: 'went down on every single roof.',
@@ -81,7 +89,7 @@ arcade.push({
     const blocks = [{ x: 0, z: 1, w: 8, d: 12, top: 0, how: 'run' }]
     const path = [blocks[0]]
     const gates = []
-    const goal = secs * 7.4
+    const goal = secs * 8
     const shades = ['#6b5b95', '#4f6d9a', '#94617f', '#a0705a', '#7a6f52']
     const add = (gap, how, more = {}) => {
       const last = path.at(-1)
@@ -224,7 +232,7 @@ arcade.push({
     blocks.forEach((b, i) => {
       b.color = shades[i % shades.length]
       b.tall ??= 40
-      b.lit = roofZone - 1.9 * clamp(b.z / goal, 0, 1)
+      b.lit = roofZone - 1.5 * clamp(b.z / goal, 0, 1)
     })
     return { list: [], blocks, path, gates, end: end.z - 2 }
   },
@@ -242,19 +250,29 @@ arcade.push({
     const c = run.crews[p.team]
     if (p.state === 2) return
     const place = path[p.at]
-    // After a fall, a drone fishes you out and puts you back on a roof.
+    // After a fall you dangle from the chain until your crew hauls you up.
     if (p.fell) {
       p.down += dt
       p.mask = 5
-      if (p.down < 0.3) {
-        p.y -= 8 * dt
+      if (p.down < 0.25) {
+        p.y -= 6 * dt
         p.from = [p.x, p.y, p.z]
         return
       }
-      const share = Math.min(1, (p.down - 0.3) / 0.6)
+      if (p.haul < 1) {
+        // Every mate on their feet makes it quicker. Alone it takes longest.
+        const hands = c.members.filter((m) => m.p !== p && m.p.state !== 1)
+        p.haul += (0.48 + 0.38 * Math.min(2, hands.length)) * dt
+        p.y = p.from[1] + 0.8 * p.haul
+        p.x = p.from[0] + Math.sin(p.down * 7) * 0.5
+        if (p.haul >= 1) p.from = [p.x, p.y, p.z]
+        return
+      }
+      p.rise += dt
+      const share = Math.min(1, p.rise / 0.45)
       const ease = share * share * (3 - 2 * share)
       ;[p.x, p.y, p.z] = p.from.map((n, i) => n + (p.safe[i] - n) * ease)
-      p.y += Math.sin(share * Math.PI) * 2.5
+      p.y += Math.sin(share * Math.PI) * 2
       if (share < 1) return
       ;[p.x, p.y, p.z] = p.safe
       p.vx = p.vy = p.vz = p.state = p.mask = 0
@@ -306,6 +324,40 @@ arcade.push({
       }
     } else p.buffer -= dt
 
+    // The chain: it holds you back from slow mates and drags you after fast
+    // ones. Somebody dangling is dead weight.
+    let drag = 0,
+      hold = 1
+    p.tight = -1
+    for (const q of roofMates(p, run)) {
+      const gap = q.z - p.z
+      if (roofHangs(q)) {
+        hold = Math.min(hold, 0.5)
+        p.tight = q.seat
+        if (!(p.yanks ?? {})[q.seat] && p.ground) {
+          p.vz = Math.min(p.vz, -1)
+          p.kick = 1
+          if (p.me) {
+            buzz(30)
+            tone(160, 0.12, 0.05)
+          }
+        }
+      }
+      ;(p.yanks ??= {})[q.seat] = roofHangs(q)
+      if (gap < -roofSlack) {
+        const over = -gap - roofSlack
+        hold = Math.min(hold, clamp(1 - over / 6, 0.15, 1))
+        if (over > 2) p.tight = q.seat
+      } else if (gap > roofSlack)
+        drag = Math.max(drag, Math.min(5, (gap - roofSlack) * 1.3))
+    }
+    // Leaping together gives the whole chain a kick forward.
+    if (c.sync !== p.synced) {
+      p.synced = c.sync
+      if (c.sync) p.rush = 1.2
+    }
+    p.rush = Math.max(0, (p.rush ?? 0) - dt)
+
     const steady = p.ground || p.hover > 0
     if (p.leap) {
       // Steered through the air, unless you really fight it.
@@ -337,7 +389,11 @@ arcade.push({
       p.vx += (mx * 5 + pull - p.vx) * grip
       // Nobody runs well on thin air.
       const speed = p.hover > 0 ? 3.4 : p.beamy ? 6.4 : top
-      p.vz += (mz * speed - p.vz) * grip
+      const rush = p.rush > 0 ? 1.15 : 1
+      const pace = p.ground ? mz * speed * hold * rush + drag : mz * speed
+      p.vz += (Math.min(pace, 10) - p.vz) * grip
+      // Being dragged along is not running.
+      if (p.ground && drag && mz < 0.25) p.missed += Math.max(0, p.vz) * dt
     }
 
     const gate = place.gate
@@ -461,7 +517,7 @@ arcade.push({
       }
     } else if (stood && !p.sprung && !p.leap) {
       // Ran off the edge. There is still a moment to save it.
-      p.hover = roofHover - 0.14 * (p.z / end)
+      p.hover = roofHover - 0.08 * (p.z / end)
       p.vy = 0
       p.y = was
     }
@@ -547,7 +603,7 @@ arcade.push({
       p.falls++
       p.again++
       p.fell = true
-      p.down = p.flow = p.hover = p.spam = 0
+      p.down = p.haul = p.rise = p.flow = p.hover = p.spam = 0
       p.leap = null
       // A mate further on hauls you over. So does a second fall in one place.
       const ahead = c.members.some(
@@ -564,11 +620,11 @@ arcade.push({
           ? Math.min(b.z, roofFront(b) + 1.2)
           : Math.max(roofFront(b) + 0.6, roofEdge(b) - 6),
       ]
-      hurt(p, run, 2)
+      hurt(p, run, 9)
       roofSay(
         p,
         ahead && p.back > p.at
-          ? 'YOUR CREW HAULED YOU'
+          ? 'DEAD WEIGHT'
           : roofFell[p.falls % roofFell.length],
       )
     }
@@ -619,12 +675,13 @@ arcade.push({
     return { mx: 0, mz: 1, taps: press(!p.twice && (wide || short)) }
   },
   setup(c) {
-    c.opened = 0
+    c.opened = c.sync = 0
+    c.hops = {}
     c.whole = []
     c.there = []
   },
   crew(c, run) {
-    const { gates } = run.world
+    const { gates, end } = run.world
     const gate = gates[c.opened]
     if (gate) {
       c.there = c.members
@@ -644,15 +701,34 @@ arcade.push({
         }
       }
     }
+    // Leaving a roof at the same moment counts as jumping together.
+    const { path } = run.world
     for (const m of c.members) {
       m.far = Math.max(m.far ?? 0, m.at.n)
+      m.z = Math.max(m.z ?? 0, m.at.z)
       if (m.at.state === 2) m.home ??= run.s
+      m.edge ??= 0
+      while (path[m.edge + 1] && m.at.z > roofEdge(path[m.edge])) {
+        const i = m.edge++
+        if (!roofLeaps(path[i + 1]) || m.at.state === 1) continue
+        const hop = (c.hops[i] ??= [])
+        hop.push(run.s)
+        if (hop.length !== Math.max(2, c.members.length - 1)) continue
+        if (run.s - hop[0] > 0.45) continue
+        c.sync++
+        c.note = 'IN SYNC!'
+        c.clean = true
+        c.noteAt = run.s
+      }
     }
-    // Getting there is nearly everything. Getting there early is the rest.
-    c.sum = c.members.reduce((sum, m) => {
-      const early = m.home ? clamp((run.secs - m.home) / 5, 0, 1) : 0
-      return sum + m.share * (0.92 * m.far + 8 * early)
-    }, 0)
+    // The crew has only got as far as its last runner. What each of them did
+    // on their own feet, leaping together and finishing early fill the rest.
+    const last = Math.min(...c.members.map((m) => m.z)) / end
+    const own = c.members.reduce((sum, m) => sum + m.share * m.far, 0)
+    const homes = c.members.map((m) => m.home ?? run.secs)
+    const early = clamp((run.secs - Math.max(...homes)) / 4, 0, 1)
+    c.sum =
+      55 * clamp(last, 0, 1) + 0.33 * own + Math.min(8, c.sync) + 4 * early
   },
   result: (c) => c.sum,
   view(p, run) {
@@ -660,7 +736,8 @@ arcade.push({
     const ease = Math.min(1, 0.11 * run.beat60)
     const next = path.find((b) => roofFront(b) > p.z + 0.5) ?? path.at(-1)
     const here = path.findLast((b) => roofFront(b) <= p.z + 0.5) ?? path[0]
-    const low = Math.min(here.top, next.top) - 1.5
+    // Look down at yourself while you dangle.
+    const low = Math.min(here.top, next.top) - (roofHangs(p) ? 6 : 1.5)
     p.camY = (p.camY ?? p.y) + (Math.max(p.y, low) - (p.camY ?? p.y)) * ease
     p.camX ??= p.x
     // Swing out from a wall, to see the arrows on it.
@@ -833,6 +910,34 @@ arcade.push({
             1,
           )
     }
+    // The chain, sagging between neighbours. Red means it is biting.
+    const line = [...crew].sort((a, b) => a.idx - b.idx)
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]]
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        dz = b.z - a.z
+      const far = Math.hypot(dx, dy, dz)
+      const tight = far > roofSlack || roofHangs(a) || roofHangs(b)
+      const sag = tight ? 0.05 : clamp((roofSlack - far) * 0.12, 0.1, 0.55)
+      const count = clamp(Math.round(far * 1.6), 5, 16)
+      const turn = [Math.atan2(dx, dz), -Math.atan2(dy, Math.hypot(dx, dz)), 0]
+      for (let k = 0; k <= count; k++) {
+        const u = k / count
+        const long = Math.max(0.3, (far / count) * 0.8)
+        box3(
+          [
+            a.x + dx * u,
+            a.y + dy * u + 0.7 - 4 * sag * u * (1 - u),
+            a.z + dz * u,
+          ],
+          k % 2 ? [0.2, 0.09, long] : [0.09, 0.2, long],
+          tight ? '#ff3f4a' : k % 2 ? '#f4f1ff' : '#b9b4cc',
+          0.75,
+          turn,
+        )
+      }
+    }
     const last = blocks.at(-1)
     for (const side of [-1, 1])
       box3([side * 3.6, last.top + 2, end], [0.3, 4, 0.3], '#ffffff')
@@ -882,7 +987,7 @@ arcade.push({
         p.me ? '#1d1626' : '#5c5060',
       )
     }
-    if (hung && z > run.eyeZ + 3.5) {
+    if (hung && p.size < 2 && z > run.eyeZ + 3.5) {
       // The rescue drone, and the rope you dangle from.
       box3([x, y + 3, z], [0.07, 2.6, 0.07], '#ffffff', 1)
       box3([x, y + 4.3, z], [1.1, 0.35, 0.8], '#ffd068', 0.5)
@@ -962,6 +1067,17 @@ arcade.push({
           20,
           '#ffd068',
         )
+    }
+    const hanging = c.members.filter((m) => m.p !== me && roofHangs(m.p))
+    if (me && run.done == null && !(c.first != null && gates[c.opened])) {
+      const call = roofHangs(me)
+        ? 'HANG ON!'
+        : hanging.length
+          ? 'HEAVE! ' + looks[hanging[0].p.seat].name.toUpperCase() + ' FELL'
+          : me.tight >= 0
+            ? 'WAIT FOR ' + looks[me.tight].name.toUpperCase()
+            : ''
+      if (call) arcadeText(pen, call, 172, 66, 24, '#ff8a7a')
     }
     if (!me) return
     const mine = spot([me.x, me.y + 1.9, me.z])
