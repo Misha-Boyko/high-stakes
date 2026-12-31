@@ -4,7 +4,12 @@
 // other's shared trails.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const source = readFileSync('arcade.js', 'utf8')
+// One game: node arcade-test.mjs 15
+const only = process.argv[2] && Number(process.argv[2])
+const names3d = readFileSync('build.mjs', 'utf8').match(/games3d\/\w+\.js/g)
+const source = ['arcade.js', 'arcade3d.js', ...names3d]
+  .map((name) => readFileSync(name, 'utf8'))
+  .join('\n')
 const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
 const kit = new Function(
   quiet +
@@ -13,8 +18,13 @@ const kit = new Function(
 )()
 const { arcade, arcadeRun, arcadeStep, arcadeCrew } = kit
 const server = readFileSync('agent.mjs', 'utf8')
-const seconds = JSON.parse(server.match(/arcadeSeconds = (\[[\s\S]*?\])/)[1])
-assert.equal(arcade.length, 12)
+const seconds = JSON.parse(
+  server
+    .match(/arcadeSeconds = (\[[\s\S]*?\])/)[1]
+    .replace(/\/\/.*/g, '')
+    .replace(/,\s*\]/, ']'),
+)
+assert.equal(arcade.length, 12 + names3d.length)
 assert.equal(seconds.length, arcade.length, 'every game needs a length')
 const team = [0, 1, 0, 1, 0, 1]
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length
@@ -26,6 +36,7 @@ function finish(options) {
 }
 const table = []
 for (const [k, game] of arcade.entries()) {
+  if (only != null && k !== only) continue
   const secs = seconds[k]
   const runs = (skills, extra) =>
     seeds.map((seed) => finish({ k, seed, secs, skills, ...extra }))

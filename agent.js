@@ -250,6 +250,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!input || agentClockNow(agentRun) < 0) return
   e.preventDefault()
   if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId)
+  if (agentRun.game.three) return agentTouch(e, canvas, input)
   input.taps++
   input.down = true
   input.finger = e.pointerId
@@ -257,11 +258,74 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('pointermove', (e) => {
   const input = agentControls()
+  if (input && agentRun.game.three) return agentDrag(e, input)
   if (input?.down && input.finger === e.pointerId)
     Object.assign(input, arenaPoint($('.arena'), e))
 })
+// The 3D games take two thumbs. One steers or aims, the other jumps or fires.
+function agentTouch(e, canvas, input) {
+  const { stick, aim } = agentRun.game
+  const at = arenaPoint(canvas, e)
+  if (aim && e.pointerType === 'mouse') {
+    agentLook(at, input)
+    input.taps++
+    return
+  }
+  // Hold games: any finger that isn't steering holds until it lifts.
+  const holds = agentRun.game.hold
+  const steers = stick === 'all' || (stick === 'left' && at.x < arcadeW / 2)
+  if (steers && !input.stick)
+    input.stick = { id: e.pointerId, fromX: at.x, fromY: at.y, x: 0, y: 0 }
+  else if (aim && !input.aimer)
+    input.aimer = { id: e.pointerId, ...at, moved: 0, since: performance.now() }
+  else {
+    input.taps++
+    if (holds) {
+      input.down = true
+      input.holder = e.pointerId
+    }
+  }
+}
+// A mouse points straight at the target.
+function agentLook(at, input) {
+  input.look = [(at.x / arcadeW - 0.5) * 1.5, 0.4 - (at.y / arcadeH) * 0.65]
+}
+function agentDrag(e, input) {
+  const canvas = $('.arena')
+  const at = arenaPoint(canvas, e)
+  if (agentRun.game.aim && e.pointerType === 'mouse')
+    return e.target === canvas && agentLook(at, input)
+  const { stick, aimer } = input
+  if (stick?.id === e.pointerId) {
+    const x = at.x - stick.fromX,
+      y = stick.fromY - at.y
+    const far = Math.max(34, Math.hypot(x, y))
+    stick.x = x / far
+    stick.y = y / far
+  } else if (aimer?.id === e.pointerId) {
+    input.look = null
+    input.dx += at.x - aimer.x
+    input.dy += at.y - aimer.y
+    aimer.moved += Math.abs(at.x - aimer.x) + Math.abs(at.y - aimer.y)
+    aimer.x = at.x
+    aimer.y = at.y
+  }
+}
+function agentLift(e, input) {
+  if (e.pointerId == null || input.stick?.id === e.pointerId) input.stick = null
+  if (e.pointerId == null || input.holder === e.pointerId) {
+    input.down = false
+    input.holder = null
+  }
+  const { aimer } = input
+  if (!aimer || (e.pointerId != null && aimer.id !== e.pointerId)) return
+  // A quick touch that never moved is a shot.
+  if (aimer.moved < 9 && performance.now() - aimer.since < 260) input.taps++
+  input.aimer = null
+}
 function agentRelease(e) {
   const input = agentRun?.input
+  if (input && agentRun.game.three) agentLift(e, input)
   if (!input || (e.pointerId != null && input.finger !== e.pointerId)) return
   input.down = false
 }
@@ -271,6 +335,7 @@ document.addEventListener('keydown', (e) => {
   const input = agentControls()
   if (!input || !$('.arena') || modal.open || agentClockNow(agentRun) < 0)
     return
+  if (agentRun.game.three) return agentKeys(e, input, true)
   const me = agentRun.players[agentRun.focus]
   const go = {
     ArrowLeft: [-70, 0],
@@ -287,7 +352,27 @@ document.addEventListener('keydown', (e) => {
   } else return
   e.preventDefault()
 })
+// Arrows or WASD steer, space jumps or fires.
+const heldKeys = new Set()
+function agentKeys(e, input, down) {
+  const name = e.key.toLowerCase()
+  const known = 'wasd'.includes(name) || name.startsWith('arrow')
+  if (name === ' ') {
+    if (down && !e.repeat) input.taps++
+    if (agentRun.game.hold) input.down = down
+  } else if (known && name.length) {
+    if (down) heldKeys.add(name)
+    else heldKeys.delete(name)
+    const on = (...keys) => +keys.some((k) => heldKeys.has(k))
+    const x = on('d', 'arrowright') - on('a', 'arrowleft')
+    const y = on('w', 'arrowup') - on('s', 'arrowdown')
+    if (agentRun.game.stick)
+      input.stick = x || y ? { fromX: 74, fromY: 345, x, y } : null
+  } else return
+  e.preventDefault()
+}
 document.addEventListener('keyup', (e) => {
+  if (agentRun?.game.three) agentKeys(e, agentRun.input, false)
   if (e.key === ' ') agentRelease({})
 })
 

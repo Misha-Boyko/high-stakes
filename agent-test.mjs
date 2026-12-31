@@ -142,7 +142,7 @@ r = load()
 assert.equal(r.phase, 'play')
 
 // Live movement. Everyone sees the others, never an old game or a bad trail.
-const trail = (n) => [[n, 10, 20, 0, 1, 2 ** 30]]
+const trail = (n) => [[n, 10, 20, 0, 1, 2 ** 30, -5]]
 const live = (i, moves, step = load().step) =>
   raw('live', { step, trail: moves }, i)
 const saved = load()
@@ -153,10 +153,10 @@ for (const bad of [
   null,
   [],
   'x',
-  [[1, 2, 3, 4, 5]],
-  [[1, 2, 3, 4, 5, 0.5]],
-  [[1, 2, 3, 4, 5, 2 ** 31]],
-  [[1, 2, 3, 4, 5, '<b>']],
+  [[1, 2, 3, 4, 5, 6]],
+  [[1, 2, 3, 4, 5, 6, 0.5]],
+  [[1, 2, 3, 4, 5, 6, 2 ** 31]],
+  [[1, 2, 3, 4, 5, 6, '<b>']],
   Array(9).fill(trail(1)[0]),
 ])
   await live(0, bad)
@@ -331,7 +331,11 @@ for (const i of seats())
     moles.includes(i) ? (team[i] ? 0 : 3) : team[i] ? 2 : 0,
   )
 const after = await play('next')
-assert(!load().lineup.some((k) => lineup.includes(k)), 'A rematch is all new')
+assert(
+  !load().lineup.some((k) => k < 12 && lineup.includes(k)),
+  'A rematch only repeats the 3D games',
+)
+assert([12, 13, 14].every((k) => load().lineup.includes(k)))
 assert.equal(after.phase, 'warmup')
 assert.equal(after.history.length, 0)
 assert.deepEqual(after.score, result.pay, 'Money carries over')

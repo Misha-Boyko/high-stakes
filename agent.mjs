@@ -8,7 +8,17 @@
 const agentPay = { win: 300, tie: 150, name: 200, wrong: 100, mole: 600 }
 const agentSeconds = { role: 25, pick: 16, reveal: 10, accuse: 30 }
 // How long each arcade game runs, in the order arcade.js lists them.
-const arcadeSeconds = [16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18]
+const arcadeSeconds = [
+  // The flat games in arcade.js.
+  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18,
+  // rooftop, shootout, wingsuit
+  28, 20, 20,
+]
+// Every match has the 3D games, and flat ones fill the rest.
+// The parkour run is both the warm-up and the finale.
+const agentParkour = 12
+const agent3d = [13, 14]
+const agentFlat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 // A match plays six of them.
 const agentJobs = 6
 // Phones finish on their own clocks. Leave a moment for results to arrive.
@@ -48,9 +58,13 @@ function setupAgent(r) {
   r.weight = r.rules.driller
   // A rematch starts with the games the room has not just played.
   const played = r.lineup ?? []
-  r.lineup = agentShuffle(indices(arcadeSeconds))
-    .sort((a, b) => played.includes(a) - played.includes(b))
-    .slice(0, agentJobs)
+  const fresh = (list) =>
+    agentShuffle(list.slice()).sort(
+      (a, b) => played.includes(a) - played.includes(b),
+    )
+  const deep = fresh(agent3d).slice(0, agentJobs - 1)
+  const flat = fresh(agentFlat).slice(0, agentJobs - 1 - deep.length)
+  r.lineup = [...agentShuffle([...deep, ...flat]), agentParkour]
   r.warm = null
   r.step = 0
   // Everyone warms up on the finale, before anybody has a reason to miss.
@@ -311,13 +325,13 @@ function agentView(r, i, s) {
 
 // Live movement. Each phone writes a short trail of its own to its own row and
 // reads everybody else's, so seven phones never fight over the room's row.
-// A trail is a list of [ms, x, y, state, count, hits].
+// A trail is a list of [ms, x, y, state, count, hits, z].
 const liveCode = (code, i) => code + '~' + i
 function liveTrail(x) {
   if (!Array.isArray(x) || !x.length || x.length > 8) return null
   const fits = (s) =>
     Array.isArray(s) &&
-    s.length === 6 &&
+    s.length === 7 &&
     s.every((n) => Number.isInteger(n) && Math.abs(n) < 2 ** 31)
   return x.every(fits) ? x : null
 }

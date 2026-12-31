@@ -499,7 +499,7 @@ const tips = [
     'Within 5 earns 3 points, within 15 earns 2, and within 25 earns 1. The clue giver gets the rounded average. Two players share a score.',
   ],
   [
-    'Two crews play six live games out of twelve. Every one needs the whole crew, and everybody plays at once.',
+    'Two crews play six live games. Run rooftops, shoot straight, fly together. Every game needs the whole crew.',
     'Each job has a Driller who counts extra. A mole may be tripping on purpose, but so might your clumsy mate.',
     'After each job the losing crew drinks. The deepest crew wins $300 each. Naming your mole at the end pays $200. Drinks are optional.',
   ],

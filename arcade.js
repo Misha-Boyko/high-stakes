@@ -1266,21 +1266,14 @@ function arcadeRun(options) {
   // Guests play on this phone, so there is hardly anything to wait for.
   run.delay = options.delay ?? (skills ? 0.1 : ghostDelay)
   run.world = game.make(arcadeRandom(seed), secs)
-  run.input = { taps: 0, down: false, x: null, y: null }
+  run.input = { taps: 0, down: false, x: null, y: null, dx: 0, dy: 0 }
   run.players = team.map((side, seat) => {
     const mates = team
       .map((_, j) => j)
       .filter((j) => team[j] === side && (!away.includes(j) || j === seat))
     const p = { seat, team: side, idx: mates.indexOf(seat), size: mates.length }
-    Object.assign(p, {
-      x: 180,
-      y: 0,
-      state: 0,
-      n: 0,
-      mask: 0,
-      next: 0,
-      did: null,
-    })
+    Object.assign(p, { x: 180, y: 0, z: 0, state: 0, n: 0, mask: 0 })
+    Object.assign(p, { next: 0, did: null })
     Object.assign(p, { popAt: 9, plan: {}, trail: [], cursor: 0, of: 1 })
     p.me = seat === me
     p.ghost = !p.me && !skills
@@ -1301,15 +1294,20 @@ function arcadeRun(options) {
       p,
       units: units(p),
       share: units(p) / c.units,
-      at: { x: p.x, y: p.y, state: 0, n: 0, mask: 0 },
+      at: { x: p.x, y: p.y, z: p.z, state: 0, n: 0, mask: 0 },
     }))
     game.setup?.(c, run)
     return c
   })
   return run
 }
-const arcadeSample = (run, p) =>
-  [run.t * 1000, p.x, p.y, p.state, p.n, p.mask].map(Math.round)
+// Flat games count in pixels. 3D games count in metres or radians, so their
+// trails are sent in finer steps.
+function arcadeSample(run, p) {
+  const { unit = 1 } = run.game
+  const [x, y, z] = [p.x * unit, p.y * unit, p.z * unit]
+  return [run.t * 1000, x, y, p.state, p.n, p.mask, z].map(Math.round)
+}
 function arcadeRecord(run) {
   const done = run.t + tickRate > run.secs
   for (const p of run.players) {
@@ -1320,15 +1318,18 @@ function arcadeRecord(run) {
   }
 }
 // Where a player was at time s, from what their phone has shared so far.
-function arcadeAt(p, s, out) {
+function arcadeAt(p, s, out, unit = 1) {
   const at = s * 1000,
     { trail } = p
   while (p.cursor < trail.length && trail[p.cursor][0] <= at) p.cursor++
   const a = trail[p.cursor - 1] ?? p.first,
     b = trail[p.cursor] ?? a
   const share = b[0] > a[0] ? clamp((at - a[0]) / (b[0] - a[0]), 0, 1) : 0
-  out.x = a[1] + (b[1] - a[1]) * share
-  out.y = a[2] + (b[2] - a[2]) * share
+  // Nobody glides back from a fall. They just reappear.
+  const jump = Math.abs(b[6] - a[6]) > 300 && unit > 1 ? 0 : share
+  out.x = (a[1] + (b[1] - a[1]) * jump) / unit
+  out.y = (a[2] + (b[2] - a[2]) * jump) / unit
+  out.z = (a[6] + (b[6] - a[6]) * jump) / unit
   out.state = a[3]
   out.n = a[4]
   out.mask = a[5]
@@ -1340,10 +1341,14 @@ function arcadeStep(run, to) {
     for (const p of run.players) {
       if (p.ghost) continue
       if (p.state === 1 && run.t >= p.until) p.state = 0
-      const moves = p.me ? input : game.guest(p, run)
+      const moves = p.me
+        ? game.three
+          ? { ...input, ...stickFor(run) }
+          : input
+        : game.guest(p, run)
       game.step(p, run, tickRate, { taps: 0, x: null, ...moves })
     }
-    input.taps = 0
+    input.taps = input.dx = input.dy = 0
     arcadeRecord(run)
   }
   while (run.s + tickRate <= Math.min(to - run.delay, run.secs + 1) + 1e-9) {
@@ -1351,13 +1356,13 @@ function arcadeStep(run, to) {
     for (const p of run.players)
       if (p.ghost) {
         const { n, mask } = p
-        arcadeAt(p, run.s, p)
+        arcadeAt(p, run.s, p, game.unit)
         if (p.n > n || p.mask > mask) p.kick = 1
       }
     for (const c of run.crews) {
       for (const m of c.members) {
         if (m.p.ghost) Object.assign(m.at, pickMoves(m.p))
-        else arcadeAt(m.p, run.s, m.at)
+        else arcadeAt(m.p, run.s, m.at, game.unit)
       }
       game.crew(c, run, tickRate)
     }
@@ -1371,7 +1376,14 @@ function arcadeStep(run, to) {
   // Leave a moment to see who won before the results go out.
   if (to >= run.done + 1.1) run.over = true
 }
-const pickMoves = ({ x, y, state, n, mask }) => ({ x, y, state, n, mask })
+const pickMoves = ({ x, y, z, state, n, mask }) => ({
+  x,
+  y,
+  z,
+  state,
+  n,
+  mask,
+})
 const arcadeCrew = (run, side) =>
   clamp(Math.round(run.game.result(run.crews[side], run)), 0, 100)
 function arcadeOutcome(run, p) {
@@ -1661,7 +1673,8 @@ function arcadeDraw(pen, run, clock, looks) {
   const live = run.players.some((p) => p.ghost)
   pen.fillStyle = '#100f1a'
   pen.fillRect(0, 0, arcadeW, arcadeH)
-  for (const frame of arcadeFrames(run)) {
+  if (game.three) arcadeDraw3(pen, run, clock, looks)
+  for (const frame of game.three ? [] : arcadeFrames(run)) {
     const inside = run.players
       .filter((p) => frame.team < 0 || p.team === frame.team)
       .sort((a, b) => !!a.me - !!b.me)
