@@ -378,6 +378,7 @@ function rulesFor(r, input = {}) {
     crewBeers: v.crewBeers !== false,
     boards: [1, 2, 3].includes(v.boards) ? v.boards : 2,
     lipsDrinks: v.lipsDrinks !== false,
+    lipsBombShot: v.lipsBombShot === true,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
       ? v.followSeconds
@@ -1094,6 +1095,10 @@ async function saveRoom(db, r, rev) {
 }
 export default {
   async fetch(req, env) {
+    if (req.method === 'GET' && new URL(req.url).pathname === '/client-version')
+      return new Response(clientVersion, {
+        headers: { 'cache-control': 'no-store' },
+      })
     if (
       req.method === 'GET' &&
       ['/lexicon.txt', '/lexicon-license.txt'].includes(
@@ -1149,7 +1154,7 @@ export default {
     if (a === 'live') return Response.json(await agentLive(db, input))
     if (
       a === 'duo' ||
-      (['pair', 'practice', 'start'].includes(a) && [2, 6].includes(x?.g))
+      (['pair', 'practice', 'start'].includes(a) && [1, 2].includes(x?.g))
     )
       return fail('This game has retired. Choose another game.')
     // Opening a shared link does not claim a seat. Joining with a name does.
@@ -1184,7 +1189,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 3, 4, 5, 7, 8].includes(x?.g))
+        if (![0, 3, 4, 5, 6, 7, 8].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], [7, 8].includes(x.g) ? 6 : 7)
@@ -1229,7 +1234,7 @@ export default {
       let r = JSON.parse(row.data),
         i = r.p.findIndex((t) => t.key === key)
       // Keep room members together when they follow a saved link from an older build.
-      if ([2, 6].includes(r.g) || (r.quickPair && r.pairGame === 2)) {
+      if ([1, 2].includes(r.g) || (r.quickPair && r.pairGame === 2)) {
         if (r.practice || r.sharedWheel || r.quickPair)
           return fail('Game retired. Choose another game.')
         if (i >= 0 || a === 'tv' || a === 'join') {
@@ -1565,7 +1570,7 @@ export default {
         if (
           a === 'start' &&
           r.g === -1 &&
-          [0, 1, 3, 4, 5, 7, 8].includes(x?.g)
+          [0, 3, 4, 5, 6, 7, 8].includes(x?.g)
         ) {
           const settings =
             x.g === 0
@@ -1583,12 +1588,7 @@ export default {
           } else {
             if (x.g === 7 && r.p.length < 4)
               return fail('At least four players are needed.')
-            if (r.p.length < (x.g === 1 ? 3 : 2))
-              return fail(
-                x.g === 1
-                  ? 'At least three players are needed.'
-                  : 'Invite a friend to start.',
-              )
+            if (r.p.length < 2) return fail('Invite a friend to start.')
             start(r, x.g, settings)
           }
         }

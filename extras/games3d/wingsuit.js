@@ -61,6 +61,7 @@ arcade.push({
   name: 'Wingsuit',
   how: 'Follow your arrow. Hit every gate.',
   button: 'DRAG to fly',
+  pc: 'WASD steer through the gates',
   did: 'gates hit',
   roast: 'could not find the hole.',
   three: true,

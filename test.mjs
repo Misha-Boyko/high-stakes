@@ -142,17 +142,24 @@ await send('chat', { to: [2, 4], body: 'abc' })
 assert.equal((await send('poll', null, 1)).messages.length, 0)
 assert.equal((await send('poll', null, 4)).messages.length, 1)
 await send('lobby')
-for (let g of [0, 1, 3]) {
+for (let g of [0, 6, 3]) {
   let s = await send('start', { g, contracts: true }),
     tv = await send('tv')
   assert(!tv.secret && !tv.private && !tv.target && !tv.messages)
   if (g === 0) s = await send('reveal')
-  if (g === 1) for (let j = 0; j < 7; j++) s = await send('vote', +(j === 0), j)
-  if (g === 1) {
+  if (g === 6) {
+    const guide = s.guide
+    s = await send('vote', 0, guide)
+    assert.equal(s.total, 1)
+    for (let j = 0; j < 7; j++)
+      if (j !== guide) s = await send('vote', +(j === (guide + 1) % 7), j)
     assert(!s.score && !s.leaderboard)
-    assert(!(await send('poll')).roundDrinks)
-    assert.equal(s.roundDrinks.sips, 1)
-    assert.equal(s.voteRounds, 10)
+    assert(!(await send('poll', null, guide)).roundDrinks)
+    assert.equal(
+      (await send('poll', null, (guide + 1) % 7)).roundDrinks.sips,
+      1,
+    )
+    assert.equal(s.voteRounds, 5)
   }
   if (g == 3) {
     s = await send('peek', [1])
@@ -162,17 +169,24 @@ for (let g of [0, 1, 3]) {
   assert(s.end)
   await send('lobby')
 }
-// No personal balances are kept. Ties and unanimous answers are neutral.
+// No personal balances are kept. A matching answer is safe.
 {
-  let current = await send('start', { g: 1, settings: { voteRounds: 5 } })
+  let current = await send('start', {
+    g: 6,
+    settings: { guideSeat: 0, followRounds: 5 },
+  })
   for (let round = 1; round <= 5; round++) {
     assert(!current.roundDrinks && !current.score)
+    const guide = current.guide
+    assert.equal(guide, round - 1)
+    await send('vote', 0, guide)
     for (let j = 0; j < 7; j++)
-      current = await send('vote', round === 1 ? 0 : Number(j < 2), j)
+      if (j !== guide)
+        current = await send('vote', round === 1 ? 0 : Number(j >= 5), j)
     assert.equal(current.over, round === 5)
     for (let j = 0; j < 7; j++) {
       const result = await send('poll', null, j)
-      assert.equal(result.roundDrinks?.sips ?? 0, Number(round > 1 && j >= 2))
+      assert.equal(result.roundDrinks?.sips ?? 0, Number(round > 1 && j >= 5))
       assert(
         !result.tally && !result.leaderboard && !result.score && !result.votes,
       )
@@ -206,7 +220,7 @@ console.log('187 dilemmas passed')
     [0, dilemmas],
     [2, dirty],
   ]) {
-    s = await send('start', { g: 1, settings: { spice } })
+    s = await send('start', { g: 6, settings: { spice } })
     const drawn = new Set()
     for (let k = 0; k < pack.length; k++) {
       if (k) {
@@ -224,14 +238,15 @@ console.log('187 dilemmas passed')
       }
       assert(pack.includes(s.q.join('|')))
       drawn.add(s.q.join('|'))
-      for (let j = 0; j < 3; j++) await send('vote', 0, j)
+      await send('vote', 0, s.guide)
+      for (let j = 0; j < 3; j++) if (j !== s.guide) await send('vote', 0, j)
     }
     assert.equal(drawn.size, pack.length, 'No repeats before a pack runs out')
     await send('lobby')
   }
 }
 for (const action of ['start', 'practice', 'pair', 'duo']) {
-  for (const g of [2, 6]) {
+  for (const g of [1, 2]) {
     const response = await post({ a: action, key: keys[0], code, x: { g } })
     assert.match(response.error, /retired/)
   }

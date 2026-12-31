@@ -227,6 +227,11 @@ function lipsWin(r, winner, why) {
     lipsPour(r, 1 - winner, why === 'bomb' ? lipsSips.bomb : lipsSips.board)
   }
   r.last = { winner, why }
+  if (why === 'bomb' && r.rules.lipsDrinks && r.rules.lipsBombShot) {
+    // The optional shot replaces the entire board charge for this crew.
+    r.last.bombShot = true
+    for (const j of lipsCrew(r, 1 - winner)) r.tab[j] = 0
+  }
   const team = winner === 0 ? 'Gold' : lipsHouse(r) ? 'House' : 'Blue'
   recordTurn(
     r,
@@ -409,8 +414,11 @@ function lipsView(r, i, s) {
   s.coop = lipsHouse(r)
   delete s.tab
   s.lipsDrinks = r.rules.lipsDrinks
-  if (r.phase === 'rest' && i >= 0 && r.tab[i])
-    s.roundDrinks = { sips: r.tab[i] }
+  if (r.phase === 'rest' && i >= 0) {
+    if (r.last.bombShot && r.team[i] !== r.last.winner)
+      s.roundDrinks = { shots: 1 }
+    else if (r.tab[i]) s.roundDrinks = { sips: r.tab[i] }
+  }
   // Rivals and the TV see progress, never another team's clue, vote,
   // prewritten clue, bot strategy or identities of unexposed cards.
   s.crews = r.crews.map(

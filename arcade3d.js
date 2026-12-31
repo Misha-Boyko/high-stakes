@@ -545,12 +545,12 @@ const crews3 = ['NUTS', 'BOLTS']
 function arcadeStick(pen, run, clock) {
   const { game, input } = run
   const { stick } = input
-  if (stick) {
+  if (stick && (!run.desktop || stick.id != null)) {
     pen.fillStyle = '#ffffff26'
     circleAt(pen, stick.fromX, stick.fromY, 40)
     pen.fillStyle = '#ffffff90'
     circleAt(pen, stick.fromX + stick.x * 30, stick.fromY - stick.y * 30, 18)
-  } else if (game.stick && clock < 6) {
+  } else if (!run.desktop && game.stick && clock < 6) {
     const x = game.stick === 'left' ? 74 : 180
     pen.fillStyle = '#ffffff22'
     circleAt(pen, x, 345, 40)
@@ -576,7 +576,7 @@ function arcadeStick(pen, run, clock) {
   }
   arcadeText(
     pen,
-    ready ? 'RELEASE' : game.right,
+    ready ? 'RELEASE' : run.desktop ? 'SPACE' : game.right,
     290,
     353,
     ready ? 20 : 22,

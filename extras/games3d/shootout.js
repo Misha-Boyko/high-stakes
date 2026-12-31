@@ -59,10 +59,12 @@ arcade.push({
   name: 'Shootout',
   how: 'Shoot every guard. Spare the hostages.',
   button: 'TAP the guards',
+  pc: 'Click guards or aim with WASD and fire with Space',
   did: 'targets hit',
   roast: 'shot blanks all night.',
   three: true,
   aim: true,
+  cursorKeys: true,
   unit: 1000,
   mugFits: (g) => g.kind === 'guard' && !g.lift,
   make(random, secs) {
@@ -260,7 +262,12 @@ arcade.push({
     const { spots, aimer } = input
     // Bots and mice point first. A finger points and fires in one go.
     const look = input.aim ?? input.look
-    if (look) {
+    if (input.cursor) {
+      const { x, y } = input.cursor
+      const travel = (dt * 335) / Math.max(1, Math.hypot(x, y))
+      p.x = clamp(p.x + (travel * x) / 180, -1, 1)
+      p.y = clamp(p.y + (travel * y) / 210, -1, 1)
+    } else if (look) {
       p.x = clamp(look[0] / 0.75, -1, 1)
       p.y = clamp(1 - (0.4 - look[1]) / 0.325, -1, 1)
     }

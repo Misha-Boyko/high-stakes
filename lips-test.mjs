@@ -234,6 +234,19 @@ assert.equal(load().last.winner, -1)
 await wait(13)
 assert.equal(load().board, 2)
 
+// A bomb shot replaces the team's prior sips, privately, on this board.
+s = await open(4, { boards: 1, lipsBombShot: true })
+patch((r) => {
+  r.tab = r.p.map(() => 1)
+})
+await say(0, 'zebra', 1)
+await tap(0, hidden(3)[0])
+s = await wait(2, crew(0)[0])
+assert.deepEqual(s.roundDrinks, { shots: 1 })
+assert(!s.tab)
+assert(!(await play('poll', null, crew(1)[0])).roundDrinks?.shots)
+assert(!(await play('tv')).roundDrinks)
+
 // Sip prompts off, including when the bomb ends the match.
 s = await open(4, { boards: 1, lipsDrinks: false })
 await say(0, 'zebra', 1)
@@ -393,6 +406,7 @@ assert(!tv.$('.lipCard.picked') && !rival.$('.lipCard.picked'))
 now += 2000
 await guesser.sync()
 assert.match(guesser.$('#roundPrompt').textContent, /3 sips/)
+assert.match(guesser.$('.drinkLabel').textContent, /3 sips/)
 assert(guesser.$('.lipBoard.small'))
 assert(!guesser.$('.lipForm'))
 const solo = phone('?play=solo&game=lips')

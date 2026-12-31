@@ -552,6 +552,7 @@ function roster3(pen, run, frame) {
 }
 const crews3 = ['NUTS', 'BOLTS']
 function arcadeStick(pen, run, clock) {
+  if (run.desktop && run.input.stick?.id == null) return
   const { game, input } = run
   const { stick } = input
   if (stick) {

@@ -78,6 +78,7 @@ arcade.push({
   name: 'Bouncer Blitz',
   how: 'Punch goons off the roof. Big ones take two hits.',
   button: 'LEFT moves · RIGHT punches',
+  pc: 'WASD move · Space punches',
   did: 'goons walloped',
   roast: 'mostly fought the air.',
   three: true,

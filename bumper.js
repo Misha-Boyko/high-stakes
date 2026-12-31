@@ -40,6 +40,15 @@ function bashArrow(p, round) {
 }
 function bashAim(p, input, round) {
   const b = p.car
+  // Latch the last pressed direction. Releasing one half of a diagonal
+  // should not redirect the shot or arm a second round.
+  if (input.keyAim) {
+    ;[p.x, p.y] = input.keyAim
+    p.ready = true
+    p.z = round + 1
+    p.touchRound = null
+    return
+  }
   if (input.taps) {
     p.touchRound = round
     p.offsetX = p.offsetY = 0
@@ -113,6 +122,8 @@ arcade[15] = {
   name: 'Bumper Knockout',
   how: 'Drag the arrow to aim. Stretch it to hit harder. Last team on the ring wins!',
   button: 'Longer arrow = stronger shot',
+  desktopGoal: 'Last team in the ring wins. Longer arrows hit harder.',
+  pc: 'Drag or use WASD to aim · Shift for a softer hit',
   did: 'launches survived',
   roast: 'went flying.',
   whole: true,
@@ -166,7 +177,7 @@ arcade[15] = {
       p.x = p.y = p.z = 0
       p.ready = false
     }
-    if (input.x != null) {
+    if (input.x != null || input.keyAim) {
       if (p.me) bashAim(p, input, i)
       else {
         // The bots keep their original full-speed shots.
@@ -494,7 +505,9 @@ arcade[15] = {
                   ? 'AUTO-FIRE'
                   : me.z >= i + 0.5
                     ? 'FIRE'
-                    : 'DRAG ARROW · FIRE') +
+                    : run.desktop
+                      ? 'AIM · FIRE'
+                      : 'DRAG ARROW · FIRE') +
               ' IN ' +
               Math.ceil(left) +
               's'

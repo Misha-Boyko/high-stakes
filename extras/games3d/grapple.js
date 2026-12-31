@@ -90,6 +90,8 @@ arcade.push({
   name: 'Grapple Swing',
   how: 'Hold to hook. Let go when it goes green.',
   button: 'HOLD to swing · LET GO to fly',
+  desktopGoal: 'Swing from one hook to the next.',
+  pc: 'Hold Space to hook · Release on green',
   did: 'clean swings',
   roast: 'spent the job bouncing on awnings.',
   three: true,

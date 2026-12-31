@@ -131,6 +131,16 @@ function lipsRest() {
     winner < 0
       ? 'Dead heat!'
       : `${lipsName(winner)} wins ${r.end ? 'the match' : 'the board'}!`
+  const penalty = r.last.bombShot
+    ? '1 shot'
+    : why === 'bomb'
+      ? '3 sips'
+      : '2 sips'
+  const losingTeam = 1 - winner
+  const drinks =
+    winner >= 0 && r.lipsDrinks && r.team.includes(losingTeam)
+      ? `<span class="sipBubble">${lipsName(losingTeam)} · ${penalty} each · Optional</span>`
+      : ''
   const tiles = r.cards
     .map(
       (word, k) =>
@@ -142,7 +152,7 @@ function lipsRest() {
     : r.me === 0 && !display
       ? primary('Deal the next board', `send('lips',{board:r.board,deal:true})`)
       : ''
-  return `<div class="outcome"><h3>${title}</h3><p>${winner < 0 ? 'Nobody gets the board.' : lipsHow[why](winner)}</p></div>
+  return `<div class="outcome"><h3>${title}</h3><p>${winner < 0 ? 'Nobody gets the board.' : lipsHow[why](winner)}</p>${drinks}</div>
     <div class="lipScore">${[0, 1].map((t) => `<span class="crew-${t}"><b>${lipsName(t)}</b>${lipsDots(t)}</span>`).join('')}</div>
     <div class="lipBoard small">${tiles}</div>
     ${r.end ? '' : `<div class="lipFoot">${next}<small class="lipNext"></small></div>`}`
@@ -353,6 +363,9 @@ function lipsRules(options) {
       [1, 2, 3].map((n) => [n, n]),
       options.boards ?? 2,
     ) +
-    `<label class="bar rule">Optional sip prompts<input type="checkbox" id="lipsDrinks" ${options.lipsDrinks === false ? '' : 'checked'}></label>`
+    `<label class="bar rule">Drink prompts<input type="checkbox" id="lipsDrinks" onchange="document.getElementById('bombRule').hidden=!this.checked" ${options.lipsDrinks === false ? '' : 'checked'}></label>
+    <div id="bombRule" ${options.lipsDrinks === false ? 'hidden' : ''}>
+    <label class="bar rule">Bomb replaces sips with 1 shot<input type="checkbox" id="lipsBombShot" ${options.lipsBombShot ? 'checked' : ''}></label>
+    <small>Lose a board · 2 sips each. Hit the bomb · 3 sips each or 1 shot. A bonus guess puts 1 sip on the line. All optional.</small></div>`
   )
 }

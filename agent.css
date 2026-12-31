@@ -199,6 +199,18 @@
   max-width: 40ch;
   align-self: center;
 }
+.crewKeys {
+  display: block;
+  margin-top: 0.35em;
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (pointer: fine) {
+  .raceTrack .arena,
+  .rushLive .arena {
+    cursor: crosshair;
+  }
+}
 .mode-7 .rushGoal,
 .mode-7 .rushLive p {
   color: var(--paper);
@@ -684,6 +696,14 @@
   color: #1a142a;
   border-radius: 20px;
   font-weight: bold;
+}
+.raceGlasses.briefSips {
+  margin: 0;
+}
+.briefSips span {
+  background: none;
+  padding: 0;
+  color: #ffc265;
 }
 .crewFinish .raceLadder {
   margin: 10px 0;

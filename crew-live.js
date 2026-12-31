@@ -22,7 +22,9 @@ function crewRun(roomGame, options) {
   const extra = isExtra(roomGame)
   const k = roomGame - (extra ? 30 : 7)
   const create = extra ? extras.arcadeRun : arcadeRun
-  const run = create({ ...options, k, thumbs: extra && agentThumbs() })
+  const thumbs = agentThumbs()
+  const run = create({ ...options, k, thumbs })
+  run.desktop = !thumbs && !display
   run.extra = extra
   if (extra && run.game.keys) extras.loadLexicon()
   return run
@@ -93,7 +95,15 @@ function crewFrame(canvas) {
     pen.fillRect(0, 0, arcadeW, arcadeH)
     if (now < 0) {
       arcadeText(pen, run.game.name, 180, 105, 38, '#fff2d9', 310)
-      arcadeText(pen, run.game.button, 180, 153, 22, '#ffd068', 322)
+      arcadeText(
+        pen,
+        run.desktop ? run.game.pc : run.game.button,
+        180,
+        153,
+        22,
+        '#ffd068',
+        322,
+      )
       arcadeText(
         pen,
         String(Math.ceil(-now)),
@@ -113,7 +123,7 @@ function extraRaceHud(pen, run, now) {
     arcadeText(pen, name, 180, 130, 46, '#fff2d9', 328)
     arcadeText(
       pen,
-      run.thumbs ? button : pc,
+      run.desktop ? pc : button,
       180,
       172,
       21,
@@ -325,6 +335,7 @@ const agentControls = () =>
   !display &&
   !modal.open &&
   !messenger.open &&
+  !$('.zachScene[open]') &&
   r.mine == null &&
   $('.arena:not([data-demo])')
     ? liveRun.input
@@ -354,6 +365,7 @@ document.addEventListener('pointerdown', (e) => {
     }
     return
   }
+  input.keyAim = null
   input.taps++
   input.down = true
   input.finger = e.pointerId
@@ -389,7 +401,9 @@ function agentTouch(e, canvas, input) {
   }
   // Hold games: any finger that isn't steering holds until it lifts.
   const holds = liveRun.game.hold
-  const steers = stick === 'all' || (stick === 'left' && at.x < arcadeW / 2)
+  const steers =
+    stick === 'all' ||
+    (stick === 'left' && at.x < arcadeW / 2 && e.pointerType !== 'mouse')
   if (steers && !input.stick)
     input.stick = { id: e.pointerId, fromX: at.x, fromY: at.y, x: 0, y: 0 }
   else if (aim && !input.aimer)
@@ -492,11 +506,13 @@ function agentRelease(e) {
     input.grab = null
     input.pull = 0
   }
-  if (e.type === 'blur' && input) input.pull = 0
   if (!input || (e.pointerId != null && input.finger !== e.pointerId)) return
-  input.down = false
+  if (!liveRun.game.three) {
+    input.finger = null
+    input.down = heldKeys.has(' ') || (!!liveRun.game.creep && heldUp())
+  }
 }
-for (const type of ['pointerup', 'pointercancel', 'blur'])
+for (const type of ['pointerup', 'pointercancel'])
   window.addEventListener(type, agentRelease)
 function extraPuzzleKeys(e, input) {
   if (liveRun.game.keys) {
@@ -523,72 +539,110 @@ function extraPuzzleKeys(e, input) {
   }
   e.preventDefault()
 }
+// Keep steering independent of browser key repeat. Text and puzzle games
+// always receive literal keys, even if a letter is also a movement key.
+const heldKeys = new Set()
+const heldUp = () => heldKeys.has('w') || heldKeys.has('arrowup')
+const movementKey = (e) =>
+  /^Key[WASD]$/.test(e.code) ? e.code[3].toLowerCase() : e.key.toLowerCase()
+
+function crewSteer(run, name, down, soft = false) {
+  const { game, input } = run
+  const on = (a, b) => +(heldKeys.has(a) || heldKeys.has(b))
+  const x = on('d', 'arrowright') - on('a', 'arrowleft')
+  const y = +heldUp() - on('s', 'arrowdown')
+  const jump = name === 'w' || name === 'arrowup' || name === ' '
+
+  if (game.whole && !game.three) {
+    if (down && (x || y)) {
+      const length = (soft ? 0.5 : 1) / Math.hypot(x, y)
+      input.keyAim = [x * length, -y * length]
+      input.taps = 0
+    }
+  } else if (game.tug) {
+    if (jump && down) input.taps++
+    input.pull = x
+    input.flick = 0
+  } else if (game.leanKeys) {
+    input.x = x ? (x > 0 ? arcadeW : 0) : null
+  } else if (game.creep) {
+    input.down = heldUp() || heldKeys.has(' ') || input.finger != null
+  } else if (name === ' ') {
+    if (down) input.taps++
+    if (game.cursorKeys) input.touch = false
+    if (game.hold) input.down = down || !!input.holders?.size
+  } else if (game.cursorKeys) {
+    input.look = null
+    input.cursor = x || y ? { x, y } : null
+  } else if (game.stick && input.stick?.id == null) {
+    const fromX = game.stick === 'left' ? 74 : 180
+    input.stick = x || y ? { fromX, fromY: 345, x, y } : null
+  }
+}
+
 document.addEventListener('keydown', (e) => {
+  if (
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.isComposing ||
+    e.defaultPrevented ||
+    e.target?.isContentEditable ||
+    e.target?.closest?.('input,textarea,select,[contenteditable]')
+  )
+    return
   const input = agentControls()
-  if (!input || !$('.arena') || modal.open || agentClockNow(liveRun) < 0) return
-  if (liveRun.game.three) return agentKeys(e, input, true)
-  if (liveRun.extra) return extraPuzzleKeys(e, input)
-  if (liveRun.game.tug && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-    e.preventDefault()
-    heldKeys.add(e.key)
-    input.pull = +heldKeys.has('ArrowRight') - +heldKeys.has('ArrowLeft')
+  if (!input) return
+  const { game } = liveRun
+  const countdown = agentClockNow(liveRun) < 0
+  if (liveRun.extra && !game.three) {
+    if (!countdown) extraPuzzleKeys(e, input)
     return
   }
-  const me = liveRun.players[liveRun.focus]
-  const go = {
-    ArrowLeft: [-70, 0],
-    ArrowRight: [70, 0],
-    ArrowUp: [0, -70],
-    ArrowDown: [0, 70],
-  }[e.key]
-  if (go && me.car) {
-    // Keyboard directions still launch at full strength.
-    input.originX = input.x = me.car.x + go[0] * 2
-    input.originY = input.y = me.car.y + go[1] * 2
-    input.taps++
-  } else if (go) {
-    input.x = clamp(me.x + go[0], 0, arcadeW)
-    input.y = clamp(me.y + go[1], 0, arcadeH)
-  } else if (e.key === ' ') {
-    if (!e.repeat) input.taps++
-    input.down = true
-  } else return
+  const name = movementKey(e)
+  const horizontal = ['a', 'd', 'arrowleft', 'arrowright'].includes(name)
+  const up = name === 'w' || name === 'arrowup'
+  const direction = horizontal || up || name === 's' || name === 'arrowdown'
+  const steering = (game.stick || game.cursorKeys || game.whole) && direction
+  const action =
+    name === ' ' &&
+    (game.tug || game.creep || game.aim || game.hold || game.right)
+  if (
+    !steering &&
+    !action &&
+    !(horizontal && (game.tug || game.leanKeys || game.cupKeys)) &&
+    !(up && (game.tug || game.creep))
+  )
+    return
   e.preventDefault()
+  // Holding a direction before GO is fine. Never queue a premature shot.
+  if (countdown && (action || (up && game.tug) || game.whole)) return
+  if (e.repeat || heldKeys.has(name)) return
+  heldKeys.add(name)
+  crewSteer(liveRun, name, true, e.shiftKey)
 })
-// Arrows or WASD steer, space jumps or fires.
-const heldKeys = new Set()
-function agentKeys(e, input, down) {
-  const name = e.key.toLowerCase()
-  const known = /^(?:[wasd]|arrow(?:up|down|left|right))$/.test(name)
-  if (name === ' ') {
-    if (down && !e.repeat) input.taps++
-    if (liveRun.game.hold) {
-      if (down) heldKeys.add(name)
-      else heldKeys.delete(name)
-      input.down = down || !!input.holders?.size
-    }
-  } else if (known && (liveRun.game.stick || liveRun.extra)) {
-    if (down) heldKeys.add(name)
-    else heldKeys.delete(name)
-    const on = (...keys) => +keys.some((k) => heldKeys.has(k))
-    const x = on('d', 'arrowright') - on('a', 'arrowleft')
-    const y = on('w', 'arrowup') - on('s', 'arrowdown')
-    const fromX = liveRun.game.stick === 'left' ? 74 : 180
-    if (liveRun.game.stick && input.stick?.id == null)
-      input.stick = x || y ? { fromX, fromY: 345, x, y } : null
-  } else return
-  e.preventDefault()
-}
 document.addEventListener('keyup', (e) => {
-  // A modal can open between keydown and keyup. Release the previous
-  // direction even when the game is no longer accepting new commands.
-  if (liveRun?.game.three && heldKeys.has(e.key.toLowerCase()))
-    agentKeys(e, liveRun.input, false)
-  if (liveRun?.game.tug && heldKeys.delete(e.key)) {
-    liveRun.input.pull =
-      +heldKeys.has('ArrowRight') - +heldKeys.has('ArrowLeft')
-  }
-  if (e.key === ' ' && !liveRun?.game.three) agentRelease({})
+  const name = movementKey(e)
+  if (!liveRun) return
+  if (heldKeys.delete(name)) crewSteer(liveRun, name, false)
+  else if (
+    name === ' ' &&
+    liveRun.extra &&
+    !liveRun.game.three &&
+    liveRun.game.hold &&
+    liveRun.input.finger == null
+  )
+    liveRun.input.down = false
 })
 
-window.addEventListener('blur', () => heldKeys.clear())
+// Losing focus, opening a menu or pausing must never leave a movement or
+// a charged punch latched. A cancelled drag isn't a deliberate release.
+function resetCrewInput() {
+  heldKeys.clear()
+  if (!liveRun) return
+  const { input, players, focus, game } = liveRun
+  if (game.three) agentLift({ type: 'blur' }, input)
+  if (game.cupKeys && players[focus]) players[focus].charge = 0
+  liveRun.input = { taps: 0, down: false, x: null, y: null, dx: 0, dy: 0 }
+}
+window.addEventListener('blur', resetCrewInput)

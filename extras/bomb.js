@@ -191,6 +191,7 @@ arcade.push({
   name: 'Hot Potato',
   how: 'Type a word with the bomb’s letters to throw it at the next player. Three booms and you’re out.',
   button: 'TYPE a word, hit THROW',
+  pc: 'Type a word · Enter to throw',
   desk: true,
   wide: true,
   stand: true,

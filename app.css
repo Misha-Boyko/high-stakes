@@ -1599,6 +1599,10 @@ dialog > .bar + .stack {
     }
   }
 }
+.title .drinkLabel {
+  color: var(--signal);
+  white-space: nowrap;
+}
 #roundPrompt b {
   display: block;
   font-size: 18px;

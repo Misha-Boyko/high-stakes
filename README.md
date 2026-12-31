@@ -9,7 +9,7 @@ Seven browser party games for up to seven people. Host a room, share the QR code
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Roulette       | 2–7     | Make one move per turn. Reveal a chamber for 3 seconds publicly or privately, rotate, or spend 4 points on a secret swap. A swap hides every mark. Only the player who made it is named. |
-| Majority Loses | 3–7 | Pick the minority. Anyone in the majority sees an optional sip prompt. |
+| Follow the Leader | 2–7 | Guess the leader’s secret choice. The crown moves to the next player each round. |
 | Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
@@ -18,7 +18,7 @@ Seven browser party games for up to seven people. Host a room, share the QR code
 
 ## Round results
 
-Optional drink prompts appear briefly at the top of the affected phone after a reveal. The TV only shows public results. A shared phone identifies the player or side. There is no persistent score or drink tally across matches.
+All seven games support optional drink prompts. The affected player sees a bubble after the reveal and a reminder in the header until play resumes. Any drink works. The TV only shows public results. A shared phone identifies the player or side. There is no persistent score or drink tally across matches.
 
 Roulette keeps the action budget for the current round. Minigames playlists with a classic game award one flag per win and none on a tie. A playlist made entirely from Eric’s pack uses team averages and a double-points final round when playing multiple games. Hosts can start another round or return to the lobby from the menu.
 
@@ -28,8 +28,9 @@ The lobby and invitation show everyone who has joined. A crown marks the party l
 
 - Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the seven places and can leave the queue. Private two-player links still have two seats.
 - The party leader can open the game menu and choose **Pause game** in any active round. **Resume game** restores the remaining time for everyone.
+- Anyone can open **Game menu → Feed Zach**, even during a round. If you’re waiting to join, tap **Feed Zach** directly. Pick a snack to return. The rest of the room keeps playing.
 - Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.
-- The turn log shows up to 100 public events on the side. Tap **Log** to open it on a phone. Private peeks hide the chamber and result. Majority Loses logs only vote totals and questions. Race results show team progress. Individual times stay private.
+- The turn log shows up to 100 public events on the side. Tap **Log** to open it on a phone. Private peeks hide the chamber and result. Follow the Leader reveals the choice and who matched it after guesses close. Race results show team progress. Individual times stay private.
 
 ## Run locally
 
@@ -48,6 +49,8 @@ Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 
 
 [Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). The picker groups games by type. Choose a classic and tap **Classic 5** for a match with two bot teammates against three opponents. Choose a game from Eric’s pack to try **Mix six**. **Play now** starts just the selected game.
 
+On a computer, use WASD or the arrows to steer. Space triggers the action in movement games. In Bar Brawl, hold Space and release to throw a heavy punch. Use Shift with a direction in Knockout for a softer shot. The puzzle and word games show their own mouse and keyboard controls.
+
 - [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Drag the arrow farther out for a stronger hit or back toward your bumper for a softer one. You can lift and adjust it until everyone launches together at zero. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
 - [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts and wider crates, stay down under red beams and drag to pull. Each 18-second race has 20 obstacles. The final six come in a fast burst. Tripping tugs the whole chain back.
 - [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
@@ -63,15 +66,15 @@ The host can stick with **Classic five**, choose individual games in order, shuf
 - **Precision** includes Copy Cat, Split the Steak, Split the Pitcher, Shape Up, Plug the Hole, Pizza Night and Just the Tip.
 - **Team action** includes Rooftop Run, Shootout, Wingsuit, Mech Fight, Bouncer Blitz and Grapple Swing. Bouncer Blitz is Eric’s crowd fight. The rooftop ring-out game is still called Bar Brawl.
 
-The host can switch off the optional sip prompts and collectible mugs. Live matches with collectibles let players give sips on the results screen. Solo practice uses bots and turns off those prompts.
+The host can switch off the optional sip prompts and collectible mugs. Live matches with collectibles let players give sips on the results screen. Solo practice shows the same round prompts against bots and skips gifting.
 
-[Try Loose Lips solo](http://127.0.0.1:5173/?play=solo&game=lips). One player per crew can see the colors on the board and gives a one-word clue and a number. The others vote for matching words. A majority locks a choice immediately. A wrong guess ends the turn, and the bomb loses the board. The public display keeps the secret colors hidden.
+[Try Loose Lips solo](http://127.0.0.1:5173/?play=solo&game=lips). One player per crew can see the colors on the board and gives a one-word clue and a number. The others vote for matching words. A majority locks a choice immediately. A wrong guess ends the turn, and the bomb loses the board. The public display keeps the secret colors hidden. The host can turn on **Bomb replaces sips with 1 shot**. It replaces that team’s sip prompts for the board.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 
-When the host enables shot prompts for Same Brain, the affected phone shows a short animated glass. To substitute a supplied silent clip, use a compact GIF at `media/shot.gif` before building. Reduced-motion mode keeps a static glass. The room display never shows the reaction.
+When the host enables shot prompts for Same Brain or Loose Lips, the affected phone shows a short animated glass. To substitute a supplied silent clip, use a compact GIF at `media/shot.gif` before building. Reduced-motion mode keeps a static glass. The room display never shows the reaction.
 
-[Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10 rounds and 30 seconds per vote. Only a split with a minority triggers a sip prompt for the majority. Ties, unanimous votes and missed votes give no prompt.
+[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). The host chooses 5, 10 or 15 rounds and can pick the first leader. The leader has unlimited time to choose. The others get 30 seconds by default, starting when the leader locks in. Wrong guesses get a one-sip prompt. The leader gets one too if nobody matches.
 
 The development server listens on the local machine. It keeps rooms and messages in memory, so a restart clears them. For separate phones, deploy the server over HTTPS.
 
@@ -88,9 +91,9 @@ The tests exercise game rules, multiplayer sessions, private messages, voting de
 
 ## Customize a game
 
-- The Humor setting picks Clean, Mixed or Dirty prompts for Same Brain and Majority Loses.
+- The Humor setting picks Clean, Mixed or Dirty prompts for Same Brain and Follow the Leader.
 - Adult prompts live in `questions-spicy` and `cues-spicy`, in the same formats as the clean files. Imposter uses its own category selection.
-- Edit `questions` and `questions-spicy` for Majority Loses. Separate the two choices with `|`.
+- Edit `questions` and `questions-spicy` for Follow the Leader. Separate the two choices with `|`.
 - Edit `cues` for Same Brain. Each line is a phrase with `_` for the blank, then `|` and five likely answers for solo practice guests. Adult cues go in `cues-spicy`.
 - Edit `words.json` for Imposter categories and words.
 

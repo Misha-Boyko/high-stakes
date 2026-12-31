@@ -28,6 +28,7 @@ arcade.push({
   name: 'Mech Fight',
   how: 'You all work one robot. Punch GREEN. Dodge RED.',
   button: 'DRAG where the arrow points',
+  pc: 'Press WASD in the direction of the arrow',
   did: 'moves nailed',
   roast: 'was the limp arm of the robot.',
   three: true,

@@ -219,7 +219,8 @@ function agentSettleJob(r) {
     r.crewDrinks && winner >= 0
       ? agentCrew(r, 1 - winner).filter((i) => results[i] != null)
       : []
-  r.history.push({ k: r.k, gains, winner })
+  const sips = r.p.map((_, i) => +r.sippers.includes(i))
+  r.history.push({ k: r.k, gains, winner, sips })
   recordTurn(
     r,
     null,
@@ -329,8 +330,12 @@ function agentView(r, i, s) {
   s.locked = r.phase === 'brief' ? Object.keys(r.acts).map(Number) : []
   s.total = s.locked.length
   if (i < 0) return
+  // Practice skips the gifting screen. Keep the same result until the
+  // following round starts, without creating another prompt.
   s.jobSips =
-    r.phase === 'results' ? r.history.at(-1).sips[i] : +r.sippers.includes(i)
+    r.phase === 'play'
+      ? 0
+      : (r.history.at(-1)?.sips?.[i] ?? +r.sippers.includes(i))
   s.mine = r.acts[i] == null ? null : true
 }
 // Live movement. Each phone writes a short trail of its own to its own row and

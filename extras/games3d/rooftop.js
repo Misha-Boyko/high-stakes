@@ -73,6 +73,7 @@ arcade.push({
   name: 'Rooftop Run',
   how: 'Race over the roofs. Jump on the glow.',
   button: 'LEFT runs · RIGHT jumps',
+  pc: 'WASD run · Space jumps',
   did: '% done without a rescue',
   roast: 'went down on every single roof.',
   three: true,

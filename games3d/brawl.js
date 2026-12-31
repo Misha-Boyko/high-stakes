@@ -54,6 +54,8 @@ arcade[20] = {
   name: 'Bar Brawl',
   how: 'Knock rivals off the roof. Tap to jab. Hold Punch, then release for a heavy hit. No respawns.',
   button: 'Left thumb steers · Hold Punch',
+  desktopGoal: 'Knock the other team off the roof. No respawns.',
+  pc: 'WASD move · Tap Space to jab · Hold for heavy',
   charge: brawlCharge,
   did: 'hits landed',
   roast: 'mostly fought the air.',

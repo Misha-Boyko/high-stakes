@@ -83,9 +83,11 @@ const arcade = {
     name: 'Balance the Safe',
     how: 'Lean against the wind. Keep the safe in the green.',
     button: 'DRAG to lean together',
+    pc: 'A/D or drag to lean',
     did: '% leaning right',
     roast: 'swung the wrong way.',
     late: true,
+    leanKeys: true,
     make(random, secs) {
       const list = []
       let way = random() < 0.5 ? -1 : 1
@@ -201,9 +203,13 @@ const arcade = {
     name: 'Night Guard',
     how: 'Hold on green. Lift on yellow. Get caught and everyone slides back.',
     button: 'HOLD on green. Lift on yellow',
+    desktopGoal:
+      'Move on green. If you get caught, your whole team slides back.',
+    pc: 'Hold W or Space on green · Release on yellow',
     did: '% of the way',
     roast: 'got caught creeping.',
     linked: true,
+    creep: true,
     make(random, secs) {
       const list = []
       let open = 0
@@ -332,6 +338,8 @@ const arcade = {
     name: 'Chain Run',
     how: 'Tap over orange. Stay low under red. Drag sideways to pull the team.',
     button: 'Tap to jump · Drag to pull',
+    desktopGoal: 'Jump orange obstacles. Stay low under red beams.',
+    pc: 'A/D pull · W or Space jumps',
     linked: true,
     tug: true,
     did: 'cleared',
@@ -669,6 +677,7 @@ function arcadeStep(run, to) {
       game.step(p, run, tickRate, { taps: 0, x: null, ...moves })
     }
     input.taps = input.dx = input.dy = input.flick = 0
+    input.keyAim = null
     arcadeRecord(run)
     // Tethers and opposing teams feed back into the next local tick. Keep
     // physics in order even when the screen skips a few frames.
@@ -1064,11 +1073,12 @@ function arcadeMeters(pen, run, clock) {
   const cue = c.note && run.s - c.noteAt < 0.65 ? c.note : ''
   arcadeText(
     pen,
-    cue || run.game.button,
+    cue || (run.desktop ? run.game.pc : run.game.button),
     180,
     159,
     19,
     !cue ? '#fff2d9' : c.clean ? '#95f388' : '#ff9175',
+    336,
   )
   if (left > 0 && left <= 5)
     arcadeText(pen, left + 's', 321, 128, 24, '#ff987f')

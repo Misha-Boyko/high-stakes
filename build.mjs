@@ -5,6 +5,7 @@ import {
   cpSync,
   mkdirSync,
 } from 'node:fs'
+import { hash } from 'node:crypto'
 import { packScript } from './extras/pack.mjs'
 const file = (p) => read(p, 'utf8')
 // Windows checkouts may use CRLF. A stray \r would end up inside the prompts.
@@ -20,6 +21,7 @@ page = page
       'zach.css',
       'roulette.css',
       'majority.css',
+      'follow.css',
       'brain.css',
       'wavelength.css',
       'agent.css',
@@ -38,6 +40,7 @@ page = page
       'chat.js',
       'party.js',
       'majority.js',
+      'follow.js',
       'brain.js',
       'wavelength.js',
       'arcade.js',
@@ -105,6 +108,8 @@ const words = JSON.parse(file('words.json'))
 page = page.replace("'__CATEGORY_LIST__'", () =>
   JSON.stringify(Object.keys(words)),
 )
+const clientVersion = hash('sha256', page, 'hex').slice(0, 12)
+page = page.replace('__CLIENT_VERSION__', clientVersion)
 const challenges = lines('challenges')
 const spicyChallenges = lines('challenges-spicy')
 const qs = [
@@ -135,6 +140,8 @@ write(
     JSON.stringify(file('lexicon').replaceAll('\r\n', '\n')) +
     ',lexiconLicense=' +
     JSON.stringify(file('lexicon-license')) +
+    ',clientVersion=' +
+    JSON.stringify(clientVersion) +
     ',page=' +
     JSON.stringify(page) +
     ',words=' +

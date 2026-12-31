@@ -318,6 +318,134 @@ const realNow = Date.now
 const p = phone('?play=solo&game=minigames')
 try {
   const { w, $, wait, tap, at } = p
+  function desktop(run, k) {
+    assert(run.game.pc, run.game.name)
+    const key = (key, type = 'keydown', props = {}) => {
+      const event = new w.KeyboardEvent(type, {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...props,
+      })
+      w.document.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const up = (keyName) => key(keyName, 'keyup')
+    const press = (keyName) =>
+      assert(key(keyName), run.game.name + ' missed ' + keyName)
+    const input = run.input
+    assert(!key('w', 'keydown', { ctrlKey: true }))
+    const dialog = w.document.createElement('dialog')
+    dialog.className = 'zachScene'
+    dialog.open = true
+    w.document.body.append(dialog)
+    assert(!key('d'))
+    dialog.remove()
+    if (k === 16) {
+      press('d')
+      assert.equal(input.pull, 1)
+      press('w')
+      key('w', 'keydown', { repeat: true })
+      assert.equal(input.taps, 1)
+      up('d')
+      assert.equal(input.pull, 0)
+    } else if (k === 12) {
+      press('a')
+      assert.equal(input.x, 0)
+      up('a')
+      assert.equal(input.x, null)
+      press('ArrowRight')
+      assert.equal(input.x, 360)
+    } else if ([15, 35, 39].includes(k)) {
+      press(' ')
+      assert(input.down)
+      up(' ')
+      assert(!input.down)
+      if (k === 15) press('w')
+    } else if (k === 22) {
+      press('d')
+      press('w')
+      assert(Math.abs(input.keyAim[0] - Math.SQRT1_2) < 0.001)
+      assert(Math.abs(input.keyAim[1] + Math.SQRT1_2) < 0.001)
+      up('d')
+      up('w')
+      assert(key('ArrowLeft', 'keydown', { shiftKey: true }))
+      assert.equal(input.keyAim[0], -0.5)
+    } else if (run.game.keys) {
+      for (const letter of 'wasd') press(letter)
+      press('Enter')
+      assert.equal(input.typed, 'WASD>')
+    } else if (k === 31) {
+      press('a')
+      assert.equal(input.cursor.x, -1)
+      up('a')
+      assert.equal(input.cursor, null)
+      press(' ')
+      assert.equal(input.taps, 1)
+    } else if (k === 49) {
+      press('a')
+      press('ArrowRight')
+      assert(w.eval('heldKeys.has("arrowright")'))
+      press(' ')
+      assert(input.down)
+      up(' ')
+      assert(!input.down)
+    } else if (run.game.stick) {
+      press('w')
+      press('d')
+      assert.equal(input.stick.x, 1)
+      assert.equal(input.stick.y, 1)
+      up('w')
+      up('d')
+      assert.equal(input.stick, null)
+      if ([27, 30, 34, 46, 47].includes(k)) {
+        press(' ')
+        assert.equal(input.taps, 1)
+        if (k === 27) assert(input.down)
+      }
+    } else if ([37, 41].includes(k)) {
+      press(k === 37 ? 'q' : '1')
+      assert.equal(input.presses.length, 1)
+    } else {
+      assert([38, 40, 42, 43].includes(k))
+      const canvas = $('.arena')
+      canvas.getBoundingClientRect = () => ({
+        width: 360,
+        height: 420,
+        left: 0,
+        top: 0,
+      })
+      const mouse = (type, x, y) =>
+        canvas.dispatchEvent(
+          new w.PointerEvent(type, {
+            bubbles: true,
+            pointerId: 3,
+            clientX: x,
+            clientY: y,
+            pointerType: 'mouse',
+          }),
+        )
+      mouse('pointerdown', 100, 100)
+      assert(input.down)
+      mouse('pointermove', 160, 145)
+      mouse('pointerup', 220, 220)
+      assert(!input.down)
+      assert.equal(input.from[0], 100)
+      assert.equal(input.x, 220)
+    }
+    w.dispatchEvent(new w.Event('blur'))
+    assert.equal(w.eval('heldKeys.size'), 0)
+    assert(!run.input.down && !run.input.stick)
+  }
+  function checkSips() {
+    assert(w.eval('r.crewDrinks'))
+    assert.equal(w.eval('r.jobSips'), w.eval('r.history.at(-1).sips[0]'))
+    assert.equal(
+      !!$('.raceGlasses'),
+      w.eval('r.history.at(-1).sips.some(Boolean)'),
+    )
+    assert.equal(!!$('.drinkLabel'), !!w.eval('r.jobSips'))
+  }
   await wait()
   assert($('.rushPicker'))
   const options = () =>
@@ -413,6 +541,7 @@ try {
     const start = run.startAt
     Date.now = () => start + 100
     at(start + 100)
+    desktop(run, active[j])
     const canvas = $('.arena')
     canvas.getBoundingClientRect = () => ({
       left: 0,
@@ -480,7 +609,7 @@ try {
     w.agentFinishRun()
     await wait()
     assert.equal(w.eval('r.history.length'), j + 1)
-    assert.equal(w.eval('r.jobSips'), 0)
+    checkSips()
   }
   assert(w.eval('r.end'))
   assert($('.crewFinish'))
@@ -512,6 +641,8 @@ try {
     assert.equal(run.k, k - 30)
     assert.equal(run.secs, w.eval('r.secs'))
     assert($('.raceStage .arena'))
+    at(run.startAt + 100)
+    desktop(run, k)
     w.agentTick()
     assert.equal(w.document.querySelectorAll('.liveRanks li').length, 6)
     for (let t = 0; t < run.secs + 3 && !run.over; t += 0.1)
@@ -524,6 +655,7 @@ try {
     assert(w.eval('r.end'), run.game.name)
     assert.equal(w.eval('r.history[0].results.length'), 6)
     assert($('.crewFinish .raceLadder'))
+    checkSips()
   }
   console.log(
     'All 20 new games launched from the picker, played against bots and settled in the worker.',

@@ -129,6 +129,7 @@ function agentRules(options) {
     <label class="bar rule">Play first<select id="crewPick"><option value="-1">Shuffle</option>${allPicks.map((k) => `<option value="${k}" ${k === options.crewPick ? 'selected' : ''}>${agentJobs[k].name}</option>`).join('')}</select></label>
     <label class="bar rule">Play in pick order<input id="crewOrder" type="checkbox" onchange="crewOptions()" ${options.crewOrder ? 'checked' : ''}></label>
     <label class="bar rule">Optional sip prompts<input id="crewDrinks" type="checkbox" onchange="crewOptions()" ${options.crewDrinks === false ? '' : 'checked'}></label>
+    <small id="crewDrinkHint"></small>
     <label class="bar rule">Collect and give sips<input id="crewBeers" type="checkbox" ${options.crewBeers === false ? '' : 'checked'}></label>`
 }
 function crewPreset(mode) {
@@ -160,6 +161,12 @@ function crewOptions(box) {
   $('#crewCatalog').hidden = mix
   $('#crewMixInfo').hidden = !mix
   $('#crewOrder').closest('label').hidden = mix || picks.length <= 1
+  const hint = $('#crewDrinkHint')
+  hint.hidden = !$('#crewDrinks').checked
+  hint.textContent =
+    mix || picks.some(isExtra)
+      ? 'Losing team · 1 sip each. Last place in a new game · 1 extra. Double-points finales double the prompts.'
+      : 'Losing team · 1 sip each. Nobody drinks on a tie.'
   $('#crewBeers').closest('label').hidden =
     !$('#crewDrinks').checked || (!mix && !picks.some(isExtra))
   if (!picks.includes(+first.value) || $('#crewOrder').checked || mix)
@@ -188,6 +195,12 @@ function leaveCrew() {
   exitRoom()
   crewPicker(crewSlugs[k])
 }
+function crewInstructions(k) {
+  const game = crewGame(k)
+  if (agentThumbs() || display) return game.how
+  const goal = game.desktopGoal ?? game.how
+  return `${goal}<span class="crewKeys">${game.pc}</span>`
+}
 function crewPicker(slug) {
   if (r || !soloTest) return
   const choices = crewCatalog.flatMap(([, ids]) => ids).filter(crewSupports)
@@ -215,7 +228,7 @@ function crewPicker(slug) {
   <select aria-label="Choose a game" onchange="crewPicker(crewSlugs[this.value])">${crewChoices(k, choices)}</select>
   ${iconBtn('Next game', icon('M9 5l7 7-7 7'), next(1))}</div>
   <div class="crewMedia">${crewPreview(k)}</div>
-  <p class="rushGoal">${available ? agentJobs[k].rule : 'This game needs WebGL 2. Pick any enabled game.'}</p>
+  <p class="rushGoal">${available ? crewInstructions(k) : 'This game needs WebGL 2. Pick any enabled game.'}</p>
   <div class="rushPlay">${primary('Play now', `crewPractice(${k})`, !available)}${isExtra(k) ? btn('Mix six', 'crewPractice(-2)') : btn('Classic ' + classicCount, 'crewPractice(-1)')}</div>
   </section>`
   liveAnimate()
@@ -230,12 +243,27 @@ function crewPractice(k) {
     settings: {
       crewPick: k,
       crewMix: k === -2,
-      crewDrinks: false,
+      crewDrinks: true,
+      crewBeers: false,
     },
   })
 }
 function crewBar(clock) {
   return `<div class="agentBar">${crews.map((name, t) => `<b class="crew-${t}">${crewPin(t)}${name}${r.team[r.me] === t ? ' (you)' : ''} ${r.crewRounds > 1 ? '· ' + r.wins[t] : ''}</b>`).join('')}${clock ? '<span hidden class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span>' : ''}</div>`
+}
+function crewSips() {
+  const sips = r.history.at(-1)?.sips
+  if (!r.crewDrinks || !sips?.some(Boolean)) return ''
+  const rows = [...new Set(sips)]
+    .filter(Boolean)
+    .sort((a, b) => b - a)
+    .map((n) => {
+      const people = sips.flatMap((v, i) => (v === n ? [agentName(i)] : []))
+      return `<span>${people.join(', ')} · ${n} ${n === 1 ? 'sip' : 'sips'}${people.length > 1 ? ' each' : ''}</span>`
+    })
+  if (r.phase === 'brief')
+    return `<div class="raceGlasses briefSips">${rows.join('')}</div>`
+  return `<div class="raceGlasses">${rows.join('')}</div><small>${r.practice ? 'Practice · ' : ''}Optional · Any drink</small>`
 }
 function crewResult() {
   const prev = r.history.at(-1)
@@ -257,7 +285,7 @@ function agent() {
     const winner = r.result.winner
     const title = winner < 0 ? 'Dead heat' : crews[winner] + ' win!'
     return `<div class="crewFinish"><h3 class="crew-${winner}">${winner < 0 ? '' : crewPin(winner)}${title}</h3>${crewBar(false)}
-    ${r.byPoints ? raceLadder(r.points) : ''}
+    ${crewSips()}${r.byPoints ? raceLadder(r.points) : ''}
     <div class="raceResults">${r.history
       .map(
         (row) =>
@@ -270,9 +298,10 @@ function agent() {
     const fallback = !crewSupports(k)
     return (
       crewResult() +
+      (!isExtra(r.history.at(-1)?.k) || r.practice ? crewSips() : '') +
       crewBar(r.voteDeadline != null) +
       `<div class="crewBrief"><h3>${job.name}</h3><div class="crewMedia">${crewPreview(k)}</div>
-    <p class="rushGoal">${job.rule}</p>${isExtra(k) ? `<small>${r.byPoints && r.crewRounds > 1 && r.job === r.crewRounds - 1 ? 'Double points · ' : ''}${crewGame(k).stand ? 'Three lives · Last one standing' : 'Beat their average'}${r.beersOn ? ' · Collect 🍺 to give sips' : ''}</small>` : ''}${r.flatOnly ? '<small>2D games for this room</small>' : ''}
+    <p class="rushGoal">${crewInstructions(k)}</p>${isExtra(k) ? `<small>${r.byPoints && r.crewRounds > 1 && r.job === r.crewRounds - 1 ? 'Double points · ' : ''}${crewGame(k).stand ? 'Three lives · Last one standing' : 'Beat their average'}${r.beersOn ? ' · Collect 🍺 to give sips' : ''}</small>` : ''}${r.flatOnly ? '<small>2D games for this room</small>' : ''}
     ${r.practice ? '' : `<div class="crewLineup">${crews.map((_, t) => `<span class="crew-${t}">${crewOf(t).map(agentName).join(' · ')}</span>`).join('')}</div><small class="agentWait"></small>`}
     ${display ? '' : primary(ready ? 'Ready ✓' : r.practice ? 'Start round' : 'Ready', 'agentSend(true)', ready || fallback)}</div>`
     )
@@ -281,16 +310,14 @@ function agent() {
     return '<h3>3D unavailable on this screen</h3><p>Waiting for the next round.</p>'
   agentStart()
   if (isExtra(k)) {
-    const rule = liveRun.thumbs
-      ? crewGame(k).button
-      : (crewGame(k).pc ?? crewGame(k).button)
+    const rule = liveRun.desktop ? crewGame(k).pc : crewGame(k).button
     return `<div class="raceStage"><div class="raceHUD"><h3>${job.name}</h3><span class="agentClock" hidden><b></b><span><i></i></span></span></div>
     <div class="tug"><i></i></div>
     <div class="raceTrack">${crewCanvas(k)}</div>
     <aside class="miniRanks"><h4>Standings</h4><div class="liveRanks"></div></aside>
     <p>${r.mine != null ? 'Waiting for the other crew…' : rule}</p></div>`
   }
-  return `<div class="rushLive${needs3D(k) ? ' play3d' : ''}"><h3>${job.name}</h3>${crewCanvas(k)}<p>${r.mine != null ? 'Waiting for the other crew…' : job.rule}</p></div>`
+  return `<div class="rushLive${needs3D(k) ? ' play3d' : ''}"><h3>${job.name}</h3>${crewCanvas(k)}<p>${r.mine != null ? 'Waiting for the other crew…' : liveRun.desktop ? crewGame(k).pc : job.rule}</p></div>`
 }
 
 function raceLadder(points, live = false) {
@@ -321,11 +348,10 @@ function refreshLadder() {
   }
 }
 function crewRewards() {
-  const row = r.history.at(-1),
-    left = r.bank[r.me]
+  const left = r.bank[r.me]
   const give =
     !display && left
       ? `<div class="raceGifts"><strong>Give ${left} ${left === 1 ? 'sip' : 'sips'}</strong><div class="row">${r.names.map((name, i) => (i === r.me ? '' : btn(esc(name), `agentSend({give:${i},left:${left}})`, 'quiet'))).join('')}</div></div>`
       : ''
-  return `${crewBar(true)}${crewResult()}${give}<div class="raceGlasses">${row.sips.map((n, i) => (n ? `<span>${agentName(i)} · ${n} ${n === 1 ? 'sip' : 'sips'}</span>` : '')).join('')}</div><small>Optional · Any drink</small>${raceLadder(r.points)}${!display && r.me === 0 ? primary('Continue', 'agentSend({continue:true})') : ''}`
+  return `${crewBar(true)}${crewResult()}${give}${crewSips()}${raceLadder(r.points)}${!display && r.me === 0 ? primary('Continue', 'agentSend({continue:true})') : ''}`
 }

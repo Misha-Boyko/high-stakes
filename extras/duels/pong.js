@@ -286,7 +286,7 @@ arcade.push({
   name: 'Beer Pong',
   how: 'Sink balls in enemy cups. Your three cups are your lives, so slide them out of the way.',
   button: 'PULL BACK, let go · dodge',
-  pc: 'DRAG BACK to throw · A/D dodge',
+  pc: 'A/D dodge · Drag to throw or aim with ← → and hold Space',
   roast: 'drank the whole table.',
   stand: true,
   duel: true,
@@ -294,6 +294,7 @@ arcade.push({
   unit: 100,
   // A narrow lens makes the far cups bigger.
   aim: true,
+  cupKeys: true,
   hold: true,
   sky: '#1c1230',
   reach: 60,

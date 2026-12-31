@@ -37,6 +37,7 @@ function waitingRoom() {
     <h3 role="status">You’re in next round</h3>
     <p>${r.over ? 'Game over. You’ll join when the next game starts.' : r.end ? 'Round finished. Waiting for ' + esc(r.names[0]) + ' to start the next one.' : 'Keep this open. You’ll join automatically.'}</p>
     ${partyStrip()}
+    ${btn('Feed Zach', 'showZach()', 'feedZach')}
     ${btn('Leave room', "send('leaveQueue')", 'leaveQueue')}
   </section>`
 }
@@ -218,16 +219,24 @@ function editRules(g, task = 'save') {
       `<label class="bar rule">Give Imposters a category hint<input id="hint" type="checkbox" ${options.hint === false ? '' : 'checked'}></label>
    <details class="categories"><summary>Categories <b id="poolSize"></b></summary><div class="row">${btn('All', "filterPool('all')", 'quiet') + btn('Clear', "filterPool('none')", 'quiet') + btn('Shuffle', "filterPool('one')", 'quiet')}</div><div class="categoryGrid">
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`
-  } else if (g === 1) {
+  } else if (g === 6) {
     content =
-      '<small>Pick the minority. Anyone in the majority gets an optional sip prompt.</small>' +
+      '<small>Guess what the leader picked. The crown moves to the next player every round.</small>' +
+      (task === 'play'
+        ? `<label class="bar rule">First leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
+        : '') +
       optionRow(
         'Rounds',
-        'voteRounds',
-        [5, 10, 15, 20],
-        options.voteRounds ?? 10,
+        'followRounds',
+        [5, 10, 15],
+        options.followRounds ?? 5,
       ) +
-      `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
+      optionRow(
+        'Seconds to guess',
+        'followSeconds',
+        [10, 15, 30, 60],
+        options.followSeconds ?? 30,
+      ) +
       spiceRow(options.spice)
   } else if (g === 8) {
     content = lipsRules(options)
@@ -253,6 +262,8 @@ function editRules(g, task = 'save') {
       ) +
       `<label class="bar rule">Secret contracts<input id="contracts" type="checkbox" ${options.contracts ? 'checked' : ''}></label><small>Your contract succeeds if your target gets hit.</small>`
   }
+  if ([0, 3, 6].includes(g))
+    content += `<small>${drinkRules[g]} · Optional</small>`
   const action =
     task === 'save' ? 'Save rules' : g === 0 ? 'Deal cards' : 'Start game'
   const tip =
