@@ -304,6 +304,9 @@ function agentDrag(e, input) {
     const far = Math.max(34, Math.hypot(x, y))
     stick.x = x / far
     stick.y = y / far
+    // The stick follows a thumb that drifts, so turning back is always quick.
+    stick.fromX = at.x - stick.x * 34
+    stick.fromY = at.y + stick.y * 34
   } else if (aimer?.id === e.pointerId) {
     input.look = null
     input.dx += at.x - aimer.x
