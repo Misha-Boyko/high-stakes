@@ -339,7 +339,7 @@ function agentView(r, i, s) {
   s.mine = r.acts[i] == null ? null : true
 }
 // Live movement. Each phone writes a short trail of its own to its own row and
-// reads everybody else's, so seven phones never fight over the room's row.
+// reads everybody else's, so eight phones never fight over the room's row.
 // A trail is a list of [ms, x, y, state, count, hits, z].
 const liveCode = (code, i) => code + '~' + i
 function liveTrail(x, extra) {

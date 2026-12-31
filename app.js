@@ -214,7 +214,7 @@ function friends(game = -1) {
   panel(
     names[game] || 'Play with friends',
     (game >= 0
-      ? `<small>${modes[game]} · ${minPartySize(game)}–7 players</small><small>${drinkRules[game]} · Optional</small>`
+      ? `<small>${modes[game]} · ${minPartySize(game)}–${maxPlayers} players</small><small>${drinkRules[game]} · Optional</small>`
       : '') +
       primary('Host a room', 'entry(false)') +
       btn('Join with a code', 'entry(true)') +

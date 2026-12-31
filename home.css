@@ -566,7 +566,7 @@ header:has(.homeShortcut) .icon:last-child {
   align-items: center;
   gap: 6px;
   padding: 2px 3px;
-  flex: 1 0 14.28%;
+  flex: 1 0 12.5%;
   max-width: 116px;
   background: transparent;
   line-height: 1.2;

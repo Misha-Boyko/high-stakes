@@ -15,8 +15,8 @@ let env = {
     batch: (b) => b.map((a) => a.run()),
   },
 }
-const seats = [0, 1, 2, 3, 4, 5, 6],
-  players = Array.from({ length: 8 }, () => crypto.randomUUID())
+const seats = [0, 1, 2, 3, 4, 5, 6, 7],
+  players = Array.from({ length: 9 }, () => crypto.randomUUID())
 let code,
   session,
   round,
@@ -55,7 +55,7 @@ async function all(fn) {
   return done
 }
 async function check() {
-  const tv = await play(7, 'tv')
+  const tv = await play(8, 'tv')
   for (let name of [
     'msg',
     'messages',
@@ -92,7 +92,9 @@ async function check() {
 }
 let s = await play(0, 'create')
 code = s.code
-for (let i = 1; i < 7; i++) await play(i, 'join')
+for (const i of seats.slice(1)) await play(i, 'join')
+assert.match((await play(8, 'join', { negativeTest: true })).error, /full/)
+assert.equal((await play(7, 'join')).me, 7)
 for (let g of [0, 6, 3, 4]) {
   if (g === 0) {
     assert((await play(1, 'rules', { imposters: 3, negativeTest: true })).error)
@@ -151,12 +153,21 @@ for (let g of [0, 6, 3, 4]) {
           .slice(1)
           .every((c) => !c.answers && c.answered == null && c.result == null),
       )
-      const words = ['moon', 'moon', 'sky', 'sky', 'sky', 'cloud', 'star']
+      const words = [
+        'moon',
+        'moon',
+        'sky',
+        'sky',
+        'sky',
+        'cloud',
+        'star',
+        'star',
+      ]
       for (const i of seats.slice(1)) await play(i, 'answer', words[i])
       const after = await check()
       assert.deepEqual(
         after.clients.map((c) => c.roundDrinks?.sips ?? 0),
-        [0, 0, 1, 1, 1, 1, 1],
+        [0, 0, 1, 1, 1, 1, 0, 0],
       )
       assert(after.clients.every((c) => c.end && c.answered === words[c.me]))
       await play(1, 'chat', { to: [0], body: 'Close one!', session })
@@ -183,7 +194,7 @@ for (let g of [0, 6, 3, 4]) {
       assert(
         clients.every((x) => x.me === i || x.private.every((z) => z === null)),
       )
-      while (!s.end && len < 40) {
+      while (!s.end && len < s.limit * s.credit.length) {
         i = s.turn
         turns[i]++
         let c = s.credit[i]
@@ -196,7 +207,7 @@ for (let g of [0, 6, 3, 4]) {
                 ? 'rotate'
                 : 'show'
         const targets =
-          a === 'swap' ? [i, (i + 2) % 7] : a === 'show' ? [i] : []
+          a === 'swap' ? [i, (i + 2) % seats.length] : a === 'show' ? [i] : []
         s = await play(i, a, targets)
         assert.equal(s.log.length, len + 1)
         len++
@@ -238,7 +249,7 @@ assert.equal(s.imposterLobby, true)
 assert(!('solo' in s))
 assert.equal(s.humans, 1)
 assert.equal(s.rules.passPlay, false)
-assert.equal(s.rules.players, 7)
+assert.equal(s.rules.players, 8)
 assert((await play(0, 'start', { g: 0, negativeTest: true })).error)
 for (const action of ['add', 'bot', 'solo', 'remove'])
   assert((await play(0, action, { negativeTest: true })).error)
@@ -260,7 +271,7 @@ assert.deepEqual(
 )
 assert.equal(cards.filter((t) => t.secret === 'Imposter').length, 1)
 assert.equal(cards.filter((t) => t.hint).length, 1)
-concealed(await play(7, 'tv'))
+concealed(await play(8, 'tv'))
 assert((await play(1, 'rules', { passPlay: true, negativeTest: true })).error)
 s = await play(0, 'rules', { passPlay: true, players: 6, imposters: 2 })
 assert.equal(s.passPlay, false)
@@ -405,7 +416,7 @@ for (const g of [0, 6, 3, 4]) {
   code = s.code
   session = s.session
   assert(s.practice && s.me === 0)
-  assert.equal(s.names.length, g === 2 ? 2 : 7)
+  assert.equal(s.names.length, g === 2 ? 2 : 8)
   for (const a of ['tv', 'join', 'poll', 'vote', 'spin', 'rotate'])
     assert((await play(1, a, { negativeTest: true })).error)
   for (const a of ['tv', 'join', 'lobby', 'chat'])
@@ -430,7 +441,7 @@ for (const g of [0, 6, 3, 4]) {
     if (g === 6) {
       assert.equal(s.total, +(s.guide !== 0))
       s = await play(0, 'vote', k % 2)
-      assert.equal(s.total, 7)
+      assert.equal(s.total, 8)
       assert(Array.isArray(s.result.losers))
       assert.equal(s.result.losers.includes(0), !!s.roundDrinks)
       assert(!('pick' in s.result) && !('matches' in s.result))
@@ -449,7 +460,7 @@ for (const g of [0, 6, 3, 4]) {
         const actor = s.turn,
           before = s.credit,
           index = s.log.length
-        assert(index < 42)
+        assert(index < s.limit * s.credit.length)
         s =
           actor === 0
             ? await play(0, 'show', [0], index)
@@ -469,12 +480,12 @@ for (const g of [0, 6, 3, 4]) {
         }
       }
       assert.equal(s.result.hits.length, 2)
-      assert.equal(s.result.contracts.length, 7)
+      assert.equal(s.result.contracts.length, 8)
     }
     if (g === 4) {
       assert(s.cue && !s.guesses)
       s = await play(0, 'answer', 'moon')
-      assert.equal(s.total, 7)
+      assert.equal(s.total, 8)
       assert.deepEqual(s.result.missed, [])
     }
     assert(s.end)
@@ -525,7 +536,7 @@ try {
     const paused = await play(0, 'pause')
     assert.equal(paused.pausedAt, roomTime)
     roomTime += 92000
-    assert.equal((await play(7, 'tv')).pausedAt, paused.pausedAt)
+    assert.equal((await play(8, 'tv')).pausedAt, paused.pausedAt)
     assert((await play(1, 'resume', { negativeTest: true })).error)
     assert.equal(
       (await play(0, 'resume', paused.pausedAt - 1)).pausedAt,
@@ -611,7 +622,7 @@ for (const game of [0, 6, 3, 4, 5]) {
   }
   if (game === 3) {
     live = await play(0, 'peek', [1])
-    const pub = await play(7, 'tv')
+    const pub = await play(8, 'tv')
     assert.deepEqual(pub.activity, [
       { round: 1, name: 'P0', text: 'Private peek · −2 pts' },
     ])
@@ -657,27 +668,27 @@ for (const game of [0, 6, 3, 4, 5]) {
   assert(!lobby.activity)
 }
 {
-  const room = await makeLiveRoom(6, 3)
+  const room = await makeLiveRoom(7, 3)
   const [a, b] = await Promise.all(
-    [6, 7].map((j) => play(j, 'join', { negativeTest: true })),
+    [7, 8].map((j) => play(j, 'join', { negativeTest: true })),
   )
   assert.equal([a, b].filter((s) => s.waiting).length, 1)
   assert.match(a.error ?? b.error, /full/)
-  const waiting = a.waiting ? 6 : 7
+  const waiting = a.waiting ? 7 : 8
   const roster = await play(0, 'poll')
   const denied = { negativeTest: true, id: roster.memberIds[1] }
   assert((await play(1, 'kick', denied)).error)
   assert((await play(0, 'kick', { ...denied, id: room.memberIds[0] })).error)
-  let state = await play(0, 'kick', { id: roster.memberIds[6] })
+  let state = await play(0, 'kick', { id: roster.memberIds[7] })
   assert.equal(state.g, 3)
   assert.deepEqual(state.names, room.names)
   assert.deepEqual(state.waitingNames, [])
   for (const action of ['join', 'poll', 'tv'])
     assert((await play(waiting, action, { negativeTest: true })).removed)
-  assert((await play(waiting === 6 ? 7 : 6, 'join')).waiting)
+  assert((await play(waiting === 7 ? 8 : 7, 'join')).waiting)
   state = await play(0, 'kick', { id: roster.memberIds[1] })
   assert.equal(state.g, -1)
-  assert.equal(state.names.length, 6)
+  assert.equal(state.names.length, 7)
   assert(!state.names.includes('P1'))
   assert(!state.removed)
   assert.equal(state.messages.length, 0)
@@ -686,6 +697,22 @@ for (const game of [0, 6, 3, 4, 5]) {
   assert.equal((await play(2, 'poll')).me, 1)
   assert((await play(1, 'join', { negativeTest: true })).removed)
   for (const key of players) assert(!JSON.stringify(state).includes(key))
+}
+// The last seat is reserved during the vote and active on the next question.
+{
+  const first = await makeLiveRoom(7, 6)
+  assert((await play(7, 'join')).waiting)
+  assert.match((await play(8, 'join', { negativeTest: true })).error, /full/)
+  await play(first.guide, 'vote', 0)
+  for (const i of seats.slice(0, 7))
+    if (i !== first.guide) await play(i, 'vote', 0)
+  const next = await play(0, 'next')
+  round = next.round
+  assert.equal(next.names.length, 8)
+  assert.equal((await play(7, 'poll')).me, 7)
+  await play(next.guide, 'vote', 0)
+  for (const i of seats) if (i !== next.guide) await play(i, 'vote', 1)
+  assert((await play(7, 'poll')).end)
 }
 // A guest at the last vote participates in the replay.
 {
@@ -713,7 +740,7 @@ console.log(
 async function checkRound() {
   const last = await play(0, 'poll')
   assert(last.end && !last.tally && !last.score && !last.playDrinks)
-  const screen = await play(7, 'tv')
+  const screen = await play(8, 'tv')
   assert(!screen.roundDrinks && !screen.score && !screen.priorPrompts)
   return last
 }
@@ -814,7 +841,7 @@ patch({
 const revised = await checkRound()
 assert.deepEqual(revised.result, noMatch.result)
 assert.deepEqual(revised.activity, noMatch.activity)
-assert.equal((await play(7, 'tv')).activity.length, 1)
+assert.equal((await play(8, 'tv')).activity.length, 1)
 console.log('Host verdicts, hidden choices and scoreless round prompts passed')
 
 // Before the new questions shipped, this room had two cards left in each pack.

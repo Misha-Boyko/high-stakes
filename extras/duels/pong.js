@@ -99,8 +99,8 @@ function pongTend(run) {
     for (const c of run.crews)
       for (const { p } of c.members) {
         if (run.out(p)) continue
-        const side = rain.x[p.seat % 7] > 0 ? -1 : 1
-        const to = [rain.x[p.seat % 7], pongLip, pongRow(p)]
+        const side = rain.x[p.seat] > 0 ? -1 : 1
+        const to = [rain.x[p.seat], pongLip, pongRow(p)]
         const from = [side * 4.6, 0.6, to[2] + 0.6]
         const go = rain.at + 0.3
         pongAdd(run, {
@@ -302,7 +302,7 @@ arcade.push({
   make(random, secs) {
     const rain = []
     for (let at = secs * 0.54; at < secs - 2;) {
-      const x = Array.from({ length: 7 }, () => between(random, -1.7, 1.7))
+      const x = Array.from({ length: 8 }, () => between(random, -1.7, 1.7))
       rain.push({ at, x })
       at += 3.4 - 2.2 * clamp((at / secs - 0.54) / 0.4, 0, 1)
     }

@@ -537,6 +537,8 @@ assert.equal($('#passPlay').checked, false)
 assert($('#players').disabled)
 $('#passPlay').click()
 assert.equal($('#players').disabled, false)
+assert.equal($('#players').value, '8')
+assert.equal($('#imposters').options.length, 7)
 assert.equal($('#imposters').value, '1')
 assert.equal($('#hint').checked, true)
 $('#imposters').value = '2'
@@ -550,6 +552,7 @@ assert.equal($('.imposterLobby .primary').textContent, 'Deal cards')
 $('.imposterLobby .primary').click()
 await wait()
 assert.equal(w.eval('r.count'), 2)
+assert.equal(w.eval('r.names.length'), 8)
 assert.equal(w.eval('r.code'), room)
 assert.equal(w.eval('r.passPlay'), true)
 
@@ -598,7 +601,7 @@ for (let round = 1; round <= 5; round++) {
 console.log('Pass and play privately dealt five rounds')
 w.close()
 
-// Seven independent documents, localStorage identities and UI event loops
+// Eight independent documents, localStorage identities and UI event loops
 // share only the Worker and room database. Poll via the normal app timer.
 async function testImposterPhones() {
   const host = makePhone('?play=imposter')
@@ -615,7 +618,7 @@ async function testImposterPhones() {
     const code = host.w.eval('r.code')
     assert.match(code, /^[A-Z2-9]{5}$/)
     assert.equal(host.w.eval('r.rules.passPlay'), false)
-    for (let i = 1; i < 7; i++) {
+    for (let i = 1; i < 8; i++) {
       const guest = makePhone('?join=' + code)
       phones.push(guest)
       assert(!guest.$('#code'))
@@ -627,7 +630,8 @@ async function testImposterPhones() {
       assert.equal(guest.$('.imposterLobby .primary'), null)
     }
     await poll(host)
-    assert.equal(host.$('.joinedPlayers').children.length, 7)
+    assert.equal(host.$('.joinedPlayers').children.length, 8)
+    assert.equal(host.$('.partyCount b').textContent, '8/8')
     assert.equal(host.$('.imposterLobby .primary').textContent, 'Deal cards')
     for (let round = 1; round <= 5; round++) {
       host
@@ -640,7 +644,7 @@ async function testImposterPhones() {
         assert.equal(state.g, 0)
         assert.equal(state.code, code)
         assert.equal(state.me, i)
-        assert.equal(state.humans, 7)
+        assert.equal(state.humans, 8)
         assert.equal(state.round, round)
         assert.equal(state.passPlay, false)
         assert.equal(state.result, null)
@@ -676,7 +680,7 @@ async function testImposterPhones() {
       }
     }
     console.log(
-      'Seven phone windows hosted, joined, privately checked and revealed five Imposter deals with one Imposter each.',
+      'Eight phone windows hosted, joined, privately checked and revealed five Imposter deals with one Imposter each.',
     )
   } finally {
     for (const phone of phones) phone.w.close()
@@ -762,9 +766,10 @@ async function testPracticeLauncher() {
             $('.tuner output').textContent,
             String(w.eval('r.result.target')),
           )
-          assert.equal(w.document.querySelectorAll('.spotResults li').length, 6)
+          assert.equal(w.document.querySelectorAll('.spotResults li').length, 7)
           assert.equal($('.lockSpot'), null)
         } else {
+          assert.equal(w.document.querySelectorAll('.cylinder .seat').length, 8)
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))
             await tap('.moveStart + .row .move-rotate')
@@ -776,7 +781,7 @@ async function testPracticeLauncher() {
               assert.equal($('.seat.current').dataset.index, String(seat))
               assert($('.turn').textContent.includes(w.eval('r.names[r.turn]')))
               const length = w.eval('r.log.length')
-              assert(length < 42)
+              assert(length < w.eval('r.limit * r.credit.length'))
               w.tick()
               assert.equal(w.eval('pending'), 0)
               w.eval('lastPoll -= 1000')
@@ -840,7 +845,7 @@ async function testPartyControls() {
     await click(leader, '.inviteParty')
     const guest = await join('Taylor')
     await sync(leader)
-    assert.equal(leader.$('#inviteRoster .partyCount b').textContent, '2/7')
+    assert.equal(leader.$('#inviteRoster .partyCount b').textContent, '2/8')
     assert(leader.$('#inviteRoster .leaderCrown'))
     for (const [phone, name] of [
       [leader, 'Misha'],
@@ -877,14 +882,14 @@ async function testPartyControls() {
     await click(leader, '#inviteRoster .managePlayers')
     const spare = await join('Max <test>')
     await sync(leader)
-    assert.equal(leader.$('#partyCount').textContent, '3/7')
+    assert.equal(leader.$('#partyCount').textContent, '3/8')
     assert(!leader.$('#playerRows test'))
     await click(leader, '#playerRows .memberRow:last-child .kick')
     await click(leader, '.kickActions button')
-    assert.equal(leader.$('#partyCount').textContent, '3/7')
+    assert.equal(leader.$('#partyCount').textContent, '3/8')
     await click(leader, '#playerRows .memberRow:last-child .kick')
     await click(leader, '.confirmKick')
-    assert.equal(leader.$('.partyCount b').textContent, '2/7')
+    assert.equal(leader.$('.partyCount b').textContent, '2/8')
     assert.equal(await spare.w.send('poll'), false)
     assert(spare.$('.home'))
     assert.match(spare.$('#modal').textContent, /removed you/)

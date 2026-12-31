@@ -4,17 +4,17 @@
 
 # High Steaks
 
-Seven browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play.
+Seven browser party games for up to eight people. Host a room, share the QR code or invite link, and use your phones to play.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Roulette       | 2–7     | Make one move per turn. Reveal a chamber for 3 seconds publicly or privately, rotate, or spend 4 points on a secret swap. A swap hides every mark. Only the player who made it is named. |
-| Follow the Leader | 2–7 | Guess the leader’s secret choice. The crown moves to the next player each round. |
-| Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
-| Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
-| Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Minigames | 4–7 | Choose from 25 games, play the five classics, or try a six-game mix. Everyone plays on a team. |
-| Loose Lips | 2–7 | Clue givers guide their crew to five words. Two or three players race the house. Larger groups play each other. |
+| Roulette       | 2–8     | Make one move per turn. Reveal a chamber for 3 seconds publicly or privately, rotate, or spend 4 points on a secret swap. A swap hides every mark. Only the player who made it is named. |
+| Follow the Leader | 2–8 | Guess the leader’s secret choice. The crown moves to the next player each round. |
+| Imposter | 3–8 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
+| Same Brain     | 2–8     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
+| Wavelength     | 2–8     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
+| Minigames | 4–8 | Choose from 25 games, play the five classics, or try a six-game mix. Everyone plays on a team. |
+| Loose Lips | 2–8 | Clue givers guide their crew to five words. Two or three players race the house. Larger groups play each other. |
 
 ## Round results
 
@@ -26,7 +26,7 @@ Roulette keeps the action budget for the current round. Minigames playlists with
 
 The lobby and invitation show everyone who has joined. A crown marks the party leader and a gold ring highlights your name. Tap **Manage** in the lobby or **Players** in the game menu for the full list. A phone that stops checking in shows as **Away** and keeps its seat.
 
-- Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the seven places and can leave the queue. Private two-player links still have two seats.
+- Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the eight places and can leave the queue. Private two-player links still have two seats.
 - The party leader can open the game menu and choose **Pause game** in any active round. **Resume game** restores the remaining time for everyone.
 - Anyone can open **Game menu → Feed Zach**, even during a round. If you’re waiting to join, tap **Feed Zach** directly. Pick a snack to return. The rest of the room keeps playing.
 - Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.

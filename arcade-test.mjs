@@ -208,9 +208,10 @@ assert(!center.players[0].ready && center.players[0].z === 0)
 // strike that only fires on release. Neither can target an ally.
 const bout = (sides = team) =>
   arcadeRun({ k: 20, secs: seconds[20], seed: 721, team: sides, me: 0 })
-const punch = (chargeTime) => {
-  const fight = bout()
-  const [a, b] = fight.crews.map((c) => c.members[0])
+const punch = (chargeTime, lastSeat = false) => {
+  const fight = lastSeat ? bout([0, 1, 0, 1, 0, 1, 0, 1]) : bout()
+  const a = fight.crews[0].members[0]
+  const b = fight.crews[1].members.at(lastSeat ? -1 : 0)
   const hero = a.p,
     foe = b.p,
     mate = fight.crews[0].members[1].p
@@ -231,7 +232,7 @@ const punch = (chargeTime) => {
     taps: chargeTime ? 0 : 1,
   })
   assert.equal(hero.n, 1)
-  assert.equal(hero.mask & 7, foe.seat + 1)
+  assert.equal(hero.mask & 15, foe.seat + 1)
   assert.equal(fight.game.charge(hero, fight), 0)
   Object.assign(a.at, { x: hero.x, z: hero.z, mask: hero.mask, n: hero.n })
   Object.assign(b.at, { x: foe.x, z: foe.z })
@@ -246,6 +247,8 @@ const jab = punch(0)
 assert(jab > 0)
 assert.equal(punch(0.15), jab)
 assert(punch(0.8) > 2 * jab)
+assert.equal(punch(0, true), jab)
+assert.equal(punch(0.8, true), punch(0.8))
 // At the edge even a jab can send a rival out. A fallen player cannot
 // return, hit someone, be targeted again or count toward survivors.
 {
@@ -274,8 +277,8 @@ assert(punch(0.8) > 2 * jab)
 for (const trade of [false, true]) {
   const fight = bout([0, 1])
   const [a, b] = fight.crews.map((c) => c.members[0])
-  Object.assign(a.at, { x: 0, z: -1.15, n: 1, mask: 8 | (b.p.seat + 1) })
-  Object.assign(b.at, { x: 0, z: 1.15, n: +trade, mask: 8 | (a.p.seat + 1) })
+  Object.assign(a.at, { x: 0, z: -1.15, n: 1, mask: 16 | (b.p.seat + 1) })
+  Object.assign(b.at, { x: 0, z: 1.15, n: +trade, mask: 16 | (a.p.seat + 1) })
   fight.game.resolve(fight)
   assert.equal(fight.finishedAt, 0)
   arcadeStep(fight, 0.5)
@@ -314,8 +317,8 @@ for (const k of Object.keys(arcade).map(Number)) {
       k,
       seed,
       secs,
-      skills: Array(7).fill(1),
-      team: [0, 1, 0, 1, 0, 1, 0],
+      skills: Array(8).fill(1),
+      team: [0, 1, 0, 1, 0, 1, 0, 1],
     }),
   )
   const row = {

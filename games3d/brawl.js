@@ -124,8 +124,8 @@ arcade[20] = {
     p.readyAt = run.t + (heavy ? 0.86 : rival ? 0.53 : 0.68) * brawlPace(p, run)
     p.n++
     if (!p.me) p.planHeavy = p.random() < 0.44
-    // The low three bits hold seat 1–7. The next bit marks a heavy strike.
-    p.mask = (rival ? rival.seat + 1 : 0) | (heavy ? 8 : 0)
+    // Zero means miss. Four bits hold seats 1–8, separate from the heavy flag.
+    p.mask = (rival ? rival.seat + 1 : 0) | (heavy ? 16 : 0)
     p.swungAt = run.t
     p.heavy = heavy
     const here = brawlPosition(p, run)
@@ -182,9 +182,9 @@ arcade[20] = {
         if (at.n <= m.swing) continue
         m.swing = at.n
         if (p.fall) continue
-        const heavy = !!(at.mask & 8)
+        const heavy = !!(at.mask & 16)
         const target = run.crews[1 - c.team].members.find(
-          (other) => !other.p.fall && other.p.seat + 1 === (at.mask & 7),
+          (other) => !other.p.fall && other.p.seat + 1 === (at.mask & 15),
         )
         if (p.ghost) {
           p.swungAt = s

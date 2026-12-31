@@ -83,8 +83,8 @@ for (const [k, game] of arcade.entries()) {
       k,
       seed,
       secs,
-      skills: Array(7).fill(1),
-      team: [0, 1, 0, 1, 0, 1, 0],
+      skills: Array(8).fill(1),
+      team: [0, 1, 0, 1, 0, 1, 0, 1],
     }),
   )
   const row = {

@@ -16,7 +16,7 @@ const env = {
     batch: (b) => b.map((a) => a.run()),
   },
 }
-const keys = Array.from({ length: 7 }, () => crypto.randomUUID())
+const keys = Array.from({ length: 8 }, () => crypto.randomUUID())
 let code
 async function raw(a, x, i = 0) {
   const res = await worker.fetch(
@@ -134,12 +134,18 @@ await open(5, { crewPick: 27, crewList: [27] })
 await act({ no3d: true }, 2)
 assert.equal(load().crewRounds, 1)
 assert(flat.includes(load().k))
-for (const count of [4, 5, 6, 7]) {
+for (const count of [4, 5, 6, 7, 8]) {
   const s = await open(count, { crewPick: 22, crewList: active })
   assert.equal(new Set(load().lineup).size, 5)
   assert.equal(s.team.length, count)
   assert(Math.abs(s.team.filter(Boolean).length - count / 2) <= 0.5)
   await ready()
+  if (count === 8) {
+    const step = load().step
+    const trail = [[30, 4, 2, 0, 0, 0, 0]]
+    await raw('live', { trail, step }, 7)
+    assert.deepEqual((await raw('live', { step }, 0)).live[7], trail)
+  }
   await act({ crew: 1 }, 0)
   assert.equal(load().acts[0], undefined)
   patch({ voteDeadline: Date.now() + 31000 })
@@ -193,7 +199,7 @@ for (const i of seats())
   assert.equal((await play('poll', null, i)).jobSips, live.team[i])
 assert.equal((await play('next')).names.length, 6)
 console.log(
-  'Teams of 4–7, timeouts, 2D fallback, movement, late players and results passed',
+  'Teams of 4–8, timeouts, 2D fallback, movement, late players and results passed',
 )
 // The new games share IDs and timing with the picker. The server accepts
 // per-seat results only for this pack, never a teammate's forged result.

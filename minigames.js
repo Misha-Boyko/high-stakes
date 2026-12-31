@@ -1,3 +1,6 @@
+// Shared by the room worker and the browser, including the lobby.
+const maxPlayers = 8
+
 // Stable room IDs keep existing links, replays and rooms working.
 const partyPicks = [22, 16, 12, 15, 27]
 const extraSeconds = [

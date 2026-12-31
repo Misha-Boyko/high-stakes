@@ -29,8 +29,10 @@ const dodgeMulti = (run, t) => {
 }
 const dodgeLost = (p) => (p.n >> 13) & 3
 const dodgeCharged = (p) => (p.n >> 15) & 1
-const dodgeBy = (p) => (p.n >> 17) & 7
-const dodgeCatches = (p) => (p.n >> 20) & 15
+// Seats 0–7 are players. The machine needs its own hit source.
+const dodgeMachine = 8
+const dodgeBy = (p) => (p.n >> 17) & 15
+const dodgeCatches = (p) => (p.n >> 21) & 15
 const dodgeRivals = (p, run) =>
   run.crews[1 - p.team].members.map((m) => m.p).filter((q) => !run.out(q))
 function dodgePack(p) {
@@ -41,8 +43,8 @@ function dodgePack(p) {
     (lost << 13) |
     (+p.fire << 15) |
     (+fire << 16) |
-    ((p.by & 7) << 17) |
-    (Math.min(15, p.catches) << 20)
+    ((p.by & 15) << 17) |
+    (Math.min(15, p.catches) << 21)
   p.mask = cs ? x | (z << 10) | (turn << 20) : 0
 }
 // Turn a record back into the balls that are (about to be) in the air.
@@ -213,7 +215,7 @@ arcade.push({
     p.wind = p.ready = p.safe = p.tapAt = p.lookAt = p.thumbAt = -9
     p.toss = { cs: 0, x: 0, z: 0, turn: 0, fire: false }
     p.fire = false
-    p.by = 7
+    p.by = dodgeMachine
     p.catches = 0
     p.goX = p.x
     p.goZ = p.z
@@ -277,7 +279,7 @@ arcade.push({
     for (const l of run.crews[p.team].lobs) {
       if (l.gone || t < l.at || t > l.at + 0.1 || t < p.safe) continue
       if (Math.hypot(p.x - l.x, p.z - l.z) < dodgeLobSize)
-        this.smack(p, run, l, 7)
+        this.smack(p, run, l, dodgeMachine)
     }
     dodgePack(p)
   },

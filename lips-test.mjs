@@ -19,7 +19,7 @@ const env = {
 // Every wait in the game is skipped.
 let now = Date.now()
 Date.now = () => now
-const keys = Array.from({ length: 7 }, () => crypto.randomUUID())
+const keys = Array.from({ length: 8 }, () => crypto.randomUUID())
 let code
 async function raw(a, x, i = 0) {
   const current = code ? load() : {}
@@ -104,6 +104,17 @@ async function tap(t, cell) {
   }
 }
 
+// With eight players, each crew gets a clue giver and three voters.
+await open(8)
+for (const t of [0, 1]) {
+  assert.equal(crew(t).length, 3)
+  await say(t, t ? 'zebra' : 'giraffe', 1)
+  const cell = hidden(t)[0]
+  await vote(crew(t)[0], cell)
+  assert.equal(load().opened[cell], null)
+  await vote(crew(t)[1], cell)
+  assert.equal(load().opened[cell], t)
+}
 // A fresh board, and who may see its colors.
 let s = await open(7)
 let r = load()

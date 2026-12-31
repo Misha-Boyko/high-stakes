@@ -15,7 +15,7 @@ const env = {
     }),
   },
 }
-const keys = Array.from({ length: 7 }, () => crypto.randomUUID())
+const keys = Array.from({ length: 8 }, () => crypto.randomUUID())
 let code
 async function request(a, x, i = 0, extra = {}) {
   const response = await worker.fetch(
@@ -52,7 +52,7 @@ const inRange = (n) => Number.isInteger(n) && n >= 0 && n <= 100
 
 // Only the speaker sees the target. Polling, duplicate taps and the TV
 // must never disclose another player's locked guess.
-let s = await room(7)
+let s = await room(8)
 assert.equal(s.turn, 0)
 assert(inRange(s.target))
 assert.equal(s.scale.length, 2)
@@ -73,7 +73,7 @@ assert.equal((await play('guess', 20)).total, 0)
 assert.equal((await play('reveal')).end, false)
 for (const invalid of [null, -1, 101, 2.5, '42', false, [34], {}])
   assert.equal((await play('guess', invalid, 1)).guess, null)
-const guesses = [0, 2, 3, 4, 10, 26].map((d) => offset(s.target, d))
+const guesses = [0, 2, 3, 4, 10, 26, 35].map((d) => offset(s.target, d))
 await play('guess', guesses[0], 1)
 assert.equal((await play('guess', s.target, 1)).guess, guesses[0])
 assert.equal((await play('poll', null, 1)).guess, guesses[0])
@@ -86,7 +86,7 @@ for (const screen of [await play('poll', null, 2), await play('tv')]) {
 assert((await request('reveal', null, 1)).error)
 assert.equal((await play('next')).round, 1)
 
-// Race the remaining phones and verify all six cutoff values.
+// Race the remaining phones and verify all seven guesses.
 await Promise.all(guesses.slice(1).map((n, j) => play('guess', n, j + 2)))
 const result = await play('tv')
 assert(result.end)
@@ -123,7 +123,13 @@ assert(partial.end)
 assert.deepEqual(partial.result.matches, [2])
 assert.equal(partial.roundDrinks.sips, 1)
 assert(!(await play('poll', null, 1)).roundDrinks)
-assert.deepEqual(partial.result.guesses.slice(3), [null, null, null, null])
+assert.deepEqual(partial.result.guesses.slice(3), [
+  null,
+  null,
+  null,
+  null,
+  null,
+])
 
 // Two players can lock either endpoint.
 s = await room(2)
@@ -201,7 +207,7 @@ for (const _ of cards) {
   assert(clue.trim() && inRange(target))
   assert.equal(s.clue, clue)
   assert(s.clueLocked && s.voteDeadline > s.serverTime)
-  assert.equal(s.turn, 1 + ((s.round - 1) % 6))
+  assert.equal(s.turn, 1 + ((s.round - 1) % 7))
   assert.equal(s.total, 0)
   assert.equal(s.target, undefined)
   const end = await play('guess', target)
@@ -210,7 +216,7 @@ for (const _ of cards) {
   assert.equal(end.result.target, target)
   assert(end.result.matches.includes(0))
   assert.equal(end.result.guesses[s.turn], null)
-  assert.equal(end.result.guesses.filter(inRange).length, 6)
+  assert.equal(end.result.guesses.filter(inRange).length, 7)
   const next = await play('next')
   assert.notDeepEqual(next.scale, s.scale)
   s = next

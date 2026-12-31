@@ -320,8 +320,8 @@ const newMember = (name, key) => ({
   id: crypto.randomUUID(),
   seen: Date.now(),
 })
-function practiceSeats(owner, count = 7) {
-  const guests = ['Alex', 'Jake', 'Maya', 'David', 'Zoe', 'Sam', 'Max']
+function practiceSeats(owner, count = maxPlayers) {
+  const guests = ['Alex', 'Jake', 'Maya', 'David', 'Zoe', 'Sam', 'Max', 'Riley']
     .filter((name) => name.toLowerCase() !== owner.name.toLowerCase())
     .slice(0, count - 1)
   return [owner, ...guests.map((name) => ({ name }))]
@@ -360,9 +360,9 @@ function rulesFor(r, input = {}) {
   const v = { ...prior, ...input }
   const humans = connected(r).length
   const passPlay = v.passPlay === true
-  const fallback = humans >= 3 ? humans : 7
+  const fallback = humans >= 3 ? humans : maxPlayers
   const players = Number.isInteger(v.players)
-    ? Math.max(humans, 3, Math.min(7, v.players))
+    ? Math.max(humans, 3, Math.min(maxPlayers, v.players))
     : fallback
   const pool = categoryNames.filter(
     (c) => Array.isArray(v.categories) && v.categories.includes(c),
@@ -377,7 +377,7 @@ function rulesFor(r, input = {}) {
           1,
           Math.min(
             v.imposters,
-            (passPlay ? players : r.practice ? 7 : humans) - 1,
+            (passPlay ? players : r.practice ? maxPlayers : humans) - 1,
           ),
         )
       : 1,
@@ -421,7 +421,8 @@ function deal(r) {
   // The host can safely prepare different rules while this hand is in play.
   r.passPlay = r.rules.passPlay
   r.p = connected(r)
-  if (r.practice) r.p = practiceSeats(r.p[0], r.passPlay ? r.rules.players : 7)
+  if (r.practice)
+    r.p = practiceSeats(r.p[0], r.passPlay ? r.rules.players : maxPlayers)
   else if (r.passPlay) {
     while (r.p.length < r.rules.players) {
       let id = r.p.length + 1
@@ -1210,7 +1211,7 @@ export default {
         if (![0, 3, 4, 5, 6, 7, 8].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
-        r.p = practiceSeats(r.p[0], [7, 8].includes(x.g) ? 6 : 7)
+        r.p = practiceSeats(r.p[0], [7, 8].includes(x.g) ? 6 : maxPlayers)
         if (x.g === 7 && x.tour === true)
           r.tour = (x.flat ? phoneGames : partyPicks).length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
@@ -1415,8 +1416,8 @@ export default {
       if (a === 'leaveQueue') return fail('The next round already started.')
       if (a == 'join' && i < 0) {
         const people = roster(r)
-        if (people.length >= 7)
-          return fail('Room full. All seven places are taken.')
+        if (people.length >= maxPlayers)
+          return fail(`Room full. All ${maxPlayers} places are taken.`)
         if (people.some((t) => t.name.toLowerCase() == name.toLowerCase()))
           return fail('Pick a different nickname')
         if (r.g >= 0) {

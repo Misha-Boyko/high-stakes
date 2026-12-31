@@ -30,7 +30,8 @@ function imposterEntry() {
 const activeSize = () => r.humans ?? r.names.length
 const partyNames = () =>
   r.names.slice(0, activeSize()).concat(r.waitingNames ?? [])
-const partyCount = () => partyNames().length + '/' + (r.quickPair ? 2 : 7)
+const partyCount = () =>
+  partyNames().length + '/' + (r.quickPair ? 2 : maxPlayers)
 function waitingRoom() {
   return `<section class="waitingRoom">
     <div class="roleIcon">${art(r.g)}</div>
@@ -147,7 +148,7 @@ function imposterLobby() {
       leader
         ? `<small>${shared ? 'Pass your phone around for the private cards.' : ready ? 'Everyone gets a card on their own phone.' : 'You need at least 3 players to deal.'}</small>
         ${action}
-        <div class="row">${ready && !shared && r.humans < 7 ? btn('Invite', 'invite()') : ''}${btn('Party rules', 'editRules(0)')}</div>`
+        <div class="row">${ready && !shared && r.humans < maxPlayers ? btn('Invite', 'invite()') : ''}${btn('Party rules', 'editRules(0)')}</div>`
         : `<small>Waiting for ${esc(r.names[0])} to deal.</small>`
     }
   </section>`
@@ -164,7 +165,7 @@ function updateDealMode() {
     option.disabled = Number(option.value) < count
   if (Number(players.value) < count) players.value = count
   const shared = pass.checked
-  const n = shared ? Number(players.value) : r.practice ? 7 : count
+  const n = shared ? Number(players.value) : r.practice ? maxPlayers : count
   const max = Math.max(1, n - 1)
   const field = $('#imposters')
   for (const option of field.options) {
@@ -214,8 +215,18 @@ function editRules(g, task = 'save') {
     content =
       `<label class="bar rule passSetting">Pass &amp; Play<input id="passPlay" type="checkbox" role="switch" onchange="updateDealMode()" ${shared ? 'checked' : ''}></label>
       <small id="modeTip"></small>` +
-      optionRow('Players', 'players', range(3, 7), options.players ?? 7) +
-      optionRow('Imposters', 'imposters', range(1, 6), options.imposters ?? 1) +
+      optionRow(
+        'Players',
+        'players',
+        range(3, maxPlayers),
+        options.players ?? maxPlayers,
+      ) +
+      optionRow(
+        'Imposters',
+        'imposters',
+        range(1, maxPlayers - 1),
+        options.imposters ?? 1,
+      ) +
       `<label class="bar rule">Give Imposters a category hint<input id="hint" type="checkbox" ${options.hint === false ? '' : 'checked'}></label>
    <details class="categories"><summary>Categories <b id="poolSize"></b></summary><div class="row">${btn('All', "filterPool('all')", 'quiet') + btn('Clear', "filterPool('none')", 'quiet') + btn('Shuffle', "filterPool('one')", 'quiet')}</div><div class="categoryGrid">
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`

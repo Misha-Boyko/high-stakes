@@ -10,6 +10,7 @@ const sumoWind = 1,
   sumoWalk = 4.7,
   sumoEdges = [7.6, 6.5, 5.4, 4.4, 3.5, 2.7, 2, 1.4],
   sumoTimes = [0.2, 0.31, 0.42, 0.52, 0.62, 0.72, 0.82]
+const sumoKegSeat = 8 // Outside player seats 0–7.
 const sumoTurn = 512 / (Math.PI * 2)
 // How far the roof reaches at time t.
 const sumoEdge = (world, t) =>
@@ -42,7 +43,7 @@ function sumoSaid(p) {
     safe: (n >> 28) & 1,
     fromX: (mask & 1023) / 62 - 8.2,
     fromZ: ((mask >> 10) & 1023) / 62 - 8.2,
-    by: (mask >> 20) & 7,
+    by: (mask >> 20) & 15,
   }
 }
 // The charge somebody is busy with, or null. It stops at the edge of the roof.
@@ -155,7 +156,7 @@ arcade.push({
       kegs.push({
         key: 90000 + i,
         keg: true,
-        seat: 7,
+        seat: sumoKegSeat,
         team: -1,
         wind: 1.7,
         took: (from * 2) / 10,
@@ -178,7 +179,7 @@ arcade.push({
     p.fz = -Math.cos(turn)
     p.yaw = turn + Math.PI
     Object.assign(p, { vx: 0, vz: 0, vy: 0, kx: 0, kz: 0 })
-    Object.assign(p, { dents: 0, by: 7, bumpedAt: -9, safe: 0 })
+    Object.assign(p, { dents: 0, by: sumoKegSeat, bumpedAt: -9, safe: 0 })
     Object.assign(p, { go: null, fall: false, drop: false })
     Object.assign(p, { met: {}, saw: {}, kos: 0, wish: -9, lookAt: -9 })
     p.nextGo = 2.5 + p.random() * 2.5
@@ -211,7 +212,7 @@ arcade.push({
       p.x += p.vx * dt
       p.z += p.vz * dt
       if (p.y > -7) return
-      if (t - p.bumpedAt > 4) p.by = 7
+      if (t - p.bumpedAt > 4) p.by = sumoKegSeat
       loseLife(p, run)
       p.fall = false
       p.dents = 0
@@ -602,10 +603,10 @@ arcade.push({
     for (const q of run.players) {
       const lives = run.lives(q)
       if (lives < (q.livesWas ?? standLives) && c.team === (me?.team ?? 0)) {
-        const by = (q.mask >> 20) & 7
+        const by = (q.mask >> 20) & 15
         const text = run.players[by]
           ? `${name(by)} BUMPED ${name(q.seat)} OFF`
-          : t - (q.bumpedAt ?? 0) < 4 && by === 7
+          : t - (q.bumpedAt ?? 0) < 4 && by === sumoKegSeat
             ? `A KEG GOT ${name(q.seat)}`
             : `${name(q.seat)} FELL OFF`
         run.news = { text, at: t, team: run.players[by]?.team ?? q.team }

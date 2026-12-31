@@ -33,7 +33,7 @@ const warDucks = [
 // Glass, bottle, keg, and a bottle that was sent back.
 const warFlight = [7, 7.8, 8.6, 6.5]
 const warReload = [5.5, 7.5, 11]
-const warHouse = 7
+const warHouse = 8 // A block may come from any of eight seats or the bar.
 const warRamp = (run, t) => clamp(t / run.secs, 0, 1)
 // Three stopped in a row and the third goes straight back.
 const warStreak = 3
@@ -179,7 +179,7 @@ arcade.push({
     const back = p.parry % warStreak === 0
     good(p, 99)
     p.blocks++
-    p.n = (((p.blocks * 8 + shot.from) * 256 + (shot.count % 256)) * 2) | back
+    p.n = (((p.blocks * 16 + shot.from) * 256 + (shot.count % 256)) * 2) | back
     this.say(p, run, back ? 'RIGHT BACK AT YOU!' : 'BLOCKED', true)
     if (back) {
       p.queue.push({ kind: 3, to: shot.from })
@@ -312,7 +312,7 @@ arcade.push({
       }
       if (!p.ghost || at.n === p.told) continue
       p.told = at.n
-      const [from, number] = [(at.n >> 9) & 7, (at.n >> 1) & 255]
+      const [from, number] = [(at.n >> 9) & 15, (at.n >> 1) & 255]
       const shot = run.shots.find(
         (s) => s.to === p.seat && s.from === from && s.count % 256 === number,
       )
