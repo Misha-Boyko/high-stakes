@@ -15,7 +15,7 @@ const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
 const kit = new Function(
   quiet +
     source +
-    '\nreturn { arcade, arcadeRun, arcadeStep, arcadeCrew, arcadeOutcome, arcadeReceive }',
+    '\nreturn { arcade, arcadeRun, arcadeStep, arcadeCrew, arcadeOutcome, arcadeReceive, brawlLive }',
 )()
 const { arcade, arcadeRun, arcadeStep, arcadeCrew } = kit
 const server = readFileSync('agent.mjs', 'utf8')
@@ -234,6 +234,38 @@ const center = drive(15, { taps: 1, x: 180, y: 213 }, 7.95)
 assert(!center.players[0].car.out)
 arcadeStep(center, 8.15)
 assert(!center.players[0].ready && center.players[0].z === 0)
+// Bar Brawl shows one coordinated move at a time. Even a slow team
+// should never be asked to hit two big targets or rescue a mate at once.
+for (const count of [2, 3, 4]) {
+  const brawl = arcadeRun({
+    k: 20,
+    seed: 721,
+    secs: seconds[20],
+    team: Array.from({ length: count * 2 }, (_, i) => i % 2),
+  })
+  const c = brawl.crews[0]
+  const big = c.goons.filter((g) => g.kind === 'big')
+  assert.equal(brawl.game.demoSeconds, brawl.secs)
+  for (let frame = 0; frame < brawl.secs * 30; frame++) {
+    const t = frame / 30
+    const targets = kit
+      .brawlLive(c.members[0].p, brawl, t)
+      .filter(({ g }) => g.kind !== 'small')
+    const rescue = brawl.world.grabs.some(
+      ({ at }) => t > at - 0.55 && t < at + 2,
+    )
+    assert(targets.length + Number(rescue) <= 1, 'Two team cues at ' + t)
+  }
+  const g = big[0]
+  brawl.s = g.at + 1
+  for (const [i, m] of c.members.entries()) {
+    m.at.mask = 1 << g.i
+    brawl.game.crew(c, brawl)
+    assert.equal(c.sum, i === count - 1 ? g.worth : 0)
+  }
+  brawl.game.crew(c, brawl)
+  assert.equal(c.sum, g.worth)
+}
 const table = []
 for (const [k, game] of arcade.entries()) {
   if (only != null && k !== only) continue

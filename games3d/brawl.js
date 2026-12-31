@@ -1,31 +1,18 @@
 // Bar Brawl. A rooftop bar, a keg of beer and a lot of goons who want it.
 // Where a goon walks depends only on the seed and the clock, so every phone
 // sees him in the same place, right now. Bit i of a mask means "I have just
-// hit goon i". Small goons need one hit. Big ones need two people whose bits
-// are up together. The bouncer at the end needs a pile of hits.
+// hit goon i". Small goons need one hit. Each teammate tags the big ones once.
+// The bouncer at the end needs repeated hits.
 const brawlWide = 5.4,
   brawlDeep = 4.7,
   brawlKeg = 1
 const brawlKinds = {
   small: { size: 1, worth: 1, lit: 99, stay: 1.7, need: 1 },
-  big: { size: 1.75, worth: 4, lit: 3.4, stay: 3.2, need: 2 },
-  boss: { size: 2.5, worth: 8, lit: 0.6, stay: 9, need: 6 },
+  big: { size: 1.65, worth: 4, lit: 6, stay: 1.8 },
+  boss: { size: 2.2, worth: 8, lit: 0.6, stay: 9 },
 }
-const brawlWords = [
-  'POW!',
-  'BONK!',
-  'WALLOP!',
-  'SPLAT!',
-  'TO THE MOON!',
-  'OOF!',
-]
-// The second big one of a pair takes three, so a crew of three needs everybody.
 const brawlNeed = (g, size) =>
-  g.kind === 'boss'
-    ? Math.round(size * 2.5)
-    : g.kind === 'big' && g.j
-      ? 3
-      : g.need
+  g.kind === 'boss' ? Math.round(size * 2.5) : g.kind === 'big' ? size : g.need
 const brawlList = (run, size) => run.world.goons.filter((g) => g.j < size)
 // Where goon g is at time t, or null when he is not on the roof.
 function brawlSpot(g, t) {
@@ -64,32 +51,30 @@ function brawlLive(p, run, t = run.t) {
   const c = run.crews[p.team]
   const list = []
   for (const g of p.goons) {
-    if (c.down[g.i] || p.flung[g.i]) continue
+    if (
+      c.down[g.i] ||
+      p.flung[g.i] ||
+      (g.kind === 'big' && (p.mask >> g.i) & 1)
+    )
+      continue
     const at = brawlSpot(g, t)
     if (!at || at.y < -0.9 || at.phase === 'out') continue
     list.push({ g, at, far: Math.hypot(at.x - p.x, at.z - p.z) - g.size * 0.4 })
   }
   return list.sort((a, b) => a.far - b.far)
 }
-// Everything that is about to land on the floor, as rings and lanes.
-function brawlDangers(run, team, t, ahead) {
-  const c = run.crews[team]
-  return [...run.world.lanes, ...run.world.slams, ...c.drops].filter(
-    (d) => t > d.at - ahead && t < d.at + 0.05,
-  )
-}
 const brawlInside = (d, x, z, room = 0) =>
-  d.lane
-    ? Math.abs(z - d.z) < d.r + room
-    : Math.hypot(x - d.x, z - d.z) < d.r + room
+  Math.hypot(x - d.x, z - d.z) < d.r + room
 arcade.push({
   name: 'Bar Brawl',
-  how: 'Move on the left. Tap right to punch. Team up on big goons.',
+  how: 'Guard the beer. Punch the green target. Everyone hits the big guys.',
   button: 'LEFT moves · RIGHT punches',
   did: 'goons walloped',
   roast: 'mostly fought the air.',
   three: true,
+  demoSeconds: 24,
   stick: 'left',
+  thumb: 'MOVE',
   right: 'PUNCH',
   unit: 100,
   make(random, secs) {
@@ -108,53 +93,26 @@ arcade.push({
     const from = (share) => -2.3 + 4.6 * share
     const wave = (at, walk) => {
       const slip = random()
-      for (let j = 0; j < 4; j++)
-        add('small', at + j * 0.25, walk, from((slip + j * 0.381) % 1), j)
+      for (let j = 0; j < 3; j++)
+        add('small', at + j * 0.5, walk, from((slip + j * 0.381) % 1), j)
     }
-    // Most of the points are in the big ones, who need two of you. Crews of
-    // three or more get a second one each time.
-    const pair = (at, walk) => {
-      const side = random() < 0.5 ? 0.05 : 0.6
-      add('big', at, walk, from(side + random() * 0.3), 0)
-      add('big', at + 1.1, walk, from(0.65 - side + random() * 0.3), 2)
-    }
+    // Alternate a small wave and a single team target. Leave a break for
+    // one rescue so it never competes with a fresh team target.
+    const big = (at) => add('big', at, 2.65, from(0.15 + random() * 0.7), 0)
     wave(0.1, 2.6)
-    pair(2.6, 2.8)
-    wave(5.4, 2.6)
-    pair(7.6, 2.7)
-    wave(10, 2.4)
-    pair(11.6, 2.6)
-    wave(13.6, 2.3)
-    pair(14.4, 2.5)
-    const boss = secs - 6.8
+    big(2.7)
+    wave(5.1, 2.5)
+    big(9.6)
+    wave(12, 2.4)
+    big(13.8)
+    const boss = secs - 6
     add('boss', boss, 2, from(0.35 + random() * 0.3), 0)
     const him = brawlSpot(goons.at(-1), boss + 2.5)
-    const lane = (at, z) => ({
-      lane: true,
-      at,
-      z,
-      r: 0.95,
-      way: random() < 0.5 ? 1 : -1,
-    })
-    const z = random() < 0.5 ? 2.1 : -2.1
     return {
       goons,
       boss,
-      lanes: [lane(8.2, z), lane(14.9, z), lane(15.2, -z)],
-      slams: [{ slam: true, at: boss + 3.6, x: him.x, z: him.z, r: 2.7 }],
-      // Bottles are thrown at wherever people stand a moment before.
-      volleys: [4.9, 11.4, 16.9, secs - 1.6],
-      dark: [12.2, 15.6],
-      // Somebody gets jumped on. Only a mate can punch the goon off.
-      grabs: [6, 10.3, 16.4].map((at) => ({ at, pick: random() })),
-      signs: [
-        [0.3, 'SAVE THE BEER!'],
-        [3, 'BIG ONES! HIT TOGETHER!'],
-        [6.7, 'LOOSE BULL!'],
-        [12.2, 'LIGHTS OUT!'],
-        [13.6, 'TWO BULLS!'],
-        [boss, 'THE BOUNCER! EVERYONE!'],
-      ],
+      slam: { at: boss + 3.6, x: him.x, z: him.z, r: 2.7 },
+      grabs: [{ at: 7.8, pick: random() }],
     }
   },
   init(p, run) {
@@ -167,21 +125,12 @@ arcade.push({
     p.goons = brawlList(run, p.size)
     p.flung = {}
     p.lit = {}
-    p.saw = {}
-    p.cool = p.swing = p.wild = p.wobble = 0
-    p.wildAt = -9
-    p.hits = p.waste = 0
-    // Six waves, two big ones and two goes at the bouncer.
-    p.of = 14
+    p.cool = p.swing = p.wobble = p.hits = 0
+    // Three waves, three team hits and several swings at the bouncer.
+    p.of = 9
   },
   step(p, run, dt, input) {
     const c = run.crews[p.team]
-    // One big callout at a time, so the hud picks which of these to show.
-    const say = (text, bad) => {
-      p.call = { text, bad, at: run.t }
-      p.popAt = 9
-    }
-    const oops = (text) => say(text, true)
     const grab = brawlGrab(c, run.t)
     const held = grab?.who === p.seat
     if (held) p.state = 6
@@ -198,8 +147,10 @@ arcade.push({
     const grip = Math.min(1, (p.wobble || !free ? 3 : 13) * dt)
     p.vx += (mx * 5.6 - p.vx) * grip
     p.vz += (mz * 5.6 - p.vz) * grip
-    p.x = clamp(p.x + p.vx * dt, -brawlWide, brawlWide)
-    p.z = clamp(p.z + p.vz * dt, -brawlDeep, brawlDeep)
+    // Leave the front corners clear for the thumb controls.
+    p.z = clamp(p.z + p.vz * dt, -3.9, brawlDeep)
+    const edge = brawlWide + Math.min(0, p.z) * 0.25
+    p.x = clamp(p.x + p.vx * dt, -edge, edge)
     p.vy -= 24 * dt
     p.y = Math.max(0, p.y + p.vy * dt)
     if (!p.y) p.vy = 0
@@ -213,46 +164,26 @@ arcade.push({
         p.mask &= ~(1 << i)
         delete p.lit[i]
       }
-    // A mate swinging right next to you sends you staggering.
-    for (const q of run.players) {
-      if (q === p || q.team !== p.team) continue
-      const swings = q.state > 2 && q.state < 6
-      if (swings && !p.saw[q.seat] && free) {
-        const dx = p.x - q.x,
-          dz = p.z - q.z,
-          far = Math.hypot(dx, dz) || 1
-        const [goon] = brawlLive(q, run)
-        const facing =
-          !goon || goon.far > 2.4
-            ? 1
-            : ((goon.at.x - q.x) * dx + (goon.at.z - q.z) * dz) /
-              (far * Math.hypot(goon.at.x - q.x, goon.at.z - q.z) || 1)
-        if (far < 1.35 && facing > 0.75) {
-          p.vx += (dx / far) * 9
-          p.vz += (dz / far) * 9
-          p.wobble = 0.4
-          oops('OI! WATCH IT')
-          if (p.me) tone(210, 0.12, 0.05)
-        }
-      }
-      p.saw[q.seat] = swings
-    }
-    for (const d of brawlDangers(run, p.team, run.t, 0)) {
-      if (d.at <= run.t - dt || !brawlInside(d, p.x, p.z) || !free) continue
-      hurt(p, run, 0.85)
+    // Only the bouncer has an area attack, signalled by one expanding disc.
+    const slam = run.world.slam
+    if (
+      !c.felled &&
+      free &&
+      run.t >= slam.at &&
+      run.t - dt < slam.at &&
+      brawlInside(slam, p.x, p.z)
+    ) {
+      hurt(p, run, 0.7)
+      if (p.me) run.shake = 0
       p.swing = 0
-      p.vy = d.lane ? 8.5 : 6
-      if (d.lane) p.vx = d.way * 7
-      else {
-        const far = Math.hypot(p.x - d.x, p.z - d.z) || 1
-        p.vx = ((p.x - d.x) / far) * (d.slam ? 8 : 3)
-        p.vz = ((p.z - d.z) / far) * (d.slam ? 8 : 3)
-      }
-      oops(d.lane ? 'BULLDOZED!' : d.slam ? 'SQUASHED!' : 'BOTTLED!')
+      p.vy = 5
+      const far = Math.hypot(p.x - slam.x, p.z - slam.z) || 1
+      p.vx = ((p.x - slam.x) / far) * 6
+      p.vz = ((p.z - slam.z) / far) * 6
     }
     if (p.state === 1 || held) return
     p.cool -= dt
-    if (p.cool <= 0 && p.state > 2) p.state = 0
+    if (p.cool <= 0 && p.state === 3) p.state = 0
     if (input.taps && p.cool <= 0 && !p.swing) {
       p.swing = 0.3
       p.state = 3
@@ -274,12 +205,12 @@ arcade.push({
         p.vz = p.fz * 12
         p.swing = Math.max(p.swing, 0.02)
       } else {
-        p.swing = p.wild = 0
+        p.swing = 0
         p.saved = { ...p.saved, [grab.at]: true }
         p.hits++
-        p.did = Math.max(0, p.hits - p.waste)
+        p.did = p.hits
         good(p)
-        say('SAVED!')
+        p.popAt = 9
         // Stay in the pose long enough for every phone to see it.
         p.cool = 0.34
       }
@@ -296,49 +227,27 @@ arcade.push({
         p.vx = p.fx * 11
         p.vz = p.fz * 11
       } else {
-        this.land(p, run, c, near, say)
+        this.land(p, run, near)
         return
       }
     }
-    if (p.swing) return
-    // Nobody there. Hitting the keg spills it, and flailing makes you dizzy.
-    p.wild = run.t - p.wildAt < 1.6 ? p.wild + 1 : 1
-    p.wildAt = run.t
-    if (Math.hypot(p.x, p.z) < 2) {
-      p.state = 4
-      p.cool = 0.45
-      p.waste += 0.5
-      oops('YOU SPILT IT!')
-      if (p.me) tone(180, 0.25, 0.05)
-    } else {
-      p.state = 5
-      p.waste += 0.5
-      p.cool = 0.4
-      oops('MISSED')
-    }
-    p.did = Math.max(0, p.hits - p.waste)
-    if (p.wild > 1) {
-      hurt(p, run, 0.9)
-      p.wild = 0
-      p.vy = 4
-      oops('TOO DIZZY!')
-    }
+    // A miss costs a short recovery, with no extra stun or score change.
+    if (!p.swing) p.cool = 0.35
   },
-  // A punch that connects.
-  land(p, run, c, { g, at }, say) {
+  land(p, run, { g, at }) {
     p.swing = 0
-    p.wild = 0
     const again = (p.mask >> g.i) & 1
     const need = brawlNeed(g, p.size)
-    if (g.kind !== 'small') p.lit[g.i] = run.t + g.lit
-    if (again) p.mask |= 1 << g.i
-    else good(p, g.i)
+    if (!again) {
+      if (g.kind !== 'small') p.lit[g.i] = run.t + g.lit
+      good(p, g.i)
+    }
     // The bouncer takes several goes, so one go counts for less.
+    p.popAt = 9
     if (!again) p.hits += g.kind === 'boss' ? 0.6 : 1
-    p.did = Math.max(0, p.hits - p.waste)
+    p.did = p.hits
     if (p.me) {
       buzz(25)
-      run.shake = Math.max(run.shake, 0.45)
       tone(95, 0.12, 0.08)
     }
     const others = run.players.filter(
@@ -346,8 +255,6 @@ arcade.push({
     ).length
     if (g.kind === 'small' || (g.kind === 'big' && others + 1 >= need)) {
       p.flung[g.i] = { at: run.t, x: at.x, z: at.z, dx: p.fx, dz: p.fz }
-      p.popAt = 9
-      if (g.kind === 'big') say('TAG TEAM!')
       return
     }
     p.bonk = { i: g.i, at: run.t }
@@ -356,7 +263,6 @@ arcade.push({
     p.vz = -p.fz * (g.kind === 'boss' ? 9 : 5)
     p.vy = 4
     p.wobble = 0.25
-    say(g.kind === 'boss' ? 'BOING! AGAIN!' : 'NEEDS A MATE!')
   },
   guest(p, run) {
     const { t } = run
@@ -366,17 +272,14 @@ arcade.push({
         dz = z - p.z
       return { mx: clamp(dx * 1.4, -1, 1), mz: clamp(dz * 1.4, -1, 1) }
     }
-    const seen = brawlDangers(run, p.team, t, 1.05).find((d) =>
-      brawlInside(d, p.x, p.z, 0.45),
-    )
-    if (seen && guestNails(p, 200 + Math.round(seen.at * 3))) {
-      if (seen.lane)
-        return {
-          mz:
-            p.z > seen.z === seen.z > 0 || Math.abs(seen.z) > 9
-              ? Math.sign(p.z - seen.z)
-              : Math.sign(p.z - seen.z) || 1,
-        }
+    const seen = run.world.slam
+    if (
+      !c.felled &&
+      t > seen.at - 1.05 &&
+      t < seen.at &&
+      brawlInside(seen, p.x, p.z, 0.45) &&
+      guestNails(p, 200)
+    ) {
       const far = Math.hypot(p.x - seen.x, p.z - seen.z) || 1
       // Not into the railing.
       let dx = (p.x - seen.x) / far || 0.7,
@@ -406,7 +309,6 @@ arcade.push({
       if (at.y < -0.5) continue
       // Stand-ins need a moment to notice him, as people do.
       if (!p.me && t < g.at + 0.8 + (1 - clamp(p.skill, 0.7, 1)) * 3) continue
-      if (g.kind === 'big' && p.lit[g.i] > t + 0.4) continue
       const taken =
         g.kind === 'small' &&
         mates.some(
@@ -454,34 +356,16 @@ arcade.push({
     c.total = c.goons.reduce((sum, g) => sum + g.worth, 0)
     c.down = {}
     c.hits = {}
-    c.drops = []
-    c.volley = 0
     c.grabs = []
     c.total += run.world.grabs.length * 4
     c.lost = 0
-    c.spills = 0
-    for (const m of c.members) m.was = { mask: 0, state: 0 }
+    for (const m of c.members) m.was = 0
   },
   crew(c, run) {
     const { s } = run
-    const shout = (text, clean) => {
-      c.call = { text, bad: !clean, at: s }
-    }
-    const at = run.world.volleys[c.volley]
-    if (at != null && s > at - 1.9) {
-      c.volley++
-      // Once the bouncer has gone, everyone gets to watch him go.
-      if (!c.felled)
-        for (const m of c.members)
-          c.drops.push({ at, x: m.at.x, z: m.at.z, r: 1.05, i: m.p.idx })
-    }
     const jump = run.world.grabs[c.grabs.length]
     if (jump && s > jump.at - 1.9) {
-      // Never the same one twice running.
-      const n = c.members.length
-      const last = c.grabs.at(-1)?.i ?? -1
-      let i = Math.floor(jump.pick * n)
-      if (i === last) i = (i + 1) % n
+      const i = Math.floor(jump.pick * c.members.length)
       c.grabs.push({ at: jump.at, i, who: c.members[i].p.seat })
     }
     const grab = brawlGrab(c, s)
@@ -509,7 +393,7 @@ arcade.push({
     for (const g of c.goons) {
       if (c.down[g.i] || s < g.at) continue
       const lit = c.members.filter((m) => hitBit(m, g.i))
-      const fresh = lit.filter((m) => !((m.was.mask >> g.i) & 1))
+      const fresh = lit.filter((m) => !((m.was >> g.i) & 1))
       const hits = (c.hits[g.i] ??= [])
       if (g.kind === 'boss') hits.push(...fresh.map((m) => m.p.seat))
       else c.hits[g.i] = lit.map((m) => m.p.seat)
@@ -534,56 +418,30 @@ arcade.push({
             ? clamp((wait - 3) / 1.5, 0, 0.8)
             : clamp((wait - 0.1) / g.stay, 0, 0.8)
         c.sum += g.worth * (1 - late)
-        if (g.kind === 'boss') {
-          c.felled = true
-          shout('TIMBERRR!', true)
-        }
+        if (g.kind === 'boss') c.felled = true
       } else if (!spot || (g.kind === 'boss' && s >= run.secs - 0.02)) {
         c.down[g.i] = { at: s, gone: true }
         c.lost += g.worth
-        // Keep quiet once the bouncer fills the screen.
-        if (g.kind === 'boss') shout('HE TOOK THE BEER!', false)
-        else if (s < run.world.boss) shout('HE NICKED A PINT!', false)
       }
     }
-    for (const m of c.members) {
-      if (m.at.state === 4 && m.was.state !== 4) {
-        c.spills++
-        c.spillAt = s
-      }
-      m.was = { mask: m.at.mask, state: m.at.state }
-    }
+    for (const m of c.members) m.was = m.at.mask
   },
-  result: (c) => (100 * (c.sum - c.spills * 0.8)) / c.total,
-  view(p, run, t) {
-    // Close behind you, further back for the bouncer, and up to watch him fly.
-    const c = run.crews[p.team]
-    const ease = Math.min(1, 0.05 * run.beat60)
-    p.back =
-      (p.back ?? 0) + ((t > run.world.boss ? 1 : 0) - (p.back ?? 0)) * ease
-    p.up = (p.up ?? 0) + ((c.felled ? 1 : 0) - (p.up ?? 0)) * ease
-    const x = p.x * 0.72,
-      z = p.z * 0.72
-    return [
-      [x, 4.9 + p.back * 0.8, z - 5.5 - p.back * 1.4],
-      [x, 0.5 + p.up * 1.6, z + 0.5],
-    ]
-  },
+  result: (c) => (100 * c.sum) / c.total,
+  // Keep the bar fixed in the frame while players dash between targets.
+  view: () => [
+    [0, 11.25, -7.5],
+    [0, 0.3, -0.45],
+  ],
   far: () => [
     [0, 8.6, -8],
     [0, 0.1, -0.2],
   ],
   sky: '#2b2352',
-  reach: 95,
+  reach: 55,
   scene(run, team, t) {
     const c = run.crews[team]
     const me = run.players[run.focus]
-    const { dark, lanes, slams } = run.world
-    // The lights fail with two slow blinks.
-    const off =
-      t > dark[0] && t < dark[1] && !(t < dark[0] + 0.7 && t > dark[0] + 0.35)
-    this.reach = off ? 17.5 : 95
-    this.sky = off ? '#0d0a20' : '#2b2352'
+    const { slam } = run.world
     // A dozen towers round the back. Drawing a whole city would be wasteful.
     const towers = ['#46407a', '#54407a', '#39457d', '#5d3f6e']
     for (let i = 0; i < 13; i++) {
@@ -627,67 +485,35 @@ arcade.push({
           0.6,
         )
     }
-    // What is about to hurt, painted on the floor.
-    const blink = 0.55 + 0.45 * Math.sin(t * 15)
-    for (const lane of lanes) {
-      const left = lane.at - t
-      if (left > 1.5 || left < -0.5) continue
-      if (left > -0.05) {
-        box3([0, 0.02, lane.z], [w, 0.04, lane.r * 2], '#e5383b', blink)
-        for (let i = 0; i < 7; i++) {
-          const x = (((i * 1.8 + t * 5) % 12.6) - 6.3) * lane.way
-          for (const s of [-1, 1])
-            box3(
-              [x, 0.05, lane.z + s * 0.3],
-              [0.24, 0.05, 0.95],
-              '#ffffff',
-              1,
-              [-s * lane.way * 0.75, 0, 0],
-            )
-        }
-      }
-      if (left < 0.55) this.bull(lane, t, -lane.way * left * 17)
+    const left = slam.at - t
+    const braced = !c.felled && left > 0 && left < 1.4
+    if (braced) {
+      const size = slam.r * 2
+      const fill = size * clamp(1 - left / 1.4, 0.06, 1)
+      tube3([slam.x, 0.025, slam.z], [size, 0.05, size], '#e5383b', 0.8)
+      tube3([slam.x, 0.05, slam.z], [fill, 0.05, fill], '#ffb13d', 1)
     }
-    for (const ring of [...slams, ...c.drops]) {
-      const left = ring.at - t
-      if (left > 1.4 || left < -0.35) continue
-      const size = ring.r * 2
-      if (left > 0) {
-        tube3([ring.x, 0.025, ring.z], [size, 0.05, size], '#e5383b', blink)
-        const fill = size * clamp(1 - left / 1.4, 0.1, 1)
-        tube3([ring.x, 0.05, ring.z], [fill, 0.05, fill], '#ffb13d', 1)
-        if (!ring.slam)
-          tube3(
-            [ring.x + left * 3, 0.4 + left * 8, ring.z + left * 5],
-            [0.36, 0.95, 0.36],
-            '#59e08b',
-            0.8,
-            [0, t * 13, 0],
-          )
-      } else if (!ring.burst) {
-        ring.burst = true
-        burst3(
-          run,
-          [ring.x, 0.3, ring.z],
-          ['#59e08b', '#ffffff', '#ffb13d'],
-          14,
-        )
-        if (me && ring.slam) run.shake = 1
-      }
-    }
-    this.keg(run, c, t)
-    // The goon your fist would find next wears a ring.
+    this.keg(c)
+    // Highlight only the opponent a punch can actually reach.
+    const grab = brawlGrab(c, t)
+    const mate = grab && run.players[grab.who]
+    const rescuing =
+      mate &&
+      me &&
+      !me.saved?.[grab.at] &&
+      Math.hypot(mate.x - me.x, mate.z - me.z) < 4.4
     const [target] =
-      me && me.state !== 1 && run.done == null ? brawlLive(me, run) : []
-    const slam = slams[0]
-    const braced = target?.g.kind === 'boss' && t > slam.at - 1.4 && t < slam.at
-    if (target && !braced && target.far < 6 && target.at.y > -0.4) {
-      const size = 1.5 * target.g.size
+      me && !rescuing && me.state !== 1 && run.done == null
+        ? brawlLive(me, run, t)
+        : []
+    if (target && !braced && target.far < 3.8) {
+      const size = 1.65 * target.g.size
+      tube3([target.at.x, 0.04, target.at.z], [size, 0.06, size], '#c6ff48', 1)
       tube3(
-        [target.at.x, 0.04, target.at.z],
-        [size, 0.06, size],
-        target.far < 3.7 ? '#d4ff61' : '#ffffff',
-        1,
+        [target.at.x, 0.075, target.at.z],
+        [size - 0.36, 0.04, size - 0.36],
+        '#414128',
+        0.3,
       )
     }
     // The goon who jumps on somebody's back.
@@ -714,7 +540,7 @@ arcade.push({
           'fly',
         )
       } else if (t < b.at + 2) {
-        const size = 2.3 + 0.3 * Math.sin(t * 9)
+        const size = 2.25
         tube3([him.x, 0.035, him.z], [size, 0.06, size], '#ff7eb6', 1)
         const turn = him.yaw ?? 0
         this.goon(
@@ -731,7 +557,7 @@ arcade.push({
         )
       }
     }
-    c.shown = []
+    c.teamTarget = null
     for (const g of c.goons) {
       const own = me?.flung[g.i]
       const down = c.down[g.i]
@@ -759,11 +585,10 @@ arcade.push({
             run,
             [last.x, g.size, last.z],
             ['#ffd068', '#ffffff', '#ff7a6b'],
-            g.kind === 'small' ? 7 : 22,
+            g.kind === 'small' ? 3 : 7,
             7,
           )
-          if (g.kind === 'boss') burst3(run, [0, 2, 1], confetti, 50, 9)
-          if (g.kind !== 'small' && me) run.shake = 1
+          if (g.kind === 'boss') burst3(run, [0, 2, 1], confetti, 14, 7)
         }
         this.goon(
           g,
@@ -773,8 +598,6 @@ arcade.push({
           t,
           'fly',
         )
-        if (age < 0.55)
-          c.shown.push({ g, x: last.x, z: last.z, age, pow: true })
         continue
       }
       const at = brawlSpot(g, t)
@@ -783,63 +606,29 @@ arcade.push({
       const lit = c.hits[g.i]?.length ?? 0
       // A big one who has been hit once reels, so a mate can finish him.
       const reel = bonk < 0.4 ? -0.5 * (1 - bonk / 0.4) : 0
-      const wind = slams[0]
+      const wind = slam
       const lift =
         g.kind === 'boss' && t > wind.at - 0.7 && t < wind.at
           ? Math.sin(((t - wind.at + 0.7) / 0.7) * 3.14) * 2.2
           : 0
       const dizzy = g.kind === 'big' && lit ? Math.sin(t * 13) * 0.22 : 0
       this.goon(g, [at.x, at.y + lift, at.z], at.yaw, reel, t, at.phase, dizzy)
-      if (g.kind !== 'small')
-        c.shown.push({ g, x: at.x, z: at.z, y: at.y + lift })
+      if (g.kind !== 'small' && at.y > -0.5 && at.phase !== 'out')
+        c.teamTarget = g
     }
   },
-  bull(lane, t, x) {
-    const hop = Math.abs(Math.sin(t * 14)) * 0.25
-    const put = (dx, dy, dz, size, color) =>
-      box3([x + dx * lane.way, dy + hop, lane.z + dz], size, color)
-    put(0, 1, 0, [2, 1, 1], '#6b3f2a')
-    put(1.2, 1.35, 0, [0.8, 0.8, 0.8], '#54301f')
-    put(1.65, 1.15, 0, [0.3, 0.4, 0.55], '#ffb3a7')
-    for (const s of [-1, 1]) {
-      put(1.3, 1.85, s * 0.55, [0.2, 0.5, 0.2], '#fff3d6')
-      put(1.6, 1.5, s * 0.25, [0.12, 0.16, 0.16], '#ffffff')
-      put(-0.7, 0.3, s * 0.35, [0.28, 0.7, 0.28], '#54301f')
-      put(0.7, 0.3, s * 0.35, [0.28, 0.7, 0.28], '#54301f')
-    }
-    put(-0.1, 1.55, 0, [0.9, 0.15, 1.1], '#e5383b')
-  },
-  // The keg. The gold part is the beer you still have.
-  keg(run, c, t) {
-    const full = clamp(1 - (c.lost + c.spills * 0.8) / (c.total * 0.6), 0.05, 1)
-    c.full = (c.full ?? 1) + (full - (c.full ?? 1)) * 0.1
-    const spill = run.s - (c.spillAt ?? -9) < 0.4
-    const tilt = spill ? Math.sin(t * 25) * 0.15 : 0
-    const tall = 1.5,
-      lean = [0, 0, tilt]
-    // The glass, the beer in it, the foam on top and a handle.
-    tube3([0, tall / 2, 0], [1.5, tall, 1.5], '#7f8fb5', 0.3, lean)
-    tube3(
-      [0, (tall * c.full) / 2, 0],
-      [1.58, tall * c.full, 1.58],
-      '#ffb01c',
-      0.8,
-      lean,
-    )
-    for (const y of [0.08, tall])
-      tube3([0, y, 0], [1.72, 0.16, 1.72], '#e8f1ff', 0.6, lean)
-    ball3([0, tall + 0.1, 0], [1.6, 0.75, 1.6], '#fffdf2', 0.6)
-    ball3([-0.6, tall - 0.05, -0.55], [0.5, 0.75, 0.4], '#fffdf2', 0.6)
-    for (const [y, high] of [
-      [0.35, 0.2],
-      [1.2, 0.2],
-    ])
-      box3([1.05, y, 0], [0.7, high, 0.26], '#e8f1ff', 0.6)
-    box3([1.35, 0.78, 0], [0.2, 1.05, 0.26], '#e8f1ff', 0.6)
-    if (spill && run.spillShown !== c.spillAt) {
-      run.spillShown = c.spillAt
-      burst3(run, [0, 1.8, 0], ['#ffb81f', '#fffbe8'], 16, 6)
-    }
+  keg(c) {
+    const full = clamp(1 - c.lost / (c.total * 0.6), 0.05, 1)
+    // Keep the foam below the fighters' faces.
+    tube3([0, 0.55, 0], [1.42, 1.1, 1.42], '#7f8fb5', 0.25)
+    tube3([0, 0.55 * full, 0], [1.48, 1.1 * full, 1.48], '#ffaf25', 0.65)
+    for (const y of [0.08, 1.1])
+      tube3([0, y, 0], [1.56, 0.14, 1.56], '#e8f1ff', 0.5)
+    ball3([0, 1.12, 0], [1.48, 0.46, 1.48], '#fffdf2', 0.5)
+    ball3([-0.55, 1, -0.4], [0.4, 0.5, 0.4], '#fffdf2', 0.5)
+    for (const y of [0.2, 0.92])
+      box3([0.93, y, 0], [0.55, 0.15, 0.24], '#e8f1ff', 0.55)
+    box3([1.15, 0.56, 0], [0.15, 0.85, 0.24], '#e8f1ff', 0.55)
   },
   // Rubber limbs and a bad temper.
   goon(g, at, yaw, pitch, t, phase, roll = 0) {
@@ -904,7 +693,7 @@ arcade.push({
     p.wasZ = z
     const moving = Math.hypot(dx, dz) > 0.012
     let want = moving ? Math.atan2(dx, dz) : (p.yaw ?? 0)
-    const swings = p.state > 2 && p.state < 6
+    const swings = p.state === 3
     if (swings && p.shownSwing !== p.state) p.jab = 1
     p.shownSwing = swings ? p.state : 0
     p.jab = Math.max(0, (p.jab ?? 0) - 0.065 * run.beat60)
@@ -921,8 +710,7 @@ arcade.push({
     )
     p.yaw =
       (p.yaw ?? 0) + off * Math.min(1, (p.jab > 0 ? 0.6 : 0.25) * run.beat60)
-    // A miss spins you right round.
-    const yaw = p.yaw + (p.state === 5 ? run.clock * 16 : 0)
+    const yaw = p.yaw
     if (p.me) tube3([x, 0.03, z], [1.35, 0.05, 1.35], '#ffffff', 1)
     tube3(
       [x, 0.05, z],
@@ -975,142 +763,62 @@ arcade.push({
     return [x, y + 1.75, z]
   },
   hud(pen, run, c, frame, looks, spot, me) {
+    if (run.done != null) return
     const t = me ? run.clock : run.s
-    const sign = run.world.signs.findLast(([at]) => t > at && t < at + 1.5)
-    // Big ones: one glove for every hit they need.
-    for (const it of c.shown ?? []) {
-      const { g } = it
-      const at = spot([it.x, (it.y ?? 0) + g.size * 1.6 + 0.35, it.z])
-      if (!at) continue
-      if (it.pow) {
-        // Only your own hits get a word, right where they landed.
-        if (me?.flung[g.i] && g.kind === 'small')
-          arcadeText(
-            pen,
-            brawlWords[(g.i * 5) % 6],
-            clamp(at[0], 70, 280),
-            Math.max(at[1] - it.age * 30, frame.y + 122),
-            24 + 50 * Math.max(0, 0.2 - it.age),
-            '#d4ff61',
-          )
-        continue
-      }
-      const need = brawlNeed(g, c.members.length)
-      const hits = (c.hits[g.i] ?? []).slice()
-      // Your own hit shows at once.
-      if (me && g.kind === 'big' && me.lit[g.i] && !hits.includes(me.seat))
-        hits.push(me.seat)
-      const step = need > 4 ? 22 : 32,
-        r = step * 0.42
-      const y =
-        g.kind === 'boss'
-          ? frame.y + 52
-          : Math.max(at[1], frame.y + (sign ? 122 : 52))
-      for (let i = 0; i < need; i++) {
-        const x =
-          clamp(at[0], 20 + (need * step) / 2, 316 - (need * step) / 2) +
-          (i - (need - 1) / 2) * step
-        const on = hits[i] != null
-        const beat = on ? 1 : 1 + 0.12 * Math.sin(t * 9)
-        pen.fillStyle = '#100f1a'
-        circleAt(pen, x, y, r * beat + 3)
-        pen.fillStyle = on ? looks[hits[i]].color : '#ffffff'
-        circleAt(pen, x, y, r * beat)
-        circleAt(pen, x - r * 0.95, y + r * 0.1, r * 0.42)
-        if (!on) {
-          pen.fillStyle = '#4b4560'
-          circleAt(pen, x, y, r * beat - 3)
-        }
+    if (me) {
+      const pos = spot([me.x, me.y + 1.85, me.z])
+      if (pos) {
+        const [x, y] = pos
+        pen.beginPath()
+        pen.moveTo(x - 7, y - 8)
+        pen.lineTo(x + 7, y - 8)
+        pen.lineTo(x, y)
+        pen.closePath()
+        pen.lineWidth = 3
+        pen.strokeStyle = '#1b102d'
+        pen.stroke()
+        pen.fillStyle = '#fff'
+        pen.fill()
       }
     }
-    // One hit in: the marker wears the colour of whoever still has to swing.
-    for (const { g, x, y, z, pow } of c.shown ?? []) {
-      if (pow || g.kind !== 'big') continue
-      const done = (c.hits[g.i] ?? []).slice()
-      if (me?.lit[g.i]) done.push(me.seat)
-      if (!done.length) continue
-      const left = c.members
-        .map((m) => m.p)
-        .filter((q) => !done.includes(q.seat))
-        .sort(
-          (a, b) =>
-            !!b.me - !!a.me ||
-            Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
-        )
-      const at = spot([x, y + g.size * 0.75, z])
-      if (!left.length || !at) continue
-      const name = left[0].me ? 'FINISH HIM!' : looks[left[0].seat].name + '!'
+    // One steady cue in the same place, clear of the fight and thumb controls.
+    const cue = (message, color = '#fff2d9') =>
       arcadeText(
         pen,
-        name.toUpperCase(),
-        clamp(at[0], 80, 280),
-        clamp(at[1], frame.y + 118, frame.y + frame.h - 40),
-        26 + 3 * Math.sin(t * 9),
-        looks[left[0].seat].color,
+        message,
+        180,
+        frame.y + (me ? 59 : 24),
+        me ? 21 : 15,
+        color,
+        me ? 280 : 146,
       )
-    }
-    if (me && t < 2.6) {
-      const at = spot([me.x, me.y + 2.1, me.z])
-      const hop = Math.sin(t * 12) * 4
-      if (at) arcadeText(pen, 'YOU ▼', at[0], at[1] + hop, 20, '#ffffff')
-    }
-    // Who has been doing the work.
-    c.members.forEach(({ p }, i) => {
-      const x = 344,
-        y = frame.y + 56 + i * 24
-      pen.fillStyle = p.me ? '#ffffff' : '#100f1a'
-      circleAt(pen, x, y, 10)
-      pen.fillStyle = looks[p.seat].color
-      circleAt(pen, x, y, 8)
-      arcadeText(pen, String(p.n), x - 20, y + 6, 15, '#fff')
-    })
-    // A red arrow for each thief you cannot see.
-    if (me && run.done == null)
-      for (const { at } of brawlLive(me, run)) {
-        const on = spot([at.x, 0.8, at.z])
-        if (!on || (on[0] > 8 && on[0] < 352)) continue
-        const right = on[0] > 180
-        arcadeText(
-          pen,
-          right ? '▶' : '◀',
-          right ? 340 : 20,
-          clamp(on[1], 150, 270),
-          26 + 4 * Math.sin(t * 10),
-          '#ff5f56',
-        )
-      }
-    if (c.call && c.call !== c.heard) {
-      c.heard = c.call
-      if (run.sounds) tone(c.call.bad ? 98 : 1175, 0.25, 0.035)
-    }
-    if (run.done != null) return
-    // The one big callout: your own blunder, then news, then your crew.
-    const fresh = (call, now) => call && now - call.at < 0.9 && call
-    const mine = me && fresh(me.call, t)
-    const news = sign && { text: sign[1], at: sign[0], sign: true }
-    const theirs = fresh(c.call, run.s)
-    const grab = brawlGrab(c, t, 0.9)
-    const help = grab && {
-      text:
+    const grab = brawlGrab(c, t, 0.55)
+    const g = c.teamTarget
+    if (grab && !me?.saved?.[grab.at]) {
+      cue(
         grab.who === me?.seat
-          ? 'GRABBED! YELL FOR HELP!'
-          : 'SAVE ' + looks[grab.who].name.toUpperCase() + '!',
-      at: grab.at - 0.9,
-      color: '#ff7eb6',
-    }
-    const call =
-      (help && !me?.saved?.[grab.at] && help) ||
-      (c.felled && theirs) ||
-      (mine?.bad && mine) ||
-      news ||
-      theirs ||
-      mine
-    if (!call) return
-    const age = (call === theirs ? run.s : t) - call.at
-    const size =
-      Math.min(34, 560 / call.text.length) + Math.max(0, 0.15 - age) * 120
-    const color =
-      call.color ?? (call.sign ? '#ffffff' : call.bad ? '#ff7a6b' : '#8df07f')
-    arcadeText(pen, call.text, 180, frame.y + 92, size, color)
+          ? 'Call for help!'
+          : 'Save ' + looks[grab.who].name + '!',
+        '#ff9ac9',
+      )
+    } else if (g?.kind === 'boss') {
+      const left = run.world.slam.at - t
+      const dodge = left > 0 && left < 1.4
+      cue(dodge ? 'Dodge!' : 'Bouncer', dodge ? '#ff986f' : '#fff2d9')
+      const remaining =
+        1 - (c.hits[g.i]?.length ?? 0) / brawlNeed(g, c.members.length)
+      const y = frame.y + (me ? 66 : 30)
+      pen.fillStyle = '#160f24'
+      roundBox(pen, 118, y, 124, 9, 4)
+      pen.fillStyle = '#ff816b'
+      roundBox(pen, 120, y + 2, Math.max(0, 120 * remaining), 5, 3)
+    } else if (g) {
+      const hits = c.hits[g.i] ?? []
+      const mine = me && (me.lit[g.i] || hits.includes(me.seat))
+      cue(
+        mine ? 'Hit landed!' : 'Hit the big guy!',
+        mine ? '#ffcf72' : '#ceff78',
+      )
+    } else if (t < 2.3) cue('Guard the beer!')
   },
 })

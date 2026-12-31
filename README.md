@@ -62,7 +62,7 @@ The first four are selected by default. The host can choose any of the 14 games 
 - **Mech Fight** rewards synchronizing punches and dodges with your teammates.
 - **Grapple Swing** rewards letting go on green. The bag travels with your slowest teammate.
 - **Balance Beam** makes every player's weight count. Move to the higher side to level the beam.
-- **Bar Brawl** lets you gang up on bigger opponents. Move on the left and punch on the right.
+- [Bar Brawl](http://127.0.0.1:5173/?play=solo&game=minigames&race=brawl) puts a white pointer over you. Move with your left thumb and tap the right side to punch the opponent in the green ring. Each teammate must land one hit on the big guys. Rescue the teammate marked in pink, then dodge the bouncer’s slam and keep punching.
 
 For all eight 3D games, select **Rooftop Run**, **Wingsuit** or **Shootout** in solo mode and tap **Play all 8**. If a phone cannot render WebGL 2, the room keeps completed results and plays the remaining 2D games. If a 3D-only lineup cannot start, the room switches to a selection of 2D games.
 
