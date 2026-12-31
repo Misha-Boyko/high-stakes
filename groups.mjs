@@ -431,7 +431,9 @@ for (const g of [0, 6, 3, 4]) {
       assert.equal(s.total, +(s.guide !== 0))
       s = await play(0, 'vote', k % 2)
       assert.equal(s.total, 7)
-      assert([0, 1].includes(s.result.pick))
+      assert(Array.isArray(s.result.losers))
+      assert.equal(s.result.losers.includes(0), !!s.roundDrinks)
+      assert(!('pick' in s.result) && !('matches' in s.result))
       assert(!s.votes && !s.score)
     }
     if (g === 3) {
@@ -604,7 +606,8 @@ for (const game of [0, 6, 3, 4, 5]) {
   if (game === 6) {
     await play(live.guide, 'vote', 0)
     live = await play(1 - live.guide, 'vote', 0)
-    assert.equal(live.activity[0].name, 'P' + live.guide)
+    assert.deepEqual(live.result, { losers: [] })
+    assert.deepEqual(live.activity, [{ round: 1, name: null, text: 'No sips' }])
   }
   if (game === 3) {
     live = await play(0, 'peek', [1])
@@ -800,6 +803,18 @@ for (let i = 0; i < 3; i++) if (i !== followRoom.guide) await play(i, 'vote', 1)
 const noMatch = await checkRound()
 assert.equal(noMatch.roundDrinks.sips, 1)
 assert(!noMatch.score)
+assert.deepEqual([...noMatch.result.losers].sort(), [0, 1, 2])
+// A round settled before the release should also show only the sip recipients.
+patch({
+  result: { pick: 0, matches: [] },
+  activity: [
+    { round: 1, name: 'P' + followRoom.guide, text: 'Picked A · No matches' },
+  ],
+})
+const revised = await checkRound()
+assert.deepEqual(revised.result, noMatch.result)
+assert.deepEqual(revised.activity, noMatch.activity)
+assert.equal((await play(7, 'tv')).activity.length, 1)
 console.log('Host verdicts, hidden choices and scoreless round prompts passed')
 
 // Before the new questions shipped, this room had two cards left in each pack.

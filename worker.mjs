@@ -557,27 +557,23 @@ function next(r) {
   }
 }
 function settleFollow(r) {
-  const pick = r.votes[r.guide] ?? null
-  const matches = indices(r.p).filter(
-    (j) => j !== r.guide && pick != null && r.votes[j] === pick,
+  const pick = r.votes[r.guide]
+  const guesses = indices(r.p).filter(
+    (j) => j !== r.guide && r.votes[j] != null,
   )
-  r.result = { pick, matches }
+  const losers = pick == null ? [] : guesses.filter((j) => r.votes[j] !== pick)
+  if (pick != null && losers.length === guesses.length) losers.push(r.guide)
+  r.result = { losers }
   r.end = true
   r.over = r.round >= r.voteRounds
   r.voteDeadline = null
+  const names = losers.map((j) => r.p[j].name)
   recordTurn(
     r,
-    r.guide,
-    pick == null
-      ? 'Missed the timer'
-      : 'Picked ' +
-          'AB'[pick] +
-          ' · ' +
-          r.q[pick] +
-          ' · ' +
-          (matches.length
-            ? 'Matched by ' + matches.map((j) => r.p[j].name).join(', ')
-            : 'No matches'),
+    null,
+    names.length
+      ? names.join(', ') + (names.length === 1 ? ' · 1 sip' : ' · 1 sip each')
+      : 'No sips',
   )
 }
 
@@ -606,6 +602,9 @@ function settleVote(r) {
 }
 // Remove retired balances and offers from rooms that were already open.
 function upgradeRoom(r) {
+  // Previous Follow the Leader logs named the leader and the players who matched.
+  // Only the current round still has votes to rebuild its sip list.
+  if (r.g === 6 && r.end && !r.result?.losers) settleFollow(r)
   if (!('score' in r)) return
   for (const field of [
     'score',
@@ -695,10 +694,7 @@ function roundPrompts(r, j) {
       sips = +(r.turn === j
         ? result.guesses.some((n) => n != null) && !result.matches.length
         : result.guesses[j] != null && !result.matches.includes(j))
-    if (r.g === 6 && result.pick != null && r.votes[j] != null)
-      sips = +(r.guide === j
-        ? !result.matches.length
-        : !result.matches.includes(j))
+    if (r.g === 6) sips = +result.losers.includes(j)
   }
   return { sips, shots }
 }
@@ -1023,6 +1019,9 @@ function view(r, i) {
     }
   }
   if (r.g === 3) rouletteView(r, i, s)
+  // Hide old winner announcements without changing the saved history.
+  if (r.g === 6)
+    s.activity = (r.activity ?? []).filter((row) => row.name == null)
   if ([1, 2, 4, 5, 6, 7, 8].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])

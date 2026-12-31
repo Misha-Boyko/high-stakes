@@ -184,6 +184,14 @@ for (let g of [0, 6, 3]) {
       if (j !== guide)
         current = await send('vote', round === 1 ? 0 : Number(j >= 5), j)
     assert.equal(current.over, round === 5)
+    const losers = round === 1 ? [] : [5, 6]
+    assert.deepEqual(current.result, { losers })
+    assert.deepEqual((await send('tv')).result, { losers })
+    assert.deepEqual(current.activity[0], {
+      round,
+      name: null,
+      text: round === 1 ? 'No sips' : 'test5, test6 · 1 sip each',
+    })
     for (let j = 0; j < 7; j++) {
       const result = await send('poll', null, j)
       assert.equal(result.roundDrinks?.sips ?? 0, Number(round > 1 && j >= 5))

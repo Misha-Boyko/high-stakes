@@ -70,30 +70,52 @@ header:has(+ .mode-6) h2 {
   font-size: clamp(12px, 1.9dvh, 16px);
   color: var(--ink);
 }
-.mode-6 .duel button.crowned {
-  opacity: 1;
-  box-shadow:
-    inset 0 0 0 4px var(--signal),
-    inset 0 0 0 6px var(--ink);
-}
-.mode-6 .duel button:disabled:not(.crowned, .picked) {
+.mode-6 .duel button:disabled:not(.picked) {
   opacity: 0.62;
-}
-.mode-6.ended .duel .picked {
-  outline: none;
-  opacity: 0.8;
 }
 .mode-6 .finish {
   margin: 0;
-  width: 100%;
+}
+.game.mode-6.ended {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: clamp(16px, 5dvh, 42px);
+}
+.followResult h3 {
+  color: var(--signal);
+  font-size: clamp(38px, 8dvh, 74px);
+  transform: skew(-5deg);
+}
+.followResult ul {
+  margin: clamp(10px, 3dvh, 24px) auto 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  list-style: none;
+  gap: clamp(6px, 1.25dvh, 12px);
+}
+.followResult li {
+  max-width: 100%;
+  padding: 0.35em 0.75em;
+  border-radius: 0.65em;
+  font-size: clamp(17px, min(6vw, 3.4dvh), 32px);
+  font-weight: bold;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.followResult li.mine {
+  color: var(--signal);
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mode-6 .crowned strong {
-    animation: crownIn 0.26s ease-out;
+  .followResult {
+    animation: followReveal 220ms ease-out;
   }
-  @keyframes crownIn {
+  @keyframes followReveal {
     from {
-      transform: scale(0.78) rotate(-7deg);
+      opacity: 0;
+      transform: translateY(5px);
     }
   }
 }
@@ -141,6 +163,12 @@ header:has(+ .mode-6) h2 {
   }
 }
 
+@media (max-height: 520px) {
+  .followResult li {
+    padding: 0.2em 0.55em;
+    font-size: 15px;
+  }
+}
 .followPrompt.pickReady h3 {
   color: var(--accent);
   overflow-wrap: anywhere;

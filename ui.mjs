@@ -718,7 +718,12 @@ async function testPracticeLauncher() {
           assert.equal(!!$('.voteTimer b'), w.eval('r.guide!==0'))
           await tap('.duel button:nth-child(' + round + ')')
           assert.equal(w.eval('r.voted'), round - 1)
-          assert($('.duel .crowned'))
+          assert($('.followResult'))
+          assert(!$('.duel'))
+          assert.equal(
+            w.document.querySelectorAll('.followResult li').length,
+            w.eval('r.result.losers.length'),
+          )
         } else if (game === 4) {
           const word = $('#brainWord')
           assert.notEqual(w.document.activeElement, word)
@@ -1091,15 +1096,37 @@ async function testFollowPhones() {
     card.click()
     await host.wait()
     await syncAll()
-    for (const viewer of phones) {
-      assert.equal(!!viewer.$('#roundPrompt').textContent, viewer === friend)
-      assert.equal(get(viewer, 'r.result.pick'), 0)
-      assert(viewer.$('.duel button:first-child.crowned'))
-      assert.equal(!!viewer.$('.finish .primary'), viewer === host)
+    function assertSipList(expected) {
+      for (const viewer of phones) {
+        assert(!viewer.$('.duel, .followBar, .followPrompt'))
+        const list = [...viewer.w.document.querySelectorAll('.followResult li')]
+        assert.deepEqual(
+          list.map((el) => el.textContent),
+          expected,
+        )
+        assert.equal(
+          viewer.$('.followResult h3').textContent,
+          expected.length === 0
+            ? 'No sips'
+            : expected.length === 1
+              ? '1 sip'
+              : '1 sip each',
+        )
+        const me = get(viewer, 'r.names[r.me]')
+        assert.equal(!!viewer.$('.followResult .mine'), expected.includes(me))
+        assert.equal(!!get(viewer, 'r.roundDrinks'), expected.includes(me))
+        assert.equal(!!viewer.$('.finish .primary'), viewer === host)
+        assert.doesNotMatch(
+          viewer.$('#sideFeed').textContent,
+          /Picked|Matched|No matches/,
+        )
+      }
     }
-    assert.match(host.$('.followPrompt h3').textContent, /win together/)
-    assert.match(friend.$('.followPrompt h3').textContent, /Alex picked A/)
-    assert.match(host.$('#sideFeed').textContent, /Alex.*Picked A/)
+    assertSipList(['Zoe'])
+    for (const viewer of phones)
+      assert.equal(!!viewer.$('#roundPrompt').textContent, viewer === friend)
+    assert.match(host.$('#sideFeed').textContent, /Zoe · 1 sip/)
+    assert.doesNotMatch(host.$('#sideFeed').textContent, /Jack|Alex/)
     host.w.turnLog()
     assert.equal(
       host.$('#turnFeed').textContent,
@@ -1130,7 +1157,7 @@ async function testFollowPhones() {
           code,
         )
         await sync(tv)
-        assert.equal(get(tv, 'r.result.pick'), 1)
+        assert.equal(get(tv, 'r.result.losers.join()'), '0')
         await friend.w.send('vote', 1)
         assert.equal(get(friend, 'r.voted'), null)
       } else {
@@ -1140,6 +1167,9 @@ async function testFollowPhones() {
       await syncAll()
       assert(get(host, 'r.end'))
       assert(!get(host, 'r.score'))
+      assertSipList(
+        round === 2 ? ['Jack', 'Alex', 'Zoe'] : round === 3 ? ['Jack'] : [],
+      )
     }
     assert.equal(questions.size, 5)
     assert(!tv.$('#roundPrompt').textContent)

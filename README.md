@@ -30,7 +30,7 @@ The lobby and invitation show everyone who has joined. A crown marks the party l
 - The party leader can open the game menu and choose **Pause game** in any active round. **Resume game** restores the remaining time for everyone.
 - Anyone can open **Game menu → Feed Zach**, even during a round. If you’re waiting to join, tap **Feed Zach** directly. Pick a snack to return. The rest of the room keeps playing.
 - Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.
-- The turn log shows up to 100 public events on the side. Tap **Log** to open it on a phone. Private peeks hide the chamber and result. Follow the Leader reveals the choice and who matched it after guesses close. Race results show team progress. Individual times stay private.
+- The turn log shows up to 100 public events on the side. Tap **Log** to open it on a phone. Private peeks hide the chamber and result. Follow the Leader shows only who gets a sip, or **No sips** if the list is empty. Race results show team progress. Individual times stay private.
 
 ## Run locally
 
@@ -74,7 +74,7 @@ The host can switch off the optional sip prompts and collectible mugs. Live matc
 
 When the host enables shot prompts for Same Brain or Loose Lips, the affected phone shows a short animated glass. To substitute a supplied silent clip, use a compact GIF at `media/shot.gif` before building. Reduced-motion mode keeps a static glass. The room display never shows the reaction.
 
-[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). The host chooses 5, 10 or 15 rounds and can pick the first leader. The leader has unlimited time to choose. The others get 30 seconds by default, starting when the leader locks in. Wrong guesses get a one-sip prompt. The leader gets one too if nobody matches.
+[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). The host chooses 5, 10 or 15 rounds and can pick the first leader. The leader has unlimited time to choose. The others get 30 seconds by default, starting when the leader locks in. Wrong guesses get a one-sip prompt. The leader gets one too if nobody matches. Players who miss the timer are skipped. The reveal lists the same names on phones and TV and highlights your own name on your phone.
 
 The development server listens on the local machine. It keeps rooms and messages in memory, so a restart clears them. For separate phones, deploy the server over HTTPS.
 

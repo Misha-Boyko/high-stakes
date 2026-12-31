@@ -664,7 +664,7 @@ const tips = [
   [
     'Choose the first leader or start at random. The crown moves to the next player each round.',
     'The leader secretly picks A or B with no time limit. Then everyone else guesses what they chose.',
-    'A wrong guess gets an optional sip prompt. If nobody matches, the leader gets one too.',
+    'Wrong guesses get one optional sip each. If nobody matches, the leader joins in. The reveal lists who drinks.',
   ],
   [
     'Pick a game, build a playlist or choose Mix six. Watch the demo, then tap Ready.',
