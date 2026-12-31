@@ -192,7 +192,7 @@
 }
 .arena {
   display: block;
-  width: min(100%, calc((100dvh - 216px) * 6 / 7), 510px);
+  width: min(100%, calc((100dvh - 216px) * 6 / 7), 720px);
   aspect-ratio: 6 / 7;
   margin: 0 auto;
   border-radius: 16px;
@@ -397,10 +397,25 @@
 .tv .glass b {
   font-size: 3.4vh;
 }
-@media (max-height: 440px) and (orientation: landscape) {
+/* On a computer the intro already explained the game, so the arena gets the room. */
+@media (min-width: 900px) and (min-height: 441px) {
   .arena:not(.demo) {
-    width: calc((100dvh - 150px) * 6 / 7);
+    width: min(100%, calc((100dvh - 172px) * 6 / 7), 720px);
   }
+  .mode-6 .arenaHint {
+    display: none;
+  }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  /* A phone on its side is short, so the game takes the full height. */
+  .arena:not(.demo) {
+    position: fixed;
+    z-index: 5;
+    inset: 4px 0;
+    margin: auto;
+    width: calc((100dvh - 8px) * 6 / 7);
+  }
+  .mode-6:has(.arena:not(.demo)) small,
   .mode-6 .arenaHint,
   .mode-6 .drillCall,
   .mode-6 .agentCard .roleIcon,
