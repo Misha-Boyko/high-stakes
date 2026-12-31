@@ -66,7 +66,12 @@ function crewFrame(canvas) {
   const pen = agentPen(canvas)
   if (!pen) return
   arcadeDraw(pen, run, Math.max(0, now), crewLooks(r.team, r.names))
-  if (now < 0 || (!run.game.ownClock && now >= run.secs)) {
+  if (
+    now < 0 ||
+    (!run.game.ownClock &&
+      now >= run.secs &&
+      !(run.game.sharedArena && run.done != null))
+  ) {
     pen.fillStyle = '#100f1ab5'
     pen.fillRect(0, 0, arcadeW, arcadeH)
     if (now < 0) {
@@ -311,6 +316,18 @@ function agentLift(e, input) {
     input.down = false
   } else if (input.holders?.delete(e.pointerId)) {
     input.down = input.holders.size > 0 || heldKeys.has(' ')
+  }
+  if (
+    liveRun.game.hold &&
+    !input.down &&
+    (e.type === 'blur' || e.type === 'pointercancel')
+  ) {
+    const p = liveRun.players[liveRun.focus]
+    if (p) {
+      p.holdAt = null
+      p.state = 0
+    }
+    input.taps = 0
   }
   const { aimer } = input
   if (!aimer || (e.pointerId != null && aimer.id !== e.pointerId)) return

@@ -169,61 +169,85 @@ const center = drive(15, { taps: 1, x: 180, y: 213 }, 7.95)
 assert(!center.players[0].car.out)
 arcadeStep(center, 8.15)
 assert(!center.players[0].ready && center.players[0].z === 0)
-// One shared fight. Target only a nearby rival, allow team finishes, and
-// never award another point for replaying the same swing.
+// Bar Brawl: a jab can land between frames. Holding charges a single
+// strike that only fires on release. Neither can target an ally.
 const bout = (sides = team) =>
   arcadeRun({ k: 20, secs: seconds[20], seed: 721, team: sides, me: 0 })
-{
+const punch = (chargeTime) => {
   const fight = bout()
-  const [a, b] = fight.crews
-  const hero = a.members[0].p,
-    foe = b.members[0].p
+  const [a, b] = fight.crews.map((c) => c.members[0])
+  const hero = a.p,
+    foe = b.p,
+    mate = fight.crews[0].members[1].p
+  hero.x = 0
+  hero.z = mate.z = foe.z = 0
+  mate.x = -0.7
   assert.equal(kit.brawlTarget(hero, fight), null)
-  a.members[1].p.x = hero.x + 0.5
-  a.members[1].p.z = hero.z
-  assert.equal(kit.brawlTarget(hero, fight), null)
-  foe.x = hero.x + 1.7
+  foe.x = 1.8
   assert.equal(kit.brawlTarget(hero, fight), foe)
-  fight.input.taps = 1
-  arcadeStep(fight, 0.76)
-  assert.equal(foe.hp, 2)
-  assert.equal(hero.did, 1)
-  assert.equal(a.sum, 0)
-  const swing = (m, q) => {
-    m.at.n++
-    m.at.mask = q.seat + 1
-    fight.game.resolve(fight)
+  if (chargeTime) {
+    fight.game.step(hero, fight, 1 / 60, { down: true, taps: 1 })
+    fight.t = chargeTime
+    fight.game.step(hero, fight, 1 / 60, { down: true })
+    assert.equal(hero.n, 0)
   }
-  swing(a.members[0], a.members[1].p)
-  assert.equal(a.members[1].p.hp, 3)
-  swing(a.members[1], foe)
-  assert.equal(foe.hp, 1)
-  swing(a.members[2], foe)
-  assert.equal(a.sum, 1)
+  fight.game.step(hero, fight, 1 / 60, {
+    down: false,
+    taps: chargeTime ? 0 : 1,
+  })
+  assert.equal(hero.n, 1)
+  assert.equal(hero.mask & 7, foe.seat + 1)
+  assert.equal(fight.game.charge(hero, fight), 0)
+  Object.assign(a.at, { x: hero.x, z: hero.z, mask: hero.mask, n: hero.n })
+  Object.assign(b.at, { x: foe.x, z: foe.z })
   fight.game.resolve(fight)
-  assert.equal(a.sum, 1)
-  assert.equal(foe.hp, 0)
-  assert.equal(kit.brawlTarget(hero, fight), null)
-  fight.s = foe.backAt
-  swing(a.members[0], foe)
-  assert.equal(foe.hp, 3)
-  fight.s = foe.safeUntil + 0.1
-  swing(a.members[0], foe)
-  assert.equal(foe.hp, 2)
+  fight.game.resolve(fight)
+  assert.equal(hero.did, 1)
+  assert(!foe.fall)
+  assert(!mate.push)
+  return foe.push.dx
 }
-// A trade on the same tick should not depend on which crew resolves first.
+const jab = punch(0)
+assert(jab > 0)
+assert.equal(punch(0.15), jab)
+assert(punch(0.8) > 2 * jab)
+// At the edge even a jab can send a rival out. A fallen player cannot
+// return, hit someone, be targeted again or count toward survivors.
 {
   const fight = bout()
   const [a, b] = fight.crews.map((c) => c.members[0])
-  a.p.hp = b.p.hp = 1
-  a.at.n = b.at.n = 1
-  a.at.mask = b.p.seat + 1
-  b.at.mask = a.p.seat + 1
+  Object.assign(a.at, { x: 3.5, z: 0, n: 1, mask: b.p.seat + 1 })
+  Object.assign(b.at, { x: 5, z: 0 })
   fight.game.resolve(fight)
-  assert.deepEqual(
-    fight.crews.map((c) => c.sum),
-    [1, 1],
-  )
+  assert(b.p.fall)
+  assert.equal(fight.finishedAt, undefined)
+  fight.s = 8
+  fight.game.step(b.p, fight, 1 / 60, { taps: 1 })
+  assert.equal(b.p.n, 0)
+  a.p.x = b.p.x + 1
+  a.p.z = b.p.z - 1
+  assert.equal(kit.brawlTarget(a.p, fight), null)
+  Object.assign(b.at, { n: 1, mask: a.p.seat + 1 })
+  fight.game.resolve(fight)
+  assert.equal(b.p.did, 0)
+  assert(b.p.fall)
+  assert.equal(arcadeCrew(fight, 1), 2)
+  arcadeStep(fight, 26)
+  assert.equal(fight.won, 0)
+}
+// The last opponents can trade ring-outs on the same tick.
+for (const trade of [false, true]) {
+  const fight = bout([0, 1])
+  const [a, b] = fight.crews.map((c) => c.members[0])
+  Object.assign(a.at, { x: 0, z: -1.15, n: 1, mask: 8 | (b.p.seat + 1) })
+  Object.assign(b.at, { x: 0, z: 1.15, n: +trade, mask: 8 | (a.p.seat + 1) })
+  fight.game.resolve(fight)
+  assert.equal(fight.finishedAt, 0)
+  arcadeStep(fight, 0.5)
+  assert.equal(fight.won, trade ? -1 : 0)
+  assert(!fight.over)
+  arcadeStep(fight, 1.7)
+  assert(fight.over)
 }
 const table = []
 for (const k of Object.keys(arcade).map(Number)) {
@@ -320,8 +344,8 @@ for (const row of table) {
     // These games compete over one board. Both teams cannot ace a match.
     assert.equal(row.gap, 0, game + ' phones must agree')
     if (game === 'Bar Brawl') {
-      assert.equal(row.idle, 0)
-      assert(row.good > 0 && row.two > 0 && row.four > 0)
+      assert.equal(row.idle, 3)
+      assert(row.good <= 3 && row.two <= 2 && row.four <= 4)
       assert(row.own > row.missOwn)
     }
     if (game === 'Bumper Knockout')

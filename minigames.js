@@ -9,8 +9,4 @@ const allowedPicks = (list) => {
   return cards.length ? cards : partyPicks
 }
 const miniScore = (k, value) =>
-  k === 22
-    ? value + ' left'
-    : k === 27
-      ? value + (value === 1 ? ' KO' : ' KOs')
-      : value + '%'
+  k === 22 || k === 27 ? value + ' left' : value + '%'

@@ -537,7 +537,7 @@ function arcadeDraw3(pen, run, clock, looks) {
           crewColors[frame.team],
         )
     }
-    if (me && run.done == null) arcadeStick(pen, run, clock)
+    if (me && !me.fall && run.done == null) arcadeStick(pen, run, clock)
     pen.restore()
   }
 }
@@ -558,7 +558,29 @@ function arcadeStick(pen, run, clock) {
     arcadeText(pen, label, x, 353, 22, '#fff', 74)
   }
   if (!game.right) return
-  pen.fillStyle = input.taps || input.down ? '#ffffff70' : '#ffffff22'
+  const charge = game.charge?.(run.players[run.focus], run) ?? 0
+  const ready = charge >= 1
+  pen.fillStyle = ready
+    ? '#ee661c'
+    : charge || input.taps || input.down
+      ? '#2a1c37de'
+      : '#21172da8'
   circleAt(pen, 290, 345, 40)
-  arcadeText(pen, game.right, 290, 353, 22, '#fff', 74)
+  if (charge > 0) {
+    pen.beginPath()
+    pen.arc(290, 345, 38, -Math.PI / 2, Math.PI * (2 * charge - 0.5))
+    pen.strokeStyle = ready ? '#fff3ae' : '#ffb646'
+    pen.lineCap = 'round'
+    pen.lineWidth = 5
+    pen.stroke()
+  }
+  arcadeText(
+    pen,
+    ready ? 'RELEASE' : game.right,
+    290,
+    353,
+    ready ? 20 : 22,
+    '#fff',
+    74,
+  )
 }

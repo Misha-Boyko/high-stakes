@@ -1082,7 +1082,7 @@ function arcadeDraw(pen, run, clock, looks) {
     return
   }
   const left = run.secs - clock
-  if (!game.ownClock && left > 0 && left <= 5) {
+  if (!game.ownClock && run.done == null && left > 0 && left <= 5) {
     if (game.whole)
       arcadeText(pen, Math.ceil(left) + 's', 180, 399, 26, '#ff987f')
     else arcadeText(pen, String(Math.ceil(left)), 330, 42, 36, '#ff7a6b')

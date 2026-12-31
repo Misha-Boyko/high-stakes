@@ -147,10 +147,12 @@ function agentMove(r, i, x) {
   } else if (r.phase === 'play') {
     const elapsed =
       Date.now() - r.voteDeadline + (r.voteSeconds - agentLead) * 1000
-    // Knockout ends on the last ring-out. Other games always run to time.
-    if (elapsed < (r.k === 22 ? 6 : r.secs) * 1000) return
+    // Both arena games can end early when the last rival goes out.
+    const ringOut = r.k === 22 || r.k === 27
+    const minimum = r.k === 22 ? 6 : r.k === 27 ? 1 : r.secs
+    if (elapsed < minimum * 1000) return
     const validScore = (n) =>
-      Number.isInteger(n) && n >= 0 && n <= (r.k === 22 ? 4 : 100)
+      Number.isInteger(n) && n >= 0 && n <= (ringOut ? 4 : 100)
     if (r.practice) {
       if (
         !Array.isArray(v?.teams) ||
@@ -163,7 +165,7 @@ function agentMove(r, i, x) {
       if (!validScore(v?.crew)) return
       r.acts[i] = v.crew
       // Don't leave everybody waiting for a disconnected phone after a win.
-      if (r.k === 22 && Object.keys(r.acts).length > r.p.length / 2)
+      if (ringOut && Object.keys(r.acts).length > r.p.length / 2)
         r.knockoutClose ??= Date.now() + 2200
     }
   } else return
