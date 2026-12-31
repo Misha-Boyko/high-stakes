@@ -54,9 +54,19 @@ Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 
 - [Volley Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=volley) puts your team on one goal. Slide to block, angle returns with the edge of your paddle, and watch for the second ball.
 - [Paint Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=paint) rewards covering different parts of the floor and painting over your opponents. Pick up the roller for a wider trail.
 
-The first four are selected by default. The host can toggle any of the six games and choose an opener or shuffle the lineup. Each selected game plays once. Four to seven people can join a live match. Optional sip prompts go to the losing crew in multiplayer only.
+The first four are selected by default. The host can choose any of the 14 games across **Party** and **3D games**, then choose an opener or shuffle the lineup. Each selected game plays once. Four to seven people can join a live match. Optional sip prompts go to the losing crew in multiplayer only.
 
-[Development picker](http://127.0.0.1:5173/?play=solo&game=minigames&lab=1) includes the older experiments from [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15) for solo testing. These cannot appear in a live room. This test tour includes all 18 games, or 15 with no WebGL 2.
+[Try the five new 3D games solo](http://127.0.0.1:5173/?play=solo&game=minigames&race=truck) and tap **Play all 5**.
+
+- **Getaway** puts everyone at the wheel of the same truck. Steer together and duck under hazards.
+- **Mech Fight** rewards synchronizing punches and dodges with your teammates.
+- **Grapple Swing** rewards letting go on green. The bag travels with your slowest teammate.
+- **Balance Beam** makes every player's weight count. Move to the higher side to level the beam.
+- **Bar Brawl** lets you gang up on bigger opponents. Move on the left and punch on the right.
+
+For all eight 3D games, select **Rooftop Run**, **Wingsuit** or **Shootout** in solo mode and tap **Play all 8**. If a phone cannot render WebGL 2, the room keeps completed results and plays the remaining 2D games. If a 3D-only lineup cannot start, the room switches to a selection of 2D games.
+
+[Development picker](http://127.0.0.1:5173/?play=solo&game=minigames&lab=1) includes the older experiments from [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15) for solo testing. These cannot appear in a live room. This test tour includes all 23 games, or 15 with no WebGL 2.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 

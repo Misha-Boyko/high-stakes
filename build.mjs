@@ -46,6 +46,12 @@ page = page
       'bumper.js',
       'volley.js',
       'turf.js',
+      'games3d/balance.js',
+      'games3d/mech.js',
+      'games3d/brawl.js',
+      'games3d/grapple.js',
+      'games3d/getaway.js',
+
       'minigames.js',
       'crew-live.js',
       'agent.js',

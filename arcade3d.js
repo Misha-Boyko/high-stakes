@@ -124,6 +124,8 @@ function start3() {
   const gl = canvas.getContext('webgl2', {
     antialias: true,
     alpha: false,
+    // Keep each rendered view available while the 2D arena copies it.
+    preserveDrawingBuffer: true,
   })
   if (!gl?.createProgram) return null
   const program = gl.createProgram()
@@ -435,14 +437,15 @@ function arcadeDraw3(pen, run, clock, looks) {
     game.scene(run, frame.team, t, eye)
     const names = []
     for (const p of crew) {
-      // Runners sharing a line can otherwise obscure your entire character.
+      // Only Rooftop and Wingsuit use these coordinates for runner overlap.
+      // Mech and Getaway store control positions here, not seat positions.
       if (
         me &&
         p !== me &&
-        !game.aim &&
+        (run.k === 12 || run.k === 14) &&
         Math.abs(p.x - me.x) < 0.85 &&
         Math.abs(p.y - me.y) < 1.6 &&
-        (game.stick || (p.z <= me.z + 1 && p.z > me.z - 3))
+        (run.k === 14 || (p.z <= me.z + 1 && p.z > me.z - 3))
       )
         continue
       const at = game.body(run, p, looks[p.seat], p.x, p.y, p.z, t)
@@ -540,14 +543,15 @@ function arcadeStick(pen, run, clock) {
     circleAt(pen, stick.fromX, stick.fromY, 40)
     pen.fillStyle = '#ffffff90'
     circleAt(pen, stick.fromX + stick.x * 30, stick.fromY - stick.y * 30, 18)
-  } else if (game.stick && clock < 2.5) {
+  } else if (game.stick && clock < 6) {
     const x = game.stick === 'left' ? 74 : 180
     pen.fillStyle = '#ffffff22'
     circleAt(pen, x, 345, 40)
-    arcadeText(pen, game.stick === 'left' ? 'RUN' : 'FLY', x, 353, 22, '#fff')
+    const label = game.thumb ?? 'RUN'
+    arcadeText(pen, label, x, 353, 22, '#fff', 74)
   }
-  if (!game.right || !game.stick) return
-  pen.fillStyle = input.taps ? '#ffffff70' : '#ffffff22'
+  if (!game.right) return
+  pen.fillStyle = input.taps || input.down ? '#ffffff70' : '#ffffff22'
   circleAt(pen, 290, 345, 40)
-  arcadeText(pen, game.right, 290, 353, 22, '#fff')
+  arcadeText(pen, game.right, 290, 353, 22, '#fff', 74)
 }

@@ -6,15 +6,9 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 // One game: node arcade-test.mjs 15
 const only = process.argv[2] && Number(process.argv[2])
-const names3d = readFileSync('build.mjs', 'utf8').match(/games3d\/\w+\.js/g)
-const source = [
-  'arcade.js',
-  'arcade3d.js',
-  ...names3d,
-  'bumper.js',
-  'volley.js',
-  'turf.js',
-]
+const source = readFileSync('build.mjs', 'utf8')
+  .match(/'(?:arcade(?:3d)?|games3d\/\w+|bumper|volley|turf)\.js'/g)
+  .map((s) => s.slice(1, -1))
   .map((name) => readFileSync(name, 'utf8'))
   .join('\n')
 const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
@@ -31,7 +25,7 @@ const seconds = JSON.parse(
     .replace(/\/\/.*/g, '')
     .replace(/,\s*\]/, ']'),
 )
-assert.equal(arcade.length, 15 + names3d.length)
+assert.equal(arcade.length, 23)
 assert.equal(seconds.length, arcade.length, 'every game needs a length')
 const team = [0, 1, 0, 1, 0, 1]
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length

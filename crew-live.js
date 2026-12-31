@@ -268,8 +268,9 @@ function agentTouch(e, canvas, input) {
   else {
     input.taps++
     if (holds) {
+      input.holders ??= new Set()
+      input.holders.add(e.pointerId)
       input.down = true
-      input.holder = e.pointerId
     }
   }
 }
@@ -289,6 +290,11 @@ function agentDrag(e, input) {
     const far = Math.max(34, Math.hypot(x, y))
     stick.x = x / far
     stick.y = y / far
+    // A long swipe should take just one thumb radius to reverse.
+    if (far > 34) {
+      stick.fromX = at.x - stick.x * 34
+      stick.fromY = at.y + stick.y * 34
+    }
   } else if (aimer?.id === e.pointerId) {
     input.look = null
     input.dx += at.x - aimer.x
@@ -300,9 +306,11 @@ function agentDrag(e, input) {
 }
 function agentLift(e, input) {
   if (e.pointerId == null || input.stick?.id === e.pointerId) input.stick = null
-  if (e.pointerId == null || input.holder === e.pointerId) {
+  if (e.pointerId == null) {
+    input.holders?.clear()
     input.down = false
-    input.holder = null
+  } else if (input.holders?.delete(e.pointerId)) {
+    input.down = input.holders.size > 0 || heldKeys.has(' ')
   }
   const { aimer } = input
   if (!aimer || (e.pointerId != null && aimer.id !== e.pointerId)) return
@@ -383,23 +391,31 @@ document.addEventListener('keydown', (e) => {
 const heldKeys = new Set()
 function agentKeys(e, input, down) {
   const name = e.key.toLowerCase()
-  const known = 'wasd'.includes(name) || name.startsWith('arrow')
+  const known = /^(?:[wasd]|arrow(?:up|down|left|right))$/.test(name)
   if (name === ' ') {
     if (down && !e.repeat) input.taps++
-    if (liveRun.game.hold) input.down = down
-  } else if (known && name.length) {
+    if (liveRun.game.hold) {
+      if (down) heldKeys.add(name)
+      else heldKeys.delete(name)
+      input.down = down || !!input.holders?.size
+    }
+  } else if (known && liveRun.game.stick) {
     if (down) heldKeys.add(name)
     else heldKeys.delete(name)
     const on = (...keys) => +keys.some((k) => heldKeys.has(k))
     const x = on('d', 'arrowright') - on('a', 'arrowleft')
     const y = on('w', 'arrowup') - on('s', 'arrowdown')
-    if (liveRun.game.stick)
-      input.stick = x || y ? { fromX: 74, fromY: 345, x, y } : null
+    const fromX = liveRun.game.stick === 'left' ? 74 : 180
+    if (input.stick?.id == null)
+      input.stick = x || y ? { fromX, fromY: 345, x, y } : null
   } else return
   e.preventDefault()
 }
 document.addEventListener('keyup', (e) => {
-  if (agentControls() && liveRun.game.three) agentKeys(e, liveRun.input, false)
+  // A modal can open between keydown and keyup. Release the previous
+  // direction even when the game is no longer accepting new commands.
+  if (liveRun?.game.three && heldKeys.has(e.key.toLowerCase()))
+    agentKeys(e, liveRun.input, false)
   if (liveRun?.game.tug && heldKeys.delete(e.key)) {
     liveRun.input.pull =
       +heldKeys.has('ArrowRight') - +heldKeys.has('ArrowLeft')

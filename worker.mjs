@@ -1164,14 +1164,7 @@ export default {
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 7 ? 6 : 7)
         if (x.g === 7 && x.tour === true)
-          r.tour =
-            x.settings?.crewMix === 3
-              ? partyPicks.length
-              : x.settings?.crewMix === 4
-                ? partyOptions.length
-                : x.flat
-                  ? flatGames.length
-                  : miniOrder.length
+          r.tour = tourFor(x.settings?.crewMix, x.flat).length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
         if (x.g === 7 && x.quick === true && r.rules.crewPick === r.k)
           crewStart(r)

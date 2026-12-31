@@ -397,3 +397,103 @@
     display: none;
   }
 }
+/* Keep the core set on the first page and the 3D additions a tap away. */
+.crewTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--ink);
+  padding: 4px;
+  border-radius: 15px;
+}
+.crewTabs button {
+  background: transparent;
+  color: var(--soft);
+  font-weight: bold;
+  min-height: 42px;
+  padding: 5px;
+  border-radius: 12px;
+}
+.crewTabs button[aria-pressed='true'] {
+  color: var(--paper);
+  background: #40394f;
+}
+.crewTabs b:not(:empty) {
+  display: inline-block;
+  color: var(--ink);
+  background: var(--signal);
+  font-size: 14px;
+  min-width: 21px;
+  border-radius: 30px;
+  margin-inline-start: 3px;
+}
+.miniChoices[hidden] {
+  display: none;
+}
+@media (max-height: 695px) {
+  .miniChoices label {
+    min-height: 52px;
+  }
+  .miniChoices svg {
+    width: 30px;
+  }
+  #modal:has(.miniChoices) > .stack {
+    gap: 7px;
+    margin-top: 7px;
+  }
+}
+@media (min-width: 900px) and (min-height: 580px) {
+  .game.mode-7:has(.rushLive) {
+    width: min(100%, 720px);
+    max-height: none;
+  }
+  .rushLive {
+    gap: 8px;
+  }
+  .rushLive .arena {
+    width: min(100%, (100cqh - 85px) * 6/7);
+  }
+  .rushLive p {
+    max-width: 100%;
+    font-size: 16px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  main:has(.rushLive) {
+    padding-inline: max(8px, env(safe-area-inset-left))
+      max(8px, env(safe-area-inset-right));
+  }
+  main:has(.rushLive) > header {
+    position: absolute;
+    inset: 0 0 auto;
+    max-width: none;
+    grid-template-columns: 1fr auto;
+    padding-inline: max(8px, env(safe-area-inset-left))
+      max(8px, env(safe-area-inset-right));
+    pointer-events: none;
+  }
+  main:has(.rushLive) header button {
+    pointer-events: auto;
+  }
+  main:has(.rushLive) header .title {
+    display: none;
+  }
+  .game.mode-7:has(.rushLive) {
+    padding: 2px;
+    max-width: none;
+    width: 100%;
+  }
+  .mode-7 .rushLive {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .mode-7 .rushLive .arena {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+  }
+  .mode-7 .rushLive :is(p, h3) {
+    display: none;
+  }
+}

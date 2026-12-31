@@ -1,6 +1,7 @@
 // Keep the original room IDs. Arcade simulation indices start at zero.
 const arcadeSeconds = [
-  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18, 28, 20, 20, 40, 24, 20,
+  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18, 28, 20, 24, 40, 24, 20, 22,
+  22, 24, 24, 25,
 ]
 const agentLead = 3
 const crewGrace = 4
@@ -32,14 +33,7 @@ function setupAgent(r) {
   r.flatOnly = false
   r.sippers = []
   if (r.practice && r.tour) {
-    const list =
-      r.tour === partyPicks.length
-        ? partyPicks
-        : r.tour === partyOptions.length
-          ? partyOptions
-          : r.tour === flatGames.length
-            ? flatGames
-            : miniOrder
+    const list = botTours.find((games) => games.length === r.tour) ?? miniOrder
     r.lineup = [...list]
   } else if (r.practice) {
     r.lineup = [
@@ -74,18 +68,21 @@ function crewBrief(r) {
 // course before the countdown. No one has to sit out a 3D-only set.
 function crewFallback(r) {
   r.flatOnly = true
-  if (r.tour) {
-    // Preserve any games already played if the GPU goes away mid-tour.
-    r.lineup = r.lineup.filter((k, i) => i < r.job || !needs3D(k))
-    r.crewRounds = r.lineup.length
-    r.tour = flatGames.length
-    if (r.job >= r.crewRounds) return crewEnd(r)
-  } else {
-    const candidates = r.practice ? flatGames : partyOptions
-    const pool = shuffledCrew(candidates.filter((k) => !r.lineup.includes(k)))
-    for (let n = r.job; n < r.lineup.length; n++)
-      if (needs3D(r.lineup[n])) r.lineup[n] = pool.pop()
+  // Preserve results and any compatible games the host selected. A 3D-only
+  // room gets a playable replacement set even when every game needs WebGL.
+  const played = r.lineup.slice(0, r.job)
+  const pending = r.lineup.slice(r.job).filter((k) => !needs3D(k))
+  if (!pending.length && !played.length) {
+    const pool = r.practice ? [...phoneGames] : shuffledCrew([...phoneGames])
+    pending.push(...pool.slice(0, r.lineup.length))
   }
+  r.lineup = [...played, ...pending]
+  r.crewRounds = r.lineup.length
+  // A shortened run can share its length with a 3D tour. On replay,
+  // choose a compatible tour regardless of how many games were completed.
+  if (r.tour)
+    r.tour = r.tour === miniOrder.length ? flatGames.length : phoneGames.length
+  if (r.job >= r.crewRounds) return crewEnd(r)
   r.recentRaces = [...r.lineup]
   crewBrief(r)
 }
