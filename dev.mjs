@@ -52,6 +52,7 @@ createServer(async (req, res) => {
         'agent.mjs',
         'agent.css',
         'agent.js',
+        'arcade.js',
         'wavelength.css',
         'wavelength.json',
         'cues',

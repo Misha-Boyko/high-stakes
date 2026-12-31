@@ -14,7 +14,7 @@ Seven browser party games for up to seven people. Host a room, share the QR code
 | Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host can change categories, hints and the number of imposters. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Match exactly one other player for the biggest payout. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Double Agent   | 4–7     | Two crews race through quick skill jobs to drill a vault. A mole chokes on purpose. Win the race and name your mole. |
+| Double Agent   | 4–7     | Two crews play live teamwork games to drill a vault. A mole chokes on purpose. Win the race and name your mole. |
 
 In the lobby, guests tap a game to vote for it and the host picks. Open the room menu and choose **Invite or open TV** to put the room code, the game and the standings on a big screen.
 
@@ -33,7 +33,11 @@ Open [the lobby](http://127.0.0.1:5173/) or [try all seven games solo](http://12
 
 Guesses within 5, 15, or 25 of the target earn 3, 2, or 1 points respectively. The clue giver earns the rounded average. Two players share a score. If someone drops out, the leader can choose **Reveal guesses early** from the menu once a guess is in and the leader has finished their part. Missed guesses earn zero and don't affect the average.
 
-[Try Double Agent solo](http://127.0.0.1:5173/?play=solo&game=agent). Everyone warms up on four jobs before roles are dealt, so honest scores are on record. In each of six jobs a captain picks a Driller, whose score counts extra. The deepest crew wins $300 each, naming your mole pays $200 and a wrong name costs $100. A mole earns $600 if their crew loses and most of it didn't name them. With 4 or 5 players a crew might have no mole. The jobs, scoring and payouts are at the top of `agent.mjs`.
+[Try Double Agent solo](http://127.0.0.1:5173/?play=solo&game=agent). Each match draws six of twelve live crew games: Tug of War, Getaway Car, Hold the Gate, Pressure Plates, Bag Relay, Balance the Safe, Big Catch, Mega Drill, Night Guard, Chain Run, Vent Squad and Crack the Safe. Each runs under 25 seconds with one thumb. A rematch starts with the ones you haven't played. Everyone warms up on the finale before roles are dealt, so an honest score is on record.
+
+In each job a captain picks a Driller, who counts extra. Afterwards the losing crew and the worst player drink, and a Driller who carried the winners hands sips out. The deepest crew wins $300 each, naming your mole pays $200 and a wrong name costs $100. A mole earns $600 if their crew loses and most of it didn't name them. With 4 or 5 players a crew might have no mole. Drinks are optional and can be turned off in the settings.
+
+The games are in `arcade.js`. Phones build the same course from a shared seed, react to their own player at once and swap short movement trails five times a second. Whatever a crew moves together is worked out 0.6 seconds later, so every phone agrees. The scoring and payouts are at the top of `agent.mjs`. `arcade-test.mjs` checks that a careful crew can win each game, that a mole hurts and that phones agree.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. Drafts stay on your phone. After the reveal, the host can tap two answers to count them as a match or undo the merges.
 

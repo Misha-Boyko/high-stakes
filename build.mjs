@@ -42,6 +42,7 @@ page = page
       'majority.js',
       'brain.js',
       'wavelength.js',
+      'arcade.js',
       'agent.js',
       'roulette.js',
       'wheel-art.js',

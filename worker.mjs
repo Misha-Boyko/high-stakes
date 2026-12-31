@@ -373,6 +373,7 @@ function rulesFor(r, input = {}) {
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
     driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
     talkSeconds: [10, 20, 40].includes(v.talkSeconds) ? v.talkSeconds : 20,
+    agentDrinks: [0, 1, 2].includes(v.agentDrinks) ? v.agentDrinks : 1,
   }
 }
 function deal(r) {
@@ -849,6 +850,7 @@ const actions = new Set([
   'clearDrink',
   'answer',
   'agent',
+  'live',
   'wish',
   'react',
   'guess',
@@ -909,6 +911,9 @@ export default {
     if (['solo', 'bot', 'add', 'remove'].includes(a))
       return fail('Practice rooms are no longer available.')
     if (!actions.has(a)) return fail('Unknown action', 400)
+    // Live movement is stored beside a room, never opened as one.
+    if (String(code).includes('~')) return fail('Room expired or code not found')
+    if (a === 'live') return Response.json(await agentLive(db, code, key, x))
     // Opening a shared link does not claim a seat. Joining with a name does.
     if (a === 'pair') {
       if (typeof code !== 'string' || !/^p[a-f0-9]{32}$/.test(code))

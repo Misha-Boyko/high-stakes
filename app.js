@@ -11,7 +11,15 @@ const names = [
     'Wavelength',
     'Double Agent',
   ],
-  colors = ['#bea3ff', '#ff8173', '#ffbd50', '#64e4bf', '#78ccff', '#ff9cc7', '#b4e36b'],
+  colors = [
+    '#bea3ff',
+    '#ff8173',
+    '#ffbd50',
+    '#64e4bf',
+    '#78ccff',
+    '#ff9cc7',
+    '#b4e36b',
+  ],
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
@@ -108,10 +116,10 @@ function grid() {
         const subtitle = needsFour
           ? '4+ players'
           : needsThird
-          ? '3+ players'
-          : r && g === 0
-            ? 'Out loud'
-            : modes[g]
+            ? '3+ players'
+            : r && g === 0
+              ? 'Out loud'
+              : modes[g]
         const mine = voting && r.wishes?.[r.me] === g
         const action = voting ? `send('wish',${g})` : `pickGame(${g})`
         return `<button ${needsThird || needsFour ? 'disabled' : ''} class="tile tile-${g}${mine ? ' wished' : ''}" ${voting ? `aria-pressed="${mine}"` : ''} style="--c:${colors[g]}" onclick="${action}">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span>${wishTags(g)}</button>`
@@ -262,9 +270,7 @@ function historyView() {
             `<div class="history">${esc(r.names[k])} targeted ${esc(r.names[j])}${r.result.hits.includes(j) ? ' +1' : ''}</div>`,
         )
         .join('') || '') +
-      (r.log.length
-        ? '<div class="history">' + moveLog() + '</div>'
-        : '') +
+      (r.log.length ? '<div class="history">' + moveLog() + '</div>' : '') +
       btn('Done', 'closeM()'),
   )
 }
@@ -491,6 +497,11 @@ const tips = [
     'One person sees a secret spot between two extremes. Say an example that fits that spot, without saying the number.',
     'Everyone else drags to their best guess and locks it in. The target appears when everyone has guessed.',
     'Within 5 earns 3 points, within 15 earns 2, and within 25 earns 1. The clue giver gets the rounded average. Two players share a score.',
+  ],
+  [
+    'Two crews play six live games out of twelve. Every one needs the whole crew, and everybody plays at once.',
+    'Each job has a Driller who counts extra. A mole may be tripping on purpose, but so might your clumsy mate.',
+    'After each job the losing crew drinks. The deepest crew wins $300 each. Naming your mole at the end pays $200. Drinks are optional.',
   ],
 ]
 
@@ -757,8 +768,15 @@ function tick() {
     return
   }
   const waitingForSpin = r?.g === 2 && !r.end && !landedSpin && r.turn !== r.me
-  const liveJob = r?.g === 6 && !r.end
-  const interval = waitingForSpin || liveJob ? 450 : 850
+  // Double Agent moves between phases quickly. While a game is on, the live
+  // channel already says when the room has moved on.
+  const lively = r?.g === 6 && !r.end
+  const interval =
+    lively && agentPlaying(r) && !r.away.includes(r.me) && agentRun
+      ? 1500
+      : waitingForSpin || lively
+        ? 450
+        : 850
   if (r && !r.practice && !r.sharedWheel && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }

@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: clamp(6px, 1.3dvh, 12px);
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 .mode-6 > * {
   flex: none;
@@ -178,88 +178,6 @@
   margin: 0;
   font-size: 15px;
 }
-.drillers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 16px;
-  color: var(--crew);
-  font-size: 15px;
-}
-.drillers span {
-  color: var(--crew);
-}
-.agentStage {
-  display: grid;
-  align-content: center;
-  gap: 12px;
-  min-height: min(56dvh, 390px);
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.agentCount {
-  font: 110px/1 Big;
-  color: var(--accent);
-}
-.agentTrigger {
-  min-height: min(26dvh, 190px);
-  border-radius: 24px;
-  font: 52px/1 Big;
-  text-transform: uppercase;
-}
-.needleTrack {
-  position: relative;
-  height: 74px;
-  margin: 0 8px;
-  border-radius: 12px;
-  background: var(--panel);
-}
-.needleTrack :is(u, i) {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  margin-left: -3px;
-  border-radius: 4px;
-  background: #64e4bf;
-}
-.needleTrack i {
-  top: -8px;
-  bottom: -8px;
-  left: 0;
-  background: #ff5f56;
-}
-.agentDots {
-  width: min(100%, 48dvh, 420px);
-  margin: auto;
-  border-radius: 16px;
-  background: var(--panel);
-  fill: var(--accent);
-}
-.agentCode {
-  color: var(--accent);
-  font: clamp(58px, 19vw, 92px) / 1 Big;
-  letter-spacing: 0.06em;
-}
-.agentEntry {
-  min-height: 1em;
-  color: var(--accent);
-  font: 48px/1 Big;
-  letter-spacing: 0.06em;
-}
-.keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-}
-.keypad button {
-  padding: 6px;
-  font-size: 22px;
-}
-.jobNo {
-  font-variant-numeric: tabular-nums;
-}
 .unmasked {
   padding: 7px 12px;
   border-left: 4px solid var(--crew);
@@ -272,8 +190,132 @@
   font-size: 13px;
   line-height: 1.3;
 }
-/* A stray reaction must never sit under a thumb during a job. */
-.mode-6:has(.agentStage) + .dock .reactions {
+.arena {
+  display: block;
+  width: min(100%, calc((100dvh - 216px) * 6 / 7), 510px);
+  aspect-ratio: 6 / 7;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: #1a1728;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.arena.demo {
+  flex: none;
+  width: min(38vw, 22dvh, 190px);
+  margin: 0;
+  pointer-events: none;
+}
+.mode-6 .arenaHint {
+  line-height: 1.2;
+}
+.tug {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 19px/1 Big;
+  text-transform: uppercase;
+}
+.tug b:first-child {
+  color: #ffd068;
+}
+.tug b:last-child {
+  color: #8fd3ff;
+}
+.tug span {
+  flex: 1;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #8fd3ff;
+}
+.tug i {
+  display: block;
+  width: 50%;
+  height: 100%;
+  border-right: 3px solid #fff;
+  background: #ffd068;
+  transition: width 0.25s;
+}
+.mode-6 .drillCall {
+  color: var(--accent);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.nextUp {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+.nextUp p {
+  margin-top: 6px;
+  color: var(--paper);
+  line-height: 1.25;
+}
+.drinkTime {
+  padding: 16px 14px;
+  border-radius: 20px;
+  background: #ffbd50;
+  color: #2b1703;
+}
+.drinkTime.safe {
+  background: #2c4a38;
+  color: var(--paper);
+}
+.mode-6 .drinkTime h3 {
+  font-size: 54px;
+}
+.drinkTime strong {
+  display: block;
+  margin: 4px 0;
+  font-size: 34px;
+}
+.mode-6 .drinkTime p {
+  color: inherit;
+  line-height: 1.3;
+}
+.glasses {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+.glass {
+  display: grid;
+  gap: 1px;
+  min-width: 84px;
+  max-width: 130px;
+  padding: 7px 10px;
+  border-top: 4px solid var(--av);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.glass b {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glass small {
+  font-size: 13px;
+}
+.mode-6 .gift {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #ffbd5024;
+  color: #ffd68e;
+  line-height: 1.3;
+}
+.crewRow em {
+  color: #ffd68e;
+  font-style: normal;
+}
+/* A stray reaction must never sit under a thumb during a game. */
+.mode-6:has(.arena:not(.demo)) + .dock .reactions,
+.mode-6:has(.arena:not(.demo)) ~ .board {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -298,24 +340,13 @@
     }
   }
 }
-@media (max-height: 440px) and (orientation: landscape) {
-  .agentStage {
-    min-height: 0;
-  }
-  .agentTrigger {
-    min-height: 90px;
-  }
-  .keypad {
-    grid-template-columns: repeat(6, 1fr);
-  }
-}
 .tv .mode-6 {
   gap: 2vh;
 }
 .tv .mode-6 h3 {
   font-size: 7vh;
 }
-.tv .mode-6 :is(.agentBar, .race > div, .drillers, .unmasked, .crewRow b) {
+.tv .mode-6 :is(.agentBar, .race > div, .unmasked, .crewRow b) {
   font-size: 3vh;
 }
 .tv .race > div {
@@ -343,11 +374,43 @@
 .tv .mode-6.ended .race {
   display: none;
 }
+.tv .arena {
+  width: min(100%, calc(68vh * 6 / 7));
+  max-width: none;
+}
+.tv .arena.demo {
+  width: 21vh;
+}
+.tv .tug {
+  font-size: 5vh;
+}
+.tv .tug span {
+  height: 2.4vh;
+}
+.tv .mode-6 .drinkTime h3 {
+  font-size: 12vh;
+}
+.tv .glass {
+  min-width: 18vh;
+  max-width: 30vh;
+}
+.tv .glass b {
+  font-size: 3.4vh;
+}
 @media (max-height: 440px) and (orientation: landscape) {
-  .mode-6:has(.agentStage) .race {
+  .arena:not(.demo) {
+    width: calc((100dvh - 150px) * 6 / 7);
+  }
+  .mode-6 .arenaHint,
+  .mode-6 .drillCall,
+  .mode-6 .agentCard .roleIcon,
+  .mode-6:not(.ended):not(:has(.reveal)) .race {
     display: none;
   }
-  .agentStage {
-    gap: 6px;
-  }
+}
+.mode-6 .reveal h4 {
+  font-size: 27px;
+}
+.tv .mode-6 .reveal h4 {
+  font-size: 6vh;
 }
