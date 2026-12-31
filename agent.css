@@ -139,10 +139,6 @@
 .crewRow.own {
   box-shadow: inset 4px 0 var(--accent);
 }
-.crewRow.driller {
-  outline: 2px solid var(--crew);
-  outline-offset: -2px;
-}
 .reveal {
   display: grid;
   gap: 8px;
@@ -192,7 +188,7 @@
 }
 .arena {
   display: block;
-  width: min(100%, calc((100dvh - 216px) * 6 / 7), 720px);
+  width: min(100%, calc((100dvh - 238px) * 6 / 7), 720px);
   aspect-ratio: 6 / 7;
   margin: 0 auto;
   border-radius: 16px;
@@ -239,10 +235,139 @@
   background: #ffd068;
   transition: width 0.25s;
 }
-.mode-6 .drillCall {
-  color: var(--accent);
-  font-size: 15px;
+/* The leaderboard, between games and at the end. */
+.ladder {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rung {
+  display: grid;
+  grid-template-columns: 26px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 12px 3px 8px;
+  border-left: 5px solid var(--crew);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: left;
+}
+.rung.own {
+  background: #45434f;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.rung i {
+  font: 24px/1 Big;
+  font-style: normal;
+  text-align: center;
+}
+.rung > span {
+  min-width: 0;
+}
+.rung b {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rung small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.rung em {
+  color: #ffd68e;
+  font-style: normal;
+}
+.rung strong {
+  font: 26px/1 Big;
+  font-variant-numeric: tabular-nums;
+}
+.rung u {
+  font-size: 13px;
+  text-decoration: none;
+}
+.rung .up {
+  color: #8df07f;
+}
+.rung .down {
+  color: #ff9a90;
+}
+.stash {
+  color: #ffd068;
+  font-size: 14px;
+}
+/* And the same thing in one line while you play. */
+.stage {
+  display: grid;
+  gap: 6px;
+}
+.liveBoard {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.liveBoard li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px;
+  border-left: 3px solid var(--crew);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.liveBoard .own {
+  background: #56535f;
+}
+.liveBoard i {
+  color: var(--soft);
+  font-style: normal;
+}
+.liveBoard b {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mode-6 .liveBoard strong {
+  font: 15px/1 Big;
+  font-variant-numeric: tabular-nums;
+}
+.giveOut {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #ffbd5024;
+}
+.giveOut h4 {
+  margin: 0 0 8px;
+  color: #ffd68e;
+  font-size: 17px;
+}
+.giveOut > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.giveOut button {
+  overflow: hidden;
+  min-height: 44px;
+  padding: 6px;
+  border-bottom: 4px solid var(--crew);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nextUp {
   display: flex;
@@ -303,6 +428,10 @@
   font-size: 13px;
 }
 .mode-6 .gift {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
   padding: 8px 12px;
   border-radius: 12px;
   background: #ffbd5024;
@@ -319,8 +448,9 @@
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .reveal.fresh .crewRow {
-    animation: crewFlip 280ms ease-out calc(300ms + var(--row) * 320ms) both;
+  .ladder.fresh .rung {
+    animation: crewFlip 280ms ease-out calc(300ms + (6 - var(--row)) * 260ms)
+      both;
   }
   .race.fresh .drill i {
     animation: drillIn 900ms ease-in-out 2700ms both;
@@ -378,6 +508,48 @@
   width: min(100%, calc(68vh * 6 / 7));
   max-width: none;
 }
+.tv .stage {
+  grid-template-columns: auto minmax(0, 42vh);
+  justify-content: center;
+  gap: 3vh;
+}
+.tv .stage .arena {
+  width: calc(70vh * 6 / 7);
+}
+.tv .stage.wide .arena {
+  width: 112vh;
+  aspect-ratio: 16 / 10;
+}
+.tv .liveBoard {
+  grid-auto-flow: row;
+  align-content: center;
+  gap: 1vh;
+  height: auto;
+}
+.tv .liveBoard li {
+  gap: 1.4vh;
+  padding: 0.9vh 1.6vh;
+  border-left-width: 0.8vh;
+  font-size: 3.4vh;
+}
+.tv .mode-6 .liveBoard strong {
+  font-size: 4.2vh;
+}
+.tv .rung {
+  grid-template-columns: 5vh 1fr auto auto;
+  min-height: 5.6vh;
+  padding: 0.3vh 2vh;
+}
+.tv .rung :is(i, strong) {
+  font-size: 4.6vh;
+}
+.tv .rung b {
+  font-size: 3vh;
+}
+.tv .mode-6 .rung small,
+.tv .rung u {
+  font-size: 2.1vh;
+}
 .tv .arena.demo {
   width: 21vh;
 }
@@ -397,10 +569,44 @@
 .tv .glass b {
   font-size: 3.4vh;
 }
-/* On a computer the intro already explained the game, so the arena gets the room. */
+/* A computer has room to spare. The game takes the full height, the wide ones
+take the width too, and the leaderboard moves to the side. */
 @media (min-width: 900px) and (min-height: 441px) {
-  .arena:not(.demo) {
-    width: min(100%, calc((100dvh - 172px) * 6 / 7), 720px);
+  body:not(.tv) main:has(.stage) {
+    max-width: 1500px;
+  }
+  body:not(.tv) .game.mode-6:has(.stage) {
+    width: 100%;
+  }
+  .mode-6:has(.stage) .agentBar,
+  .mode-6:has(.stage) .tug {
+    width: min(100%, 1100px);
+    margin-inline: auto;
+  }
+  body:not(.tv) .stage {
+    --tall: calc(100dvh - 190px);
+    grid-template-columns: auto minmax(130px, 210px);
+    justify-content: center;
+    gap: 14px;
+  }
+  body:not(.tv) .stage .arena {
+    width: min(calc(var(--tall) * 6 / 7), calc(100vw - 280px));
+  }
+  body:not(.tv) .stage.wide .arena {
+    width: min(calc(var(--tall) * 1.6), calc(100vw - 280px));
+    aspect-ratio: 16 / 10;
+  }
+  body:not(.tv) .liveBoard {
+    grid-auto-flow: row;
+    align-content: center;
+    height: auto;
+  }
+  body:not(.tv) .liveBoard li {
+    padding: 8px 10px;
+    font-size: 16px;
+  }
+  body:not(.tv) .mode-6 .liveBoard strong {
+    font-size: 21px;
   }
   .mode-6 .arenaHint {
     display: none;
@@ -415,9 +621,19 @@
     margin: auto;
     width: calc((100dvh - 8px) * 6 / 7);
   }
+  .liveBoard {
+    position: fixed;
+    bottom: 12px;
+    left: max(10px, env(safe-area-inset-left));
+    grid-auto-flow: row;
+    width: min(200px, calc((100vw - 100dvh * 6 / 7) / 2 - 20px));
+    height: auto;
+  }
+  .liveBoard li {
+    min-height: 24px;
+  }
   .mode-6:has(.arena:not(.demo)) small,
   .mode-6 .arenaHint,
-  .mode-6 .drillCall,
   .mode-6 .agentCard .roleIcon,
   .mode-6:not(.ended):not(:has(.reveal)) .race {
     display: none;
@@ -443,4 +659,14 @@
 }
 .tv .drinkTime .glass b {
   font-size: 5vh;
+}
+
+/* One tap, one minigame. */
+.pickOne {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 8px;
+}
+.pickOne button {
+  padding: 10px 8px;
 }

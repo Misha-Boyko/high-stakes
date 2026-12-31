@@ -52,7 +52,7 @@ async function open(count, settings) {
 // Skip the countdown.
 const unlock = () => patch({ voteDeadline: Date.now() + 5000 })
 const expire = () => patch({ voteDeadline: Date.now() - 1 })
-const report = (score, crew = score, n = score) => ({ score, n, of: 100, crew })
+const report = (score) => ({ score, n: score, of: 100, beers: 0 })
 async function ready() {
   for (const i of seats()) if (load().acts[i] == null) await act(true, i)
 }
@@ -61,20 +61,12 @@ async function warmUp() {
   unlock()
   for (const i of seats()) await act(report(90), i)
 }
-async function pickDrillers() {
-  for (const t of [0, 1]) {
-    const r = load()
-    const s = await play('poll', null, r.captains[t])
-    await act(s.choices[t][0], r.captains[t])
-  }
-}
 async function job(crews = [80, 60], silent) {
-  await pickDrillers()
+  await ready()
   assert.equal(load().phase, 'play')
   unlock()
   for (const i of seats())
-    if (load().team[i] !== silent)
-      await act(report(50, crews[load().team[i]]), i)
+    if (load().team[i] !== silent) await act(report(crews[load().team[i]]), i)
   if (silent != null) {
     expire()
     await play('poll')
@@ -121,28 +113,17 @@ for (const i of seats())
 assert(!('mole' in (await play('tv'))))
 await ready()
 
-// The captain decides, and only a legal choice counts.
 let r = load()
-assert.equal(r.phase, 'pick')
+assert.equal(r.phase, 'next')
 assert.equal(r.job, 0)
-const [cap] = r.captains
 const mates = seats().filter((j) => team[j] === 0)
 const rivals = seats().filter((j) => team[j] === 1)
-await act(
-  mates[0],
-  mates.find((j) => j !== cap),
-)
-await act(rivals[0], cap)
-await act('0', cap)
-assert.equal(load().drillers[0], null)
-await act(cap, cap)
-assert.equal(load().drillers[0], cap)
-await act(r.captains[1], r.captains[1])
+await ready()
 r = load()
 assert.equal(r.phase, 'play')
 
 // Live movement. Everyone sees the others, never an old game or a bad trail.
-const trail = (n) => [[n, 10, 20, 0, 1, 2 ** 30, -5]]
+const trail = (n) => [[n, 10, 20, 0, 1, 2 ** 30, -5, 60]]
 const live = (i, moves, step = load().step) =>
   raw('live', { step, trail: moves }, i)
 const saved = load()
@@ -153,20 +134,20 @@ for (const bad of [
   null,
   [],
   'x',
-  [[1, 2, 3, 4, 5, 6]],
-  [[1, 2, 3, 4, 5, 6, 0.5]],
-  [[1, 2, 3, 4, 5, 6, 2 ** 31]],
-  [[1, 2, 3, 4, 5, 6, '<b>']],
+  [[1, 2, 3, 4, 5, 6, 7]],
+  [[1, 2, 3, 4, 5, 6, 7, 0.5]],
+  [[1, 2, 3, 4, 5, 6, 7, 2 ** 31]],
+  [[1, 2, 3, 4, 5, 6, 7, '<b>']],
   Array(9).fill(trail(1)[0]),
 ])
   await live(0, bad)
 await live(0, trail(999), load().step - 1)
 assert.deepEqual((await live(1, trail(140))).live, { 0: trail(70) })
 const [stranger] = [crypto.randomUUID()]
-const own = keys[0]
+const hostKey = keys[0]
 keys[0] = stranger
 const watched = await live(0, trail(5))
-keys[0] = own
+keys[0] = hostKey
 assert.deepEqual(watched.live, { 0: trail(70), 1: trail(140) }, 'A TV watches')
 assert.deepEqual(load(), saved, 'Movement never touches the room')
 assert.equal(
@@ -182,51 +163,70 @@ code = 'NOPE1'
 assert.deepEqual((await live(0, trail(5), 0)).live, {})
 code = room
 
-// The crew scores together. The middle report settles small differences, and
-// silly, late or stale reports do not count.
+// Everyone scores for themselves and a crew gets the average. Silly, late or
+// stale reports do not count.
 unlock()
 for (const bad of [
   null,
   {},
   'abc',
   7,
-  { ...report(50), crew: 101 },
+  { ...report(50), score: 101 },
   { ...report(50), n: -1 },
   { ...report(50), score: 5.5 },
-  { score: 50, n: 5, of: 9 },
+  { ...report(50), beers: 3 },
+  { ...report(50), beers: -1 },
+  { score: 50, n: 5 },
 ])
-  await act(bad, cap)
+  await act(bad, 0)
 assert.deepEqual(load().acts, {})
 const { step } = load()
-for (const [k, i] of mates.entries())
-  await act(report(i === cap ? 95 : 40 + k, [70, 71, 72, 73][k]), i)
-for (const [k, i] of rivals.entries())
-  await act(report(i === r.captains[1] ? 80 : 30 - k, 40), i)
-await play('agent', { step, v: report(100) }, cap)
+const star = mates[0],
+  low = rivals.at(-1)
+const own = (i) => (i === star ? 95 : i === low ? 10 : team[i] ? 40 : 70)
+for (const i of seats())
+  await act({ ...report(own(i)), beers: i === low ? 2 : 0 }, i)
+await play('agent', { step, v: report(100) }, star)
 r = load()
 assert.equal(r.phase, 'reveal')
-assert.deepEqual(r.history[0].gains, [mates.length === 4 ? 72 : 71, 40])
-// The losers drink, the worst run drinks again, and a winning Driller gives.
+const mean = (list) =>
+  Math.round(list.reduce((sum, i) => sum + own(i), 0) / list.length)
+assert.deepEqual(r.history[0].gains, [mean(mates), mean(rivals)])
+assert.deepEqual(r.points, seats().map(own))
+// The losers drink and the worst run drinks again. The top score and the beers
+// grabbed on the way turn into sips to give.
 let { drinks } = r.history[0]
-const low = rivals.filter((i) => i !== r.history[0].drillers[1]).at(-1)
 assert.equal(drinks.loser, 1)
-assert.deepEqual(drinks.worst, [low])
-for (const i of seats())
+assert.deepEqual([drinks.worst, drinks.stars], [[low], [star]])
+for (const i of seats()) {
   assert.equal(drinks.sips[i], i === low ? 2 : team[i], 'Seat ' + i)
-assert.equal(drinks.give, cap)
-assert.equal(drinks.amount, 2)
+  assert.equal(r.stash[i], i === low || i === star ? 2 : 0)
+}
 await ready()
 assert.equal(load().phase, 'drink')
+for (const bad of [
+  { give: low, left: 1 },
+  { give: star, left: 2 },
+  { give: 99, left: 2 },
+  { give: '1', left: 2 },
+  { give: null, left: 2 },
+])
+  await act(bad, star)
+await act({ give: star, left: 0 }, mates[1])
+assert.deepEqual(load().stash, r.stash, 'No bad gift goes through')
+await act({ give: low, left: 2 }, star)
+await act({ give: low, left: 2 }, star)
+assert.equal(load().stash[star], 1, 'A repeat never pours twice')
+;({ drinks } = load().history[0])
+assert.deepEqual(drinks.given, [[star, low]])
+assert.equal(drinks.sips[low], 3)
 await ready()
-assert.equal(load().phase, 'pick')
+assert.equal(load().phase, 'next')
+assert.equal(load().stash[star], 1, 'Sips keep until later')
 assert.deepEqual(
   (await live(1, trail(3))).live,
   {},
   'No movement outside a game',
-)
-assert(
-  !(await play('poll', null, load().captains[0])).choices[0].includes(cap),
-  'Nobody drills twice in a row',
 )
 
 // Two missed jobs mark a phone as away. It stops costing its crew anything.
@@ -248,7 +248,6 @@ patch({ idle: seats().map(() => 0) })
 await job([50, 50])
 ;({ drinks } = load().history.at(-1))
 assert.equal(drinks.loser, -1)
-assert.equal(drinks.give, null)
 assert(
   drinks.sips.every((n) => n === 0),
   'A dead heat costs nobody a sip',
@@ -275,6 +274,7 @@ assert.equal(load().phase, 'accuse')
 async function verdict(depth, votes) {
   patch({
     depth,
+    points: seats().map(() => 0),
     phase: 'accuse',
     end: false,
     acts: {},
@@ -298,7 +298,7 @@ assert.deepEqual([...result.caught].sort(), [...moles].sort())
 for (const i of seats())
   assert.equal(
     result.pay[i],
-    moles.includes(i) ? 0 : team[i] ? 200 : 500,
+    moles.includes(i) ? 0 : team[i] ? 200 : 400,
     'Seat ' + i,
   )
 result = await verdict([400, 300], loyalMate)
@@ -307,7 +307,7 @@ assert.equal(result.pay[moles.find((j) => team[j] === 1)], 600)
 assert.equal(result.pay[moles.find((j) => team[j] === 0)], 0)
 const total = (t) =>
   result.pay.reduce((sum, v, j) => sum + (team[j] === t ? v : 0), 0)
-assert.equal(total(0), 300 * (mates.length - 1), 'A wrong name moves $100')
+assert.equal(total(0), 200 * (mates.length - 1), 'A wrong name moves $100')
 result = await verdict([300, 300], (i) =>
   i === moleOf(i) ? loyalMate(i) : moleOf(i),
 )
@@ -319,7 +319,21 @@ for (const bad of [-1, 0, team.findIndex((t) => t !== team[0]), 99, '1', null])
 assert.deepEqual(load().acts, {})
 patch({ sureMoles: false, moles: [] })
 result = await verdict([0, 1], () => -1)
-assert(result.pay.every((v, j) => v === (team[j] ? 500 : 200)))
+assert(result.pay.every((v, j) => v === (team[j] ? 400 : 200)))
+// The top three get paid, whoever they are. Equal points share a place.
+patch({
+  phase: 'accuse',
+  end: false,
+  acts: {},
+  voteDeadline: Date.now() + 5000,
+})
+patch({ points: [50, 90, 90, 70, 10, 0, 0], score: seats().map(() => 0) })
+for (const i of seats()) await act(-1, i)
+{
+  const plain = (i) => (team[i] ? 400 : 200)
+  const extra = load().result.pay.map((v, i) => v - plain(i))
+  assert.deepEqual(extra, [0, 300, 300, 100, 0, 0, 0])
+}
 // Getting caught costs three sips and getting fooled two.
 patch({ sureMoles: true, moles })
 result = await verdict([400, 300], (i) =>
@@ -331,12 +345,15 @@ for (const i of seats())
     moles.includes(i) ? (team[i] ? 0 : 3) : team[i] ? 2 : 0,
   )
 const after = await play('next')
-assert.equal(load().lineup.filter((k) => k < 12).length, 1, 'One flat game')
-assert.equal(
-  new Set([...lineup, ...load().lineup].filter((k) => k >= 12)).size,
-  readFileSync('build.mjs', 'utf8').match(/games3d\//g).length,
-  'Two matches show every 3D game',
-)
+const second = load().lineup
+assert(lineup.includes(8), 'A first match has Split the Steak')
+for (const list of [lineup, second]) {
+  assert(list.includes(6), 'Every match has Hot Potato')
+  assert.equal(list.filter((k) => k > 15).length, 2, 'Two duels')
+  assert.equal(list.filter((k) => k === 8 || k === 12).length, 1, 'One cut')
+}
+const shown = new Set([...lineup, ...second])
+assert.equal(shown.size, 10, 'A rematch repeats Hot Potato and the finale')
 assert.equal(after.phase, 'warmup')
 assert.equal(after.history.length, 0)
 assert.deepEqual(after.score, result.pay, 'Money carries over')
@@ -355,10 +372,11 @@ await ready()
 await job()
 assert.equal(load().history[0].drinks, null)
 await ready()
-assert.equal(load().phase, 'pick')
-// With moles off it is only the games: no warm-up, roles, captains or accusing.
+assert.equal(load().phase, 'next')
+assert(load().stash.every((n) => n === 0))
+// With moles off it is only the games: no warm-up, roles or accusing.
 s = await open(6, { mole: 0 })
-assert.equal(s.phase, 'pick')
+assert.equal(s.phase, 'next')
 assert(!('mole' in s) && !s.moleOn)
 assert.deepEqual(load().moles, [])
 const phases = new Set()
@@ -367,15 +385,13 @@ for (let k = 0; k < 40 && !load().end; k++) {
   if (load().phase === 'play') {
     unlock()
     for (const i of seats()) await act(report(load().team[i] ? 40 : 90), i)
-    const { drinks } = load().history.at(-1)
-    assert.equal(drinks.loser, 1)
-    assert.equal(load().team[drinks.give], 0, 'The best winner gives')
+    assert.equal(load().history.at(-1).drinks.loser, 1)
   } else await ready()
 }
-assert.deepEqual([...phases], ['pick', 'play', 'reveal', 'drink'])
+assert.deepEqual([...phases], ['next', 'play', 'reveal', 'drink'])
 assert.deepEqual(
   load().result.pay,
-  load().team.map((t) => (t ? 0 : 300)),
+  load().team.map((t) => (t ? 0 : 500)),
 )
 assert(load().result.sips.every((n) => n === 0))
 console.log('Double Agent crews, secrets, scoring, payouts and timeouts passed')
@@ -436,6 +452,7 @@ function phone(query = '') {
 }
 const solo = phone('?play=solo')
 solo.$('.tile-6').click()
+solo.tap('Full match')
 await solo.wait()
 const real = Date.now
 const settings = () => solo.w.eval('r')
@@ -491,21 +508,23 @@ for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
   if (phase === 'play') {
     await perform(solo, guard % 2 === 0)
     const { results } = settings().history.at(-1)
-    assert(results.every((x) => x.n != null && x.crew != null))
+    assert(results.every((x) => x.n != null && x.beers != null))
     continue
   }
-  if (phase === 'pick') {
+  if (phase === 'next') {
     assert(solo.$('.arena.demo'))
-    const own = solo.$('button.crewRow:not(:disabled)')
-    ;(own ?? solo.$('.game .primary')).click()
+    solo.tap('Ready')
   } else if (phase === 'accuse') solo.$('.agentList button').click()
   else {
     if (phase === 'reveal')
-      assert.equal(
-        solo.w.document.querySelectorAll('.reveal .crewRow').length,
-        7,
-      )
+      assert.equal(solo.w.document.querySelectorAll('.ladder .rung').length, 7)
     else {
+      const mine = settings().stash[0]
+      if (mine) {
+        solo.$('.giveOut button').click()
+        await solo.wait()
+        assert.equal(settings().stash[0], mine - 1)
+      }
       const { sips } = settings().history.at(-1).drinks
       assert.equal(
         solo.w.document.querySelectorAll('.glass').length,
@@ -534,7 +553,7 @@ for (const [i, p] of party.entries()) {
 }
 await host.sync()
 host.$('.tile-6').click()
-for (const id of ['driller', 'talkSeconds', 'agentDrinks', 'mole'])
+for (const id of ['talkSeconds', 'agentDrinks', 'mole'])
   assert(host.$('#' + id))
 host.$('#applyRules').click()
 await host.wait()
@@ -582,18 +601,27 @@ const stage = ana.$('.arena')
 await host.sync()
 await ana.sync()
 assert.equal(ana.$('.arena'), stage, 'A poll never rebuilds a running game')
-for (const phase of ['role', 'pick', 'play', 'reveal', 'drink']) {
+for (const phase of ['role', 'next', 'play', 'reveal', 'drink']) {
   expire()
   await tv.sync()
   await Promise.all(party.map((p) => p.sync()))
-  if (phase === 'pick') {
+  if (phase === 'next') {
     ana.tap('Check my role')
     assert(ana.$('#modal .agentRole'))
   }
   assert.equal(host.w.eval('r.phase'), phase)
   assert(!ana.$('#app').innerHTML.includes('<b>Al</b>'))
   assert(!tv.$('.game button'))
-  if (phase === 'play') assert(!ana.$('#modal').open, 'A game closes the role')
+  if (phase === 'play') {
+    assert(!ana.$('#modal').open, 'A game closes the role')
+    for (const [p, rows] of [
+      [ana, 4],
+      [tv, 4],
+    ]) {
+      p.w.agentTick()
+      assert.equal(p.w.document.querySelectorAll('.liveBoard li').length, rows)
+    }
+  }
 }
 for (let k = 0; k < 40 && !load().end; k++) {
   expire()

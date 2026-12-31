@@ -16,13 +16,6 @@ const roofFell = ['MIND THE GAP', 'GRAVITY WINS', 'SPLAT', 'WRONG WAY: DOWN']
 const roofCheer = ['CLEAN', 'SMOOTH', 'FILTHY', 'SHOW-OFF', 'UNREAL']
 // What the jump button says right now. Set while drawing.
 let roofWord = 'JUMP'
-// How far apart two neighbours can run before the chain between them bites.
-// Mates are seen about half a second late, so it is long and springy.
-const roofSlack = 11
-const roofMates = (p, run) =>
-  run.crews[p.team].members
-    .map((m) => m.p)
-    .filter((q) => Math.abs(q.idx - p.idx) === 1)
 const roofHangs = (q) => q.mask === 5
 const roofMouse = () => matchMedia('(pointer: fine)').matches
 const roofSay = (p, text) => {
@@ -78,7 +71,7 @@ function roofJump(p, run, again) {
 }
 arcade.push({
   name: 'Rooftop Run',
-  how: 'You are chained together. Jump on the glow, all at once!',
+  how: 'Race over the roofs. Jump on the glow.',
   button: 'LEFT runs · RIGHT jumps',
   did: '% done without a rescue',
   roast: 'went down on every single roof.',
@@ -209,8 +202,8 @@ arcade.push({
     let bag = ['bounce', 'double', 'vents', 'wall']
     while (roofEdge(path.at(-1)) < goal) {
       const share = roofEdge(path.at(-1)) / goal
-      if (gates.length < 2 && share > [0.3, 0.68][gates.length]) {
-        // Everybody on the plate, and it throws the crew over a whole roof.
+      if (share > ([0.2, 0.48, 0.76][gates.length] ?? 2)) {
+        // A plate that throws you over a whole roof.
         const roof = add(4, 'jump', { d: 11, w: 7.5, x: 0 })
         const gate = { n: gates.length, at: path.length - 1, roof }
         Object.assign(gate, { from: roofEdge(roof) - 6.6 })
@@ -247,10 +240,9 @@ arcade.push({
   },
   step(p, run, dt, input) {
     const { blocks, path, gates, end } = run.world
-    const c = run.crews[p.team]
     if (p.state === 2) return
     const place = path[p.at]
-    // After a fall you dangle from the chain until your crew hauls you up.
+    // After a fall you dangle from a drone until it hauls you up.
     if (p.fell) {
       p.down += dt
       p.mask = 5
@@ -260,9 +252,7 @@ arcade.push({
         return
       }
       if (p.haul < 1) {
-        // Every mate on their feet makes it quicker. Alone it takes longest.
-        const hands = c.members.filter((m) => m.p !== p && m.p.state !== 1)
-        p.haul += (0.48 + 0.38 * Math.min(2, hands.length)) * dt
+        p.haul += dt
         p.y = p.from[1] + 0.8 * p.haul
         p.x = p.from[0] + Math.sin(p.down * 7) * 0.5
         if (p.haul >= 1) p.from = [p.x, p.y, p.z]
@@ -324,40 +314,6 @@ arcade.push({
       }
     } else p.buffer -= dt
 
-    // The chain: it holds you back from slow mates and drags you after fast
-    // ones. Somebody dangling is dead weight.
-    let drag = 0,
-      hold = 1
-    p.tight = -1
-    for (const q of roofMates(p, run)) {
-      const gap = q.z - p.z
-      if (roofHangs(q)) {
-        hold = Math.min(hold, 0.5)
-        p.tight = q.seat
-        if (!(p.yanks ?? {})[q.seat] && p.ground) {
-          p.vz = Math.min(p.vz, -1)
-          p.kick = 1
-          if (p.me) {
-            buzz(30)
-            tone(160, 0.12, 0.05)
-          }
-        }
-      }
-      ;(p.yanks ??= {})[q.seat] = roofHangs(q)
-      if (gap < -roofSlack) {
-        const over = -gap - roofSlack
-        hold = Math.min(hold, clamp(1 - over / 6, 0.15, 1))
-        if (over > 2) p.tight = q.seat
-      } else if (gap > roofSlack)
-        drag = Math.max(drag, Math.min(5, (gap - roofSlack) * 1.3))
-    }
-    // Leaping together gives the whole chain a kick forward.
-    if (c.sync !== p.synced) {
-      p.synced = c.sync
-      if (c.sync) p.rush = 1.2
-    }
-    p.rush = Math.max(0, (p.rush ?? 0) - dt)
-
     const steady = p.ground || p.hover > 0
     if (p.leap) {
       // Steered through the air, unless you really fight it.
@@ -380,7 +336,7 @@ arcade.push({
         const vent = place.vents?.find((v) => v.z > p.z - 0.6)
         const near = clamp(1.6 - (roofEdge(place) - p.z) / 9, 0.4, 1.6)
         pull = clamp((line - p.x) * 2.2, -3.4, 3.4) * near
-        // Mates spread out until the roof gets narrow.
+        // Rivals spread out until the roof gets narrow.
         if (place.d > 6 && !place.beam && next.how !== 'walk')
           pull = Math.abs(line - p.x) < 1.2 ? 0 : pull
         // Only a nudge toward the open side. The steering is up to you.
@@ -389,19 +345,13 @@ arcade.push({
       p.vx += (mx * 5 + pull - p.vx) * grip
       // Nobody runs well on thin air.
       const speed = p.hover > 0 ? 3.4 : p.beamy ? 6.4 : top
-      const rush = p.rush > 0 ? 1.15 : 1
-      const pace = p.ground ? mz * speed * hold * rush + drag : mz * speed
-      p.vz += (Math.min(pace, 10) - p.vz) * grip
-      // Being dragged along is not running.
-      if (p.ground && drag && mz < 0.25) p.missed += Math.max(0, p.vz) * dt
+      p.vz += (mz * speed - p.vz) * grip
     }
 
     const gate = place.gate
-    const opened = gate && c.opened > gate.n
-    if (gate && opened && p.ground && p.z > gate.from && !tripped) {
-      // The plate throws you. With the whole crew on board it throws further.
-      const whole = c.whole[gate.n]
-      const i = Math.min(p.at + (whole ? 2 : 1), path.length - 1)
+    if (gate && p.ground && p.z > gate.from && !tripped) {
+      // The plate throws you over a whole roof.
+      const i = Math.min(p.at + 2, path.length - 1)
       const b = path[i]
       const x = b.x + (p.idx - (p.size - 1) / 2) * 1.2
       roofLaunch(p, i, 'roof', x, b.top + 0.05, roofFront(b) + 2, 9, 19)
@@ -409,9 +359,9 @@ arcade.push({
       p.twice = true
       if (p.me) {
         tone(260, 0.3, 0.05)
-        roofSay(p, whole ? 'WEEEEEE!' : 'WEAK LAUNCH')
+        roofSay(p, 'WEEEEEE!')
       }
-      p.flow = whole ? 5 : p.flow
+      p.flow = 5
     } else if (p.buffer > 0) {
       let jumped = false
       const bar = place.bars?.find((bar) => bar.z > p.z)
@@ -425,7 +375,6 @@ arcade.push({
         if (bar && bar.z - p.z < 4.6 && p.ground)
           roofLaunch(p, p.at, 'hop', p.x, p.y, bar.z + 1.6, 7.4, 9)
         else if (
-          (gate && !opened) ||
           !roofLeaps(next) ||
           roofEdge(place) - p.z > roofLit(place) ||
           !roofJump(p, run, false)
@@ -587,7 +536,7 @@ arcade.push({
     else if (held && p.sprung && !p.leap && next?.wall) {
       if (p.z > roofEdge(next.wall)) p.hover = roofHover
     }
-    if (gate && !opened) p.z = Math.min(p.z, gate.z - 0.5)
+    if (run.spots.length) takeMugs(p, run)
     p.far = Math.max(p.far, p.ground ? p.z : 0)
     p.did = clamp(Math.round((100 * (p.far - p.missed)) / end), 0, 100)
     p.n = p.did
@@ -605,11 +554,8 @@ arcade.push({
       p.fell = true
       p.down = p.haul = p.rise = p.flow = p.hover = p.spam = 0
       p.leap = null
-      // A mate further on hauls you over. So does a second fall in one place.
-      const ahead = c.members.some(
-        (m) => m.p !== p && next && m.at.z > roofFront(next),
-      )
-      p.back = p.at + (next && (ahead || p.again > 1) ? 1 : 0)
+      // A second fall in one place takes you over it.
+      p.back = p.at + (next && p.again > 1 ? 1 : 0)
       const b = path[p.back]
       // Ground you were carried over is not ground you covered.
       if (p.back > p.at) p.missed += b.z - place.z
@@ -621,12 +567,7 @@ arcade.push({
           : Math.max(roofFront(b) + 0.6, roofEdge(b) - 6),
       ]
       hurt(p, run, 9)
-      roofSay(
-        p,
-        ahead && p.back > p.at
-          ? 'DEAD WEIGHT'
-          : roofFell[p.falls % roofFell.length],
-      )
+      roofSay(p, roofFell[p.falls % roofFell.length])
     }
   },
   guest(p, run) {
@@ -646,11 +587,6 @@ arcade.push({
       return { mx: 0, mz: 1, taps: press(p.z > roofEdge(b.wall) - 4.4) }
     const toEdge = roofEdge(a) - p.z
     const pace = 0.8 + clamp(p.skill, 0, 1) * 0.2
-    if (a.gate && run.crews[p.team].opened <= a.gate.n) {
-      // Wait on the plate. Somebody clumsy stops just short of it.
-      const stop = p.skill < 0 && !right ? a.gate.from - 0.5 : a.gate.from + 2.5
-      return { mx: 0, mz: p.z < stop ? pace : 0 }
-    }
     if (p.ground || p.hover > 0) {
       const vent = a.vents?.find((v) => v.z > p.z - 0.6)
       if (vent) {
@@ -663,8 +599,12 @@ arcade.push({
         toEdge < Math.min(3.4, roofLit(a) - 0.1) &&
         roofLeaps(b) &&
         b.how !== 'pad'
+      const beer = run.spots.find((s, i) => {
+        const near = s.z > p.z && s.z < p.z + 6 && !((p.took >> i) & 1)
+        return near && guestNails(p, 500 + i)
+      })
       return {
-        mx: a.beam || b.beam ? lean(b.x) : 0,
+        mx: a.beam || b.beam ? lean(b.x) : beer ? lean(beer.x) : 0,
         mz: pace,
         taps: press(hop || jump),
       }
@@ -674,63 +614,19 @@ arcade.push({
     const short = !p.leap && p.vy < -1 && p.z > roofEdge(a) - 0.5
     return { mx: 0, mz: 1, taps: press(!p.twice && (wide || short)) }
   },
-  setup(c) {
-    c.opened = c.sync = 0
-    c.hops = {}
-    c.whole = []
-    c.there = []
+  crew() {},
+  // On the outer half of the big roofs, so each one costs a small detour.
+  mugSpots(world, random) {
+    const wide = world.path.filter(
+      (b, i) => i > 2 && b.how !== 'walk' && b.w > 6 && b.d > 7 && !b.vents,
+    )
+    const part = wide.length / 5
+    return Array.from({ length: Math.min(5, wide.length) }, (_, n) => {
+      const b = wide[Math.floor((n + random()) * part)]
+      const side = random() < 0.5 ? -1 : 1
+      return { x: b.x + side * 1.9, y: b.top, z: b.z - b.d * 0.1 }
+    })
   },
-  crew(c, run) {
-    const { gates, end } = run.world
-    const gate = gates[c.opened]
-    if (gate) {
-      c.there = c.members
-        .filter((m) => m.at.z > gate.from && m.at.state !== 1)
-        .map((m) => m.p.seat)
-      if (c.there.length) {
-        c.first ??= run.s
-        const all = c.there.length === c.members.length
-        // Nobody waits forever for a no-show.
-        if (all || run.s > c.first + 3) {
-          c.whole[gate.n] = all
-          c.opened++
-          c.first = null
-          c.clean = all
-          c.note = all ? 'ALL ABOARD' : 'LEFT BEHIND!'
-          c.noteAt = run.s
-        }
-      }
-    }
-    // Leaving a roof at the same moment counts as jumping together.
-    const { path } = run.world
-    for (const m of c.members) {
-      m.far = Math.max(m.far ?? 0, m.at.n)
-      m.z = Math.max(m.z ?? 0, m.at.z)
-      if (m.at.state === 2) m.home ??= run.s
-      m.edge ??= 0
-      while (path[m.edge + 1] && m.at.z > roofEdge(path[m.edge])) {
-        const i = m.edge++
-        if (!roofLeaps(path[i + 1]) || m.at.state === 1) continue
-        const hop = (c.hops[i] ??= [])
-        hop.push(run.s)
-        if (hop.length !== Math.max(2, c.members.length - 1)) continue
-        if (run.s - hop[0] > 0.45) continue
-        c.sync++
-        c.note = 'IN SYNC!'
-        c.clean = true
-        c.noteAt = run.s
-      }
-    }
-    // The crew has only got as far as its last runner. What each of them did
-    // on their own feet, leaping together and finishing early fill the rest.
-    const last = Math.min(...c.members.map((m) => m.z)) / end
-    const own = c.members.reduce((sum, m) => sum + m.share * m.far, 0)
-    const homes = c.members.map((m) => m.home ?? run.secs)
-    const early = clamp((run.secs - Math.max(...homes)) / 4, 0, 1)
-    c.sum =
-      55 * clamp(last, 0, 1) + 0.33 * own + Math.min(8, c.sync) + 4 * early
-  },
-  result: (c) => c.sum,
   view(p, run) {
     const { path } = run.world
     const ease = Math.min(1, 0.11 * run.beat60)
@@ -756,8 +652,8 @@ arcade.push({
   scene(run, team, t, eye) {
     const { blocks, path, gates, end } = run.world
     run.eyeZ = eye[2]
-    const c = run.crews[team]
     const crew = run.players.filter((p) => p.team === team)
+    spots3(run)
     const star =
       run.players[run.focus] ?? crew.reduce((a, b) => (b.z > a.z ? b : a))
     const seen = (b) =>
@@ -884,59 +780,15 @@ arcade.push({
     for (const gate of gates) {
       const { roof } = gate
       if (!seen(roof)) continue
-      const open = c.opened > gate.n
-      const there = c.opened === gate.n ? c.there : []
-      const size = c.members.length
       const z = (gate.from + gate.z) / 2
       const deep = gate.z - gate.from
       box3([roof.x, roof.top + 0.06, z], [7, 0.08, deep], '#3a2f55')
-      // One tile each. It lights up when its owner is standing there.
-      c.members.forEach((m, i) => {
-        const on = open || there.includes(m.p.seat)
-        const beat = 0.5 + 0.5 * Math.sin(t * 8)
-        box3(
-          [roof.x + (i - (size - 1) / 2) * (6.6 / size), roof.top + 0.12, z],
-          [6.2 / size, 0.08, deep - 0.5],
-          on ? '#ffd068' : '#6b5fa0',
-          on ? 1 : 0.35 + beat * 0.4,
-        )
-      })
-      if (!open)
-        for (let i = -4; i < 5; i++)
-          box3(
-            [roof.x + i * 0.9, roof.top + 0.9, gate.z],
-            [0.16, 1.8, 0.16],
-            '#ff4d6d',
-            1,
-          )
-    }
-    // The chain, sagging between neighbours. Red means it is biting.
-    const line = [...crew].sort((a, b) => a.idx - b.idx)
-    for (let i = 1; i < line.length; i++) {
-      const [a, b] = [line[i - 1], line[i]]
-      const dx = b.x - a.x,
-        dy = b.y - a.y,
-        dz = b.z - a.z
-      const far = Math.hypot(dx, dy, dz)
-      const tight = far > roofSlack || roofHangs(a) || roofHangs(b)
-      const sag = tight ? 0.05 : clamp((roofSlack - far) * 0.12, 0.1, 0.55)
-      const count = clamp(Math.round(far * 1.6), 5, 16)
-      const turn = [Math.atan2(dx, dz), -Math.atan2(dy, Math.hypot(dx, dz)), 0]
-      for (let k = 0; k <= count; k++) {
-        const u = k / count
-        const long = Math.max(0.3, (far / count) * 0.8)
-        box3(
-          [
-            a.x + dx * u,
-            a.y + dy * u + 0.7 - 4 * sag * u * (1 - u),
-            a.z + dz * u,
-          ],
-          k % 2 ? [0.2, 0.09, long] : [0.09, 0.2, long],
-          tight ? '#ff3f4a' : k % 2 ? '#f4f1ff' : '#b9b4cc',
-          0.75,
-          turn,
-        )
-      }
+      box3(
+        [roof.x, roof.top + 0.12, z],
+        [6.6, 0.08, deep - 0.5],
+        '#ffd068',
+        0.7 + 0.3 * Math.sin(t * 8),
+      )
     }
     const last = blocks.at(-1)
     for (const side of [-1, 1])
@@ -987,7 +839,7 @@ arcade.push({
         p.me ? '#1d1626' : '#5c5060',
       )
     }
-    if (hung && p.size < 2 && z > run.eyeZ + 3.5) {
+    if (hung && z > run.eyeZ + 3.5) {
       // The rescue drone, and the rope you dangle from.
       box3([x, y + 3, z], [0.07, 2.6, 0.07], '#ffffff', 1)
       box3([x, y + 4.3, z], [1.1, 0.35, 0.8], '#ffd068', 0.5)
@@ -1048,37 +900,6 @@ arcade.push({
         pen.stroke()
       }
     }
-    if (c.first != null && gates[c.opened]) {
-      const missing = c.members.filter((m) => !c.there.includes(m.p.seat))
-      const names = missing.map((m) =>
-        m.p === me ? 'YOU' : looks[m.p.seat].name.toUpperCase(),
-      )
-      const size = c.members.length
-      const y = frame.y + 74
-      arcadeText(pen, `${c.there.length}/${size} ON BOARD`, 172, y, 26, '#fff')
-      if (names.length)
-        arcadeText(
-          pen,
-          names.includes('YOU')
-            ? 'GET ON THE PLATE!'
-            : 'YELL AT ' + names.join(' & ') + '!',
-          172,
-          y + 26,
-          20,
-          '#ffd068',
-        )
-    }
-    const hanging = c.members.filter((m) => m.p !== me && roofHangs(m.p))
-    if (me && run.done == null && !(c.first != null && gates[c.opened])) {
-      const call = roofHangs(me)
-        ? 'HANG ON!'
-        : hanging.length
-          ? 'HEAVE! ' + looks[hanging[0].p.seat].name.toUpperCase() + ' FELL'
-          : me.tight >= 0
-            ? 'WAIT FOR ' + looks[me.tight].name.toUpperCase()
-            : ''
-      if (call) arcadeText(pen, call, 172, 66, 24, '#ff8a7a')
-    }
     if (!me) return
     const mine = spot([me.x, me.y + 1.9, me.z])
     if (mine) arcadeText(pen, '▼', mine[0], mine[1], 18, '#fff')
@@ -1090,14 +911,13 @@ arcade.push({
     const left = roofEdge(here) - me.z
     const bar = here.bars?.find((b) => b.z > me.z)
     const again = me.leap?.kind === 'mid' && !me.twice && me.air > 0.12
-    const waits = here.gate && c.opened <= here.gate.n
     const now =
       again ||
       me.hover > 0 ||
       (me.wall && me.z > roofEdge(next.wall) - 5) ||
       (me.ground &&
         ((bar && bar.z - me.z < 4.6) ||
-          (roofLeaps(next) && !here.pad && !waits && left < roofLit(here))))
+          (roofLeaps(next) && !here.pad && !here.gate && left < roofLit(here))))
     if (again) roofWord = 'AGAIN'
     if (now) {
       // The button itself lights up, right under the thumb.
@@ -1122,10 +942,9 @@ arcade.push({
           36,
           '#8df07f',
         )
-    } else if (waits && me.z < here.gate.from)
-      arcadeText(pen, 'GET ON THE PLATE', 180, 192, 24, '#ffd068')
+    }
     // Somebody who has not found the stick yet.
-    me.idle = Math.abs(me.vz) < 0.5 && !waits ? (me.idle ?? 0) + run.beat60 : 0
+    me.idle = Math.abs(me.vz) < 0.5 ? (me.idle ?? 0) + run.beat60 : 0
     if (me.idle > 70)
       arcadeText(
         pen,

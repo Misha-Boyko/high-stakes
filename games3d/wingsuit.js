@@ -59,7 +59,7 @@ const windGust = (run, t) =>
 
 arcade.push({
   name: 'Wingsuit',
-  how: 'Follow your arrow. The WHOLE crew has to fit through.',
+  how: 'Follow your arrow. Hit every gate.',
   button: 'DRAG to fly',
   did: 'gates hit',
   roast: 'could not find the hole.',
@@ -150,10 +150,13 @@ arcade.push({
         },
       ],
     }
-    const order = Object.values(acts)
-      .map((act) => [random(), act])
-      .sort((a, b) => a[0] - b[0])
-      .map((a) => a[1])
+    // Everything once, then again in another order while there is time.
+    const order = [0, 1].flatMap(() =>
+      Object.values(acts)
+        .map((act) => [random(), act])
+        .sort((a, b) => a[0] - b[0])
+        .map((a) => a[1]),
+    )
     // Play as many acts as fit, then stretch them to end at the pool.
     const room = end - at - 2.3
     let total = 0
@@ -162,7 +165,7 @@ arcade.push({
       total += long
       return true
     })
-    const stretch = clamp(room / (total || 1), 1, 1.2)
+    const stretch = clamp(room / (total || 1), 1, 1.3)
     for (const [, play] of chosen) play(stretch)
     events.push({ at: at + 0.1, kind: 'pool' })
     at = end
@@ -279,7 +282,6 @@ arcade.push({
     // The hud names whoever missed. A blank note still plays the sound.
     else c.note = missed || c.run % 3 ? ' ' : 'ALL IN ×' + c.run
   },
-  result: crewShare,
   view(p, run, t) {
     const z = windZ(run, t)
     let { x, y } = p
@@ -330,6 +332,13 @@ arcade.push({
       if ((far < -20 && gate.kind !== 'pool') || far > 120) continue
       const at = gate.at * windSpeed
       const hot = gate === next
+      if (run.mugs.includes(gate.i) && far > 0) {
+        const own = run.players[run.focus] ?? crew[0]
+        const [mx, my] = windMid(gate, own, Math.min(t, gate.at))
+        const flat = gate.kind === 'squeeze' || gate.kind === 'pool'
+        const y = gate.kind === 'pool' ? windRoof + 1 : flat ? own.y : my
+        mug3(run, [mx, y - 0.8, at], 1.7)
+      }
       // Once passed, a gate keeps the colours it had.
       const lined = (p) =>
         far < 0

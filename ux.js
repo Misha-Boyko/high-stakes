@@ -88,7 +88,9 @@ function rankStrip() {
     : ''
 }
 function tvBoard() {
-  const rows = display ? standings() : []
+  // Double Agent has a leaderboard of its own until the match is over, and
+  // Loose Lips needs the room for its words.
+  const rows = display && (![6, 7].includes(r.g) || r.end) ? standings() : []
   return rows.length
     ? `<aside class="board"><h3>Standings</h3><ol>${standingRows(rows)}</ol></aside>`
     : ''
@@ -145,7 +147,8 @@ const goals = [
   'Don’t be on a loaded chamber when the points run out.',
   'Write what exactly one other person will write.',
   'Land close to the secret spot. The clue is your only hint.',
-  'Out-drill the other crew. Watch for a teammate who chokes on purpose.',
+  'Three lives, last one standing. Your crew scores your average. Watch for whoever chokes on purpose.',
+  'Find your crew’s five words before they find theirs. Never tap the bomb.',
 ]
 let briefTimer
 function showBrief() {

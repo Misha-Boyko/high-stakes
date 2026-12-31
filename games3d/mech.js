@@ -22,10 +22,11 @@ const mechPulls = (x, y, dir) => {
 }
 const mechNow = (run, t) =>
   run.world.list.find((b) => t < b.at + mechSlack && t >= b.from)
+// How well the crew's robot is doing. It only decides how the fight looks.
 const mechShare = (c, run) => clamp(c.sum / run.world.list.length, 0, 1)
 arcade.push({
   name: 'Mech Fight',
-  how: 'One robot, all of you. Punch GREEN. Dodge RED.',
+  how: 'You all work one robot. Punch GREEN. Dodge RED.',
   button: 'DRAG where the arrow points',
   did: 'moves nailed',
   roast: 'was the limp arm of the robot.',
@@ -68,7 +69,7 @@ arcade.push({
       if (fake) at += 0.3
       list.push({ i, at, kind, dir, fake, late: 0.68 })
       last = dir
-      at += 2.1 - 0.65 * (at / secs)
+      at += 2.25 - 0.6 * (at / secs)
     }
     at += 0.9
     const spread = (secs - 1.1 - 2.5) / (at - 2.5)
@@ -133,7 +134,10 @@ arcade.push({
     const [mx, mz] = mechTurns[dir]
     return { mx, mz }
   },
-  setup: (c) => (c.last = { at: -9, power: 0, i: -1 }),
+  setup(c) {
+    c.sum = 0
+    c.last = { at: -9, power: 0, i: -1 }
+  },
   crew(c, run) {
     const beat = run.world.list[c.next]
     if (!beat || run.s < beat.at + mechSlack) return
@@ -163,7 +167,6 @@ arcade.push({
     c.clean = all
     c.next++
   },
-  result: (c, run) => 100 * mechShare(c, run),
   view(p, run) {
     const { last } = run.crews[p.team]
     const age = run.s - last.at
@@ -815,6 +818,7 @@ function mechHud(pen, run, c, frame, spot, me) {
         : [-side * 3.3, 7.1, mechFoe - 1.5]
   const at = spot(target)
   if (!at || left < -mechSlack) return
+  if (run.mugs.includes(pending.i)) mug(pen, at[0], at[1] - 58 * big, 1.4 * big)
   const hit = pending.kind === 'hit'
   const color = hit ? '#8df07f' : '#ff5f56'
   const pulse = 1 + Math.sin(run.clock * 13) * 0.07

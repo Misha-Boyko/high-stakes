@@ -1,35 +1,52 @@
-// Double Agent. Two crews play live teamwork games to drill a vault, and a mole
-// can choke on purpose. The build puts this file in front of worker.mjs, which
-// supplies rand, pick and indices. The games themselves live in arcade.js.
+// Double Agent. Two crews play quick live games to win the race to a vault, and
+// a mole can choke on purpose. Everyone scores for themselves: your own points
+// put you on the leaderboard, and a crew scores the average of its players. The
+// build puts this file in front of worker.mjs, which supplies rand, pick and
+// indices. The games themselves live in arcade.js.
 //
 // A match moves through phases. Each one ends when everybody has finished or
 // when its time runs out:
-// warmup > role > six jobs of (pick > play > reveal > [drink]) > accuse > end
-// The host can turn moles off. Then it's only the games, with no warm-up, roles,
-// captains or accusing.
-const agentPay = { win: 300, tie: 150, name: 200, wrong: 100, mole: 600 }
-const agentSeconds = { role: 25, pick: 16, reveal: 7, accuse: 30 }
-// How long each arcade game runs, in the order arcade.js lists them.
+// warmup > role > jobs of (next > play > reveal > [drink]) > accuse > end
+// The host can turn moles off. Then it's only the games, with no warm-up, roles
+// or accusing.
+const agentPay = { win: 200, tie: 100, name: 200, wrong: 100, mole: 600 }
+// The top of the leaderboard gets paid too, whichever crew they were on.
+const agentPodium = [300, 200, 100]
+const agentSeconds = { role: 25, next: 12, reveal: 11, accuse: 30 }
+// How long each arcade game may run, in the order arcade.js lists them. Most
+// typing and puzzle games end sooner, when only one player is left standing.
 const arcadeSeconds = [
-  // The flat games in arcade.js.
-  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18,
-  // rooftop, shootout, wingsuit, balance, mech, brawl, grapple, getaway
-  28, 28, 24, 22, 22, 24, 24, 25,
+  // rooftop, shootout, wingsuit, mech, brawl, grapple
+  45, 44, 42, 45, 42, 42,
+  // hot potato
+  100,
+  // copy cat, split the steak, split the pitcher, shape up, plug the hole
+  80, 90, 85, 85, 75,
+  // pizza night, just the tip
+  95, 75,
+  // kicked out, keep it up
+  90, 90,
+  // dodgeball, belly bump, word war, beer pong
+  80, 80, 80, 80,
 ]
-// A match has four 3D games, one flat game and the finale.
 // The parkour run is both the warm-up and the finale.
-const agentParkour = 12
-const agent3d = [13, 14, 15, 16, 17, 18, 19]
-const agentFlat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-// A match plays six of them.
-const agentJobs = 6
+const agentParkour = 0
+const agent3d = [1, 2, 3, 4, 5]
+// Every match has Hot Potato, a cutting game, two duels with the other crew, a
+// wild card and the finale.
+const agentPotato = 6
+const agentDuels = [16, 17, 18, 19]
+const agentCuts = [8, 12]
+const agentWild = [...agent3d, 7, 9, 10, 11, 13, 14, 15]
+// The most sips one game can hand out, and what the top score adds.
+const agentMugs = 2
+const agentStarMugs = 2
 // Phones finish on their own clocks. Leave a moment for results to arrive.
 const agentGrace = 4
 const agentCrew = (r, t) => r.order.filter((j) => r.team[j] === t)
 // Two missed games in a row means a dead phone. Play on without it until the
 // player finishes a game again.
 const agentAway = (r, j) => r.idle[j] >= 2
-const agentActive = (r, t) => agentCrew(r, t).filter((j) => !agentAway(r, j))
 const agentBot = (r, j) => r.practice && j !== 0
 const isMole = (r, j) => r.moles.includes(j)
 function agentShuffle(list) {
@@ -57,24 +74,34 @@ function setupAgent(r) {
   r.depth = [0, 0]
   r.history = []
   r.sips = seats.map(() => 0)
+  r.points = seats.map(() => 0)
+  r.stash = seats.map(() => 0)
   r.job = -1
-  r.drillers = [null, null]
-  r.weight = r.rules.driller
   // A rematch starts with the games the room has not just played.
   const played = r.lineup ?? []
   const fresh = (list) =>
     agentShuffle(list.slice()).sort(
       (a, b) => played.includes(a) - played.includes(b),
     )
-  const deep = fresh(agent3d).slice(0, agentJobs - 2)
-  const flat = fresh(agentFlat).slice(0, agentJobs - 1 - deep.length)
-  r.lineup = [...agentShuffle([...deep, ...flat]), agentParkour]
+  const games = [
+    agentPotato,
+    // A first match gets the steak.
+    played.length ? fresh(agentCuts)[0] : agentCuts[0],
+    ...fresh(agentDuels).slice(0, 2),
+    fresh(agentWild)[0],
+  ]
+  // The host can pick the minigames instead, even a single one. They come in
+  // the order they were picked.
+  const { minigames } = r.rules
+  r.lineup = minigames.length
+    ? minigames
+    : [...agentShuffle(games), agentParkour]
   r.warm = null
   r.step = 0
   if (!r.rules.mole) return agentNextJob(r)
   // Everyone warms up on the finale, before anybody has a reason to miss.
   // That puts an honest score on record for the job worth double.
-  r.finale = r.lineup[agentJobs - 1]
+  r.finale = r.lineup.at(-1)
   r.k = r.finale
   agentGame(r, 'warmup', 8)
 }
@@ -93,47 +120,25 @@ function agentGame(r, phase, lead) {
   agentPhase(r, phase, lead + r.secs + agentGrace)
   if (!r.practice) return
   r.bots = indices(r.p).map((j) => {
-    const drilling = r.drillers.includes(j)
-    const choke =
-      phase === 'play' &&
-      isMole(r, j) &&
-      Math.random() < (drilling ? 0.75 : 0.25)
+    const choke = phase === 'play' && isMole(r, j) && Math.random() < 0.4
     return Math.round(choke ? 5 + rand(30) : 50 + rand(50)) / 100
   })
 }
 function agentNextJob(r) {
   r.job++
-  if (r.job >= agentJobs)
+  if (r.job >= r.lineup.length)
     return r.rules.mole ? agentPhase(r, 'accuse') : agentFinish(r)
   r.k = r.lineup[r.job]
-  r.drillers = [null, null]
-  // Without moles, just show the next game for a moment.
-  if (!r.rules.mole) return agentPhase(r, 'pick', 8)
-  // Skip a missing captain so a dead phone never stalls its crew.
-  r.captains = [0, 1].map((t) => {
-    const crew = agentCrew(r, t)
-    const turn = crew.map((_, k) => crew[(r.job + k) % crew.length])
-    return turn.find((j) => !agentAway(r, j)) ?? turn[0]
-  })
-  agentPhase(r, 'pick')
-  for (const t of [0, 1])
-    if (agentBot(r, r.captains[t])) r.drillers[t] = pick(agentChoices(r, t))
-}
-// Nobody drills twice in a row, unless that leaves the captain no choice.
-function agentChoices(r, t) {
-  const crew = agentActive(r, t)
-  const last = r.history.at(-1)?.drillers[t]
-  const fresh = crew.filter((j) => j !== last)
-  if (agentCrew(r, t).length > 2 && fresh.length) return fresh
-  return crew.length ? crew : agentCrew(r, t)
+  agentPhase(r, 'next')
 }
 const wholeNumber = (n, max) => Number.isInteger(n) && n >= 0 && n <= max
 function agentResult(v) {
   if (!v || typeof v !== 'object') return null
-  const { score, n, of, crew } = v
-  return [score, crew].every((n) => wholeNumber(n, 100)) &&
-    [n, of].every((n) => wholeNumber(n, 999))
-    ? { score, n, of, crew }
+  const { score, n, of, beers = 0 } = v
+  return wholeNumber(score, 100) &&
+    [n, of].every((n) => wholeNumber(n, 999)) &&
+    wholeNumber(beers, agentMugs)
+    ? { score, n, of, beers }
     : null
 }
 function agentResults(r) {
@@ -145,36 +150,33 @@ function agentResults(r) {
         score: Math.round(r.bots[j] * 100),
         n: 0,
         of: 0,
-        crew: Math.round(r.bots[j] * 100),
+        beers: 0,
       }
     const away = !v && agentAway(r, j)
     r.idle[j] = v ? 0 : r.idle[j] + 1
     return v
-      ? { score: v.score, n: v.n, of: v.of, crew: v.crew, away: false }
-      : { score: 0, n: null, of: 0, crew: null, away }
+      ? { score: v.score, n: v.n, of: v.of, beers: v.beers, away: false }
+      : { score: 0, n: null, of: 0, beers: 0, away }
   })
 }
-// Every phone works out the shared part of a game for itself. They can differ
-// by a hair, so take the middle report of the crew.
+// A crew scores the average of its players. A dead phone doesn't count.
 function agentCrewScore(r, results, t) {
-  const seen = agentCrew(r, t)
-    .map((j) => results[j].crew)
-    .filter((n) => n != null)
-    .sort((a, b) => a - b)
-  if (!seen.length) return 0
-  const half = (seen.length - 1) / 2
-  return Math.round((seen[Math.floor(half)] + seen[Math.ceil(half)]) / 2)
+  const here = agentCrew(r, t).filter((j) => !results[j].away)
+  const sum = here.reduce((sum, j) => sum + results[j].score, 0)
+  return Math.round(sum / (here.length || 1))
 }
 function agentSettleJob(r) {
   const results = agentResults(r)
-  const boost = r.job === agentJobs - 1 ? 2 : 1
+  const boost = r.job && r.job === r.lineup.length - 1 ? 2 : 1
   const gains = [0, 1].map((t) => boost * agentCrewScore(r, results, t))
   r.depth = r.depth.map((d, t) => d + gains[t])
+  const before = agentRanks(r.points)
+  r.points = r.points.map((n, j) => n + boost * results[j].score)
   const drinks = agentDrinks(r, results, gains, boost)
   r.history.push({
     k: r.k,
-    drillers: r.drillers,
     results,
+    before,
     gains,
     boost,
     drinks,
@@ -182,49 +184,54 @@ function agentSettleJob(r) {
   const extra = drinks ? 0 : r.rules.talkSeconds
   agentPhase(r, 'reveal', agentSeconds.reveal + extra)
 }
-// The crew that got out-drilled drinks, and so does the worst score of all.
-// A Driller who carried the winning crew hands sips out.
+// The losing crew drinks, and so does the worst score of all. Whoever grabbed
+// beers in the game, or topped it, gets sips to hand out.
 function agentDrinks(r, results, gains, boost) {
   const size = r.rules.agentDrinks * boost
   if (!size) return null
   const loser = gains[0] === gains[1] ? -1 : +(gains[1] < gains[0])
   const here = indices(r.p).filter((j) => !results[j].away)
-  const low = Math.min(...here.map((j) => results[j].score))
-  const worst = here.filter((j) => results[j].score === low)
-  const sips = r.p.map((_, j) =>
-    here.includes(j)
-      ? size *
-        (+(r.team[j] === loser) + +(worst.length < 3 && worst.includes(j)))
-      : 0,
-  )
-  // Without a Driller, the winning crew's best player gives.
-  const best = here
-    .filter((j) => r.team[j] === 1 - loser)
-    .sort((a, b) => results[b].score - results[a].score)[0]
-  const star =
-    loser < 0 ? null : r.rules.mole ? r.drillers[1 - loser] : (best ?? null)
-  const give = star != null && results[star].score >= 75 ? star : null
-  sips.forEach((n, j) => (r.sips[j] += n))
-  return {
-    sips,
-    loser,
-    worst: worst.length < 3 ? worst : [],
-    give,
-    amount: 2 * size,
+  const scores = here.map((j) => results[j].score)
+  // A big tie singles nobody out.
+  const only = (score) => {
+    const list = here.filter((j) => results[j].score === score)
+    return list.length < 3 ? list : []
   }
+  const worst = only(Math.min(...scores))
+  const best = Math.max(...scores)
+  const stars = best > 0 ? only(best).filter((j) => !worst.includes(j)) : []
+  const sips = r.p.map((_, j) =>
+    here.includes(j) ? size * (+(r.team[j] === loser) + +worst.includes(j)) : 0,
+  )
+  sips.forEach((n, j) => (r.sips[j] += n))
+  const won = r.p.map(
+    (_, j) =>
+      r.rules.agentDrinks *
+      (results[j].beers + (stars.includes(j) ? agentStarMugs : 0)),
+  )
+  won.forEach((n, j) => (r.stash[j] += n))
+  return { sips, loser, worst, stars, won, given: [] }
 }
+// Hand one sip to somebody. It says how many were left, so a repeat after a
+// dropped connection never pours twice.
+function agentGive(r, i, to, left) {
+  if (!Number.isInteger(to) || !r.p[to] || to === i) return
+  if (r.stash[i] < 1 || r.stash[i] !== left) return
+  const { drinks } = r.history.at(-1)
+  r.stash[i]--
+  r.sips[to]++
+  drinks.sips[to]++
+  drinks.given.push([i, to])
+}
+// Where everybody stands. Equal points share a place.
+const agentRanks = (points) =>
+  points.map((n) => points.filter((other) => other > n).length)
 function agentFinish(r) {
   const named = r.p.map((_, j) => (r.rules.mole ? r.acts[j] : null) ?? null)
   for (const j of indices(r.p)) {
     if (!agentBot(r, j) || !r.rules.mole) continue
-    // Guests suspect whoever has scored worst while drilling.
-    const doubt = (i) =>
-      Math.random() * 60 +
-      r.history.reduce(
-        (sum, h) =>
-          sum + (h.drillers.includes(i) ? 100 - h.results[i].score : 0),
-        0,
-      )
+    // Guests suspect whoever has scored worst.
+    const doubt = (i) => Math.random() * 100 - r.points[i]
     named[j] = agentCrew(r, r.team[j])
       .filter((i) => i !== j)
       .map((i) => [doubt(i), i])
@@ -262,6 +269,9 @@ function agentFinish(r) {
       if (winner === 1 - t) pay[mole] += agentPay.mole
     }
   }
+  agentRanks(r.points).forEach((rank, j) => {
+    if (r.points[j] > 0) pay[j] += agentPodium[rank] ?? 0
+  })
   r.score = r.score.map((v, j) => v + pay[j])
   const last = r.rules.agentDrinks
     ? sips.map((n) => n * r.rules.agentDrinks)
@@ -279,14 +289,14 @@ function agentAdvance(r) {
   if (r.phase === 'warmup') {
     r.warm = agentResults(r)
     agentPhase(r, 'role')
-  } else if (r.phase === 'pick') {
-    if (r.rules.mole)
-      r.drillers = r.drillers.map((j, t) => j ?? pick(agentChoices(r, t)))
-    agentGame(r, 'play', 5)
-  } else if (r.phase === 'play') agentSettleJob(r)
-  else if (r.phase === 'reveal' && r.history.at(-1).drinks)
+  } else if (r.phase === 'next') agentGame(r, 'play', 5)
+  else if (r.phase === 'play') agentSettleJob(r)
+  else if (r.phase === 'reveal' && r.history.at(-1).drinks) {
     agentPhase(r, 'drink', r.rules.talkSeconds)
-  else if (r.phase === 'accuse') agentFinish(r)
+    for (const j of indices(r.p))
+      while (agentBot(r, j) && r.stash[j])
+        agentGive(r, j, pick(indices(r.p).filter((i) => i !== j)), r.stash[j])
+  } else if (r.phase === 'accuse') agentFinish(r)
   else agentNextJob(r)
 }
 // Every move names the step it was made for, so a late one is ignored.
@@ -294,16 +304,8 @@ function agentMove(r, i, x) {
   if (r.g !== 6 || r.end || !x || x.step !== r.step) return
   const { v } = x
   const t = r.team[i]
-  if (r.phase === 'pick' && r.rules.mole) {
-    const captain = i === r.captains[t] && r.drillers[t] == null
-    if (captain) {
-      if (!agentChoices(r, t).includes(v)) return
-      r.drillers[t] = v
-    } else if (!r.practice || v !== true) return
-    // In solo play, wait until the player has seen how the next game works.
-    if (r.drillers.every((j) => j != null)) agentAdvance(r)
-    return
-  }
+  if (r.phase === 'drink' && v && typeof v === 'object')
+    return agentGive(r, i, v.give, v.left)
   if (r.acts[i] != null) return
   if (r.phase === 'warmup' || r.phase === 'play') {
     // Nothing can be finished during the countdown.
@@ -327,12 +329,12 @@ function agentMove(r, i, x) {
 function agentView(r, i, s) {
   for (const name of ['moles', 'order', 'idle', 'acts', 'lineup', 'bots'])
     delete s[name]
+  s.jobs = r.lineup.length
   s.away = indices(r.p).filter((j) => agentAway(r, j))
   s.locked = Object.keys(r.acts).map(Number)
   s.total = s.locked.length
   s.moleOn = !!r.rules.mole
-  if (r.phase === 'pick' && r.rules.mole)
-    s.choices = [0, 1].map((t) => agentChoices(r, t))
+  s.beersOn = !!r.rules.agentDrinks
   if (i < 0) return
   s.mine = r.acts[i] == null ? null : r.phase === 'accuse' ? r.acts[i] : true
   if (s.moleOn && r.phase !== 'warmup' && !r.end) s.mole = isMole(r, i)
@@ -341,13 +343,13 @@ function agentView(r, i, s) {
 
 // Live movement. Each phone writes a short trail of its own to its own row and
 // reads everybody else's, so seven phones never fight over the room's row.
-// A trail is a list of [ms, x, y, state, count, hits, z].
+// A trail is a list of [ms, x, y, state, count, hits, z, score].
 const liveCode = (code, i) => code + '~' + i
 function liveTrail(x) {
   if (!Array.isArray(x) || !x.length || x.length > 8) return null
   const fits = (s) =>
     Array.isArray(s) &&
-    s.length === 7 &&
+    s.length === 8 &&
     s.every((n) => Number.isInteger(n) && Math.abs(n) < 2 ** 31)
   return x.every(fits) ? x : null
 }

@@ -98,7 +98,7 @@ function partyRules() {
   )
 }
 function pickGame(g) {
-  if (soloTest && !r) return send('practice', { g })
+  if (soloTest && !r) return g === 6 ? agentPicker() : send('practice', { g })
   if (!r) return g === 0 ? imposterEntry() : friends(g)
   if (r?.g === -1) return editRules(g, 'play')
   return launch(g)
@@ -153,6 +153,8 @@ function editRules(g, task = 'save') {
           ))
   } else if (g === 6) {
     content = agentRules(options)
+  } else if (g === 7) {
+    content = lipsRules(options)
   } else {
     content =
       (r.names.length === 2
@@ -219,6 +221,7 @@ function applyRules(g, task) {
       values[el.id] = el.type === 'checkbox' ? el.checked : Number(el.value)
   }
   if (g === 0) values.categories = categoryPool()
+  if (g === 6) values.minigames = agentPicked
   closeM()
   if (task === 'duo') return send('duo', { settings: values })
   if (task === 'save') return send('rules', values)

@@ -315,6 +315,7 @@ function lobbyState(r, imposterLobby) {
     deck: r.deck,
     challengeDeck: r.challengeDeck,
     cueDeck: r.cueDeck,
+    lipsDeck: r.lipsDeck,
     scaleDeck: r.scaleDeck,
     brainBest: r.brainBest,
     rules: r.rules,
@@ -371,9 +372,14 @@ function rulesFor(r, input = {}) {
         ? 0
         : 1,
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
-    driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
     talkSeconds: [10, 15, 30].includes(v.talkSeconds) ? v.talkSeconds : 15,
+    boards: [1, 2, 3].includes(v.boards) ? v.boards : 2,
     mole: v.mole === 0 ? 0 : 1,
+    minigames: Array.isArray(v.minigames)
+      ? indices(arcadeSeconds)
+          .filter((k) => v.minigames.includes(k))
+          .sort((a, b) => v.minigames.indexOf(a) - v.minigames.indexOf(b))
+      : [],
     agentDrinks: [0, 1, 2].includes(v.agentDrinks) ? v.agentDrinks : 1,
   }
 }
@@ -447,6 +453,7 @@ function next(r) {
   if (r.g === 0) deal(r)
   if (r.g === 5) dealScale(r)
   if (r.g === 6) setupAgent(r)
+  if (r.g === 7) setupLips(r)
   if (r.g == 1) {
     // Unseen offers survive a fast host. Cleared offers block a second
     // assignment until the next round, then leave the room state.
@@ -783,7 +790,8 @@ function view(r, i) {
     }
   }
   if (r.g === 6) agentView(r, i, s)
-  if ([1, 2, 4, 6].includes(r.g)) s.serverTime = Date.now()
+  if (r.g === 7) lipsView(r, i, s)
+  if ([1, 2, 4, 6, 7].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.passCost = passCost
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -852,6 +860,7 @@ const actions = new Set([
   'answer',
   'agent',
   'live',
+  'lips',
   'wish',
   'react',
   'guess',
@@ -877,6 +886,13 @@ async function saveRoom(db, r, rev) {
 }
 export default {
   async fetch(req, env) {
+    if (req.method === 'GET' && new URL(req.url).pathname === '/lexicon.txt')
+      return new Response(lexicon, {
+        headers: {
+          'content-type': 'text/plain;charset=utf-8',
+          'cache-control': 'public,max-age=86400',
+        },
+      })
     if (req.method === 'GET')
       return new Response(page, {
         headers: {
@@ -913,7 +929,8 @@ export default {
       return fail('Practice rooms are no longer available.')
     if (!actions.has(a)) return fail('Unknown action', 400)
     // Live movement is stored beside a room, never opened as one.
-    if (String(code).includes('~')) return fail('Room expired or code not found')
+    if (String(code).includes('~'))
+      return fail('Room expired or code not found')
     if (a === 'live') return Response.json(await agentLive(db, code, key, x))
     // Opening a shared link does not claim a seat. Joining with a name does.
     if (a === 'pair') {
@@ -947,7 +964,7 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4, 5, 6].includes(x?.g))
+        if (![0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
@@ -1035,13 +1052,14 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        [1, 4, 6].includes(r.g) &&
+        [1, 4, 6, 7].includes(r.g) &&
         !r.end &&
         r.voteDeadline &&
         Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 6) agentAdvance(r)
+        else if (r.g === 7) lipsAdvance(r)
         else if (r.g === 4) settleAnswers(r)
         else settleVote(r)
         if (!(await saveRoom(db, r, row.rev))) continue
@@ -1176,7 +1194,7 @@ export default {
         if (
           a === 'start' &&
           r.g === -1 &&
-          [0, 1, 2, 3, 4, 5, 6].includes(x?.g)
+          [0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g)
         ) {
           const settings =
             x.g === 0
@@ -1221,10 +1239,14 @@ export default {
         a === 'wish' &&
         r.g === -1 &&
         !r.imposterLobby &&
-        [-1, 0, 1, 2, 3, 4, 5, 6].includes(x)
+        [-1, 0, 1, 2, 3, 4, 5, 6, 7].includes(x)
       )
         r.wishes = { ...r.wishes, [i]: r.wishes?.[i] === x ? null : x }
       if (a === 'agent') agentMove(r, i, x)
+      if (a === 'lips') {
+        const wrong = lipsMove(r, i, x)
+        if (wrong) return fail(wrong)
+      }
       if (a === 'react') {
         const mine = r.reacts?.filter((m) => m.i === i).at(-1)
         // Drop extra taps before they cost a write.
@@ -1249,7 +1271,7 @@ export default {
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
         if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
-        if (r.g === 6 && !r.end)
+        if ([6, 7].includes(r.g) && !r.end)
           return fail('Say it out loud. Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')

@@ -26,6 +26,7 @@ page = page
       'chat.css',
       'ux.css',
       'agent.css',
+      'lips.css',
     ]
       .map(file)
       .join('\n'),
@@ -47,12 +48,18 @@ page = page
       'games3d/rooftop.js',
       'games3d/shootout.js',
       'games3d/wingsuit.js',
-      'games3d/balance.js',
       'games3d/mech.js',
       'games3d/brawl.js',
       'games3d/grapple.js',
-      'games3d/getaway.js',
+      'bomb.js',
+      'puzzles.js',
+      'typing.js',
+      'duels/dodgeball.js',
+      'duels/sumo.js',
+      'duels/wordwar.js',
+      'duels/pong.js',
       'agent.js',
+      'lips.js',
       'roulette.js',
       'wheel-art.js',
       'wheel.js',
@@ -130,6 +137,10 @@ write(
     JSON.stringify(cues) +
     ',scaleCards=' +
     JSON.stringify(JSON.parse(file('wavelength.json'))) +
+    ',lipsLines=' +
+    JSON.stringify(lines('lips-words')) +
+    ',lexicon=' +
+    JSON.stringify(file('lexicon').replaceAll('\r\n', '\n')) +
     ',page=' +
     JSON.stringify(page) +
     ',words=' +
@@ -138,6 +149,7 @@ write(
     JSON.stringify(qs) +
     ';\n' +
     file('agent.mjs') +
+    file('lips.mjs') +
     file('worker.mjs'),
 )
 cpSync('drizzle', 'dist/server/drizzle', { recursive: true })

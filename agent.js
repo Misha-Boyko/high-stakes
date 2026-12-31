@@ -1,10 +1,9 @@
 // Double Agent. The server runs the phases. This file draws them, plays the
 // arcade games from arcade.js and shares each player's movement.
-const crews = ['Nuts', 'Bolts'],
-  vaultDepth = 700
+const crews = ['Nuts', 'Bolts']
 const agentPrompts = {
   role: 'Check your role',
-  pick: 'Pick your Driller',
+  give: 'Give out your sips',
   play: 'Get ready to play',
   accuse: 'Name the mole',
 }
@@ -12,18 +11,15 @@ let agentRun = null,
   agentDemo = null,
   agentStep = '',
   agentPeek = false,
+  agentPoured = 0,
   agentLoop = 0,
   liveBusy = false,
   liveAt = 0
 
 const agentPlaying = (s) => ['warmup', 'play'].includes(s.phase)
 function agentAction(s) {
-  const t = s.team[s.me]
-  if (s.phase === 'pick')
-    return s.moleOn && s.captains[t] === s.me && s.drillers[t] == null
-      ? 'pick'
-      : ''
   if (s.mine != null) return ''
+  if (s.phase === 'drink') return s.stash[s.me] ? 'give' : ''
   if (agentPlaying(s)) return 'play'
   return ['role', 'accuse'].includes(s.phase) ? s.phase : ''
 }
@@ -34,7 +30,8 @@ const agentTap = (v) => `agentSend(${v})`
 function agentStat(k, x) {
   if (x.away) return 'Away'
   if (x.n == null) return 'Froze'
-  const { did } = arcade[k]
+  const { did, stand } = arcade[k]
+  if (stand) return x.n < x.of ? `Out after ${x.n}s` : 'Still standing'
   return did[0] === '%' ? x.n + did : `${x.n} of ${x.of} ${did}`
 }
 const sipsText = (n) => n + (n === 1 ? ' sip' : ' sips')
@@ -51,34 +48,42 @@ function agentStart() {
     me: display ? -1 : r.me,
     skills: r.bots ?? null,
     away: r.away,
-    drillers: r.drillers,
-    weight: r.weight,
+    beers: r.beersOn && r.phase === 'play',
+    thumbs: agentThumbs(),
   })
   agentRun.id = id
   agentRun.startAt = r.voteDeadline - (r.voteSeconds - r.lead) * 1000
   agentRun.sounds = true
 }
+// Phones and tablets get a drawn keyboard. A computer has a better one.
+const agentThumbs = () => !display && matchMedia('(pointer: coarse)').matches
 const agentClockNow = (run) => (gameNow() - run.startAt) / 1000
 function agentLooks() {
-  const drilling = r.phase === 'play' || r.phase === 'pick' ? r.drillers : []
   return r.names.map((name, j) => ({
     name: [...name].slice(0, 8).join(''),
     color: playerColor(j),
     team: r.team[j],
-    driller: drilling.includes(j),
   }))
 }
-function agentPen(canvas) {
+// A game always has 360 by 420 units in the middle. Wide screens see more of
+// the world on both sides.
+function agentPen(canvas, run) {
   const pen = canvas.getContext('2d')
   if (!pen) return null
-  const width = canvas.clientWidth || arcadeW
-  const scale = (width * Math.min(2, devicePixelRatio || 1)) / arcadeW
-  const [w, h] = [arcadeW, arcadeH].map((n) => Math.round(n * scale))
+  const width = canvas.clientWidth || arcadeW,
+    height = canvas.clientHeight || arcadeH
+  const units = Math.max(arcadeW, (width / height) * arcadeH)
+  run.pad = units < arcadeW + 4 ? 0 : (units - arcadeW) / 2
+  const sharp = Math.min(2, devicePixelRatio || 1)
+  const scale = (width * sharp) / (arcadeW + 2 * run.pad)
+  const [w, h] = [arcadeW + 2 * run.pad, arcadeH].map((n) =>
+    Math.round(n * scale),
+  )
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
-  pen.setTransform(scale, 0, 0, scale, 0, 0)
+  pen.setTransform(scale, 0, 0, scale, run.pad * scale, 0)
   return pen
 }
 function agentFrame() {
@@ -93,14 +98,16 @@ function agentFrame() {
   }
   agentShare()
   agentFinishRun()
-  const pen = agentPen(canvas)
+  const pen = agentPen(canvas, run)
   if (!pen) return
   arcadeDraw(pen, run, Math.max(0, now), agentLooks())
   if (now < 0) {
     pen.fillStyle = '#100f1ab0'
-    pen.fillRect(0, 0, arcadeW, arcadeH)
-    arcadeText(pen, run.game.name, 180, 130, 46, '#fff2d9')
-    arcadeText(pen, run.game.button, 180, 172, 22, '#ffd068')
+    pen.fillRect(-run.pad, 0, arcadeW + 2 * run.pad, arcadeH)
+    const { name, button, pc = button, stand } = run.game
+    arcadeText(pen, name, 180, 130, 46, '#fff2d9')
+    arcadeText(pen, run.thumbs ? button : pc, 180, 172, 21, '#ffd068')
+    if (stand) arcadeText(pen, 'LAST ONE STANDING', 180, 74, 22, '#ff8fa6')
     arcadeText(
       pen,
       String(Math.ceil(-now)),
@@ -111,18 +118,26 @@ function agentFrame() {
     )
   } else if (now < 0.7) arcadeText(pen, 'GO!', 180, 230, 90, '#8df07f')
   else if (run.done != null) {
-    const [text, color] =
-      run.won < 0
+    const last = r.names[run.winner]
+    const [text, color] = last
+      ? [
+          [...last].slice(0, 9).join('') + ' SURVIVES!',
+          crewColors[r.team[run.winner]],
+        ]
+      : run.won < 0
         ? ['DEAD HEAT!', '#fff2d9']
         : [crews[run.won] + ' WIN!', crewColors[run.won]]
     const slam = Math.max(0, 0.2 - (now - run.done)) * 220
-    arcadeText(pen, text.toUpperCase(), 180, 205, 68 + slam, color)
+    const size = Math.min(68, 660 / text.length)
+    arcadeText(pen, text.toUpperCase(), 180, 205, size + slam, color)
+    if (last) arcadeText(pen, 'LAST ONE STANDING', 180, 240, 24, '#fff2d9')
     if (!run.cheered) {
       run.cheered = true
       if (display || run.won === r.team[r.me]) fanfare()
       else tone(147, 0.5, 0.05)
     }
-  } else if (now >= run.secs) arcadeText(pen, 'TIME!', 180, 205, 84, '#ffd068')
+  } else if (run.ended == null && now >= run.secs)
+    arcadeText(pen, 'TIME!', 180, 205, 84, '#ffd068')
   agentMusic(run, now)
   const beat = Math.ceil(-now)
   if (now < 1 && run.beat !== beat && beat <= 3) {
@@ -140,18 +155,11 @@ function agentFrame() {
 // playing it at once would be a racket, so they only get their own sounds.
 function agentMusic(run, now) {
   const left = run.secs - now
-  if (now < 0 || left < 0) return
+  if (now < 0 || left < 0 || run.ended != null) return
   const second = left <= 5 ? Math.ceil(left) : 0
   if (second && run.second !== second) tone(880, 0.07, 0.04)
   run.second = second
-  // Tug of War is played by ear, so there everybody hears the beat.
-  if (run.k === 0) {
-    const beat = run.world.list.filter((b) => b.at <= now).length
-    if (beat > (run.heard ?? 0)) tone(92, 0.16, 0.09)
-    run.heard = beat
-    return
-  }
-  if ((!display && !r.practice) || run.k === 11) return
+  if (!display && !r.practice) return
   const pace = left <= 5 ? 0.165 : 0.21
   run.noteAt ??= 0
   if (now < run.noteAt) return
@@ -174,7 +182,7 @@ function agentFinishRun() {
   agentSend(v)
 }
 // A looping demo with everybody's own character, so the next game explains
-// itself while the captains choose.
+// itself before it starts.
 function agentDemoFrame(canvas) {
   const k = Number(canvas.dataset.demo) - 1
   const now = performance.now() / 1000
@@ -183,13 +191,17 @@ function agentDemoFrame(canvas) {
       k,
       seed: 1 + Math.floor(Math.random() * 1e9),
       secs: 12.5,
+      beers: r.beersOn,
       team: r.team,
       skills: r.names.map((_, j) => 0.45 + ((j * 0.37) % 0.55)),
     })
     agentDemo.from = now
+    agentDemo.thumbs = agentThumbs()
+    // Look over your own guest's shoulder, so the demo shows the real thing.
+    if (arcade[k].stand) agentDemo.focus = Math.max(0, r.me ?? 0)
   }
   arcadeStep(agentDemo, now - agentDemo.from)
-  const pen = agentPen(canvas)
+  const pen = agentPen(canvas, agentDemo)
   if (pen) arcadeDraw(pen, agentDemo, now - agentDemo.from, agentLooks())
 }
 function agentAnimate() {
@@ -237,8 +249,10 @@ async function agentShare() {
 // One thumb runs every game. Listen on touch, not on release.
 const arenaPoint = (canvas, e) => {
   const box = canvas.getBoundingClientRect()
+  const pad = agentRun?.pad ?? 0
+  const units = arcadeW + 2 * pad
   return {
-    x: ((e.clientX - box.left) / (box.width || 1)) * arcadeW,
+    x: ((e.clientX - box.left) / (box.width || 1)) * units - pad,
     y: ((e.clientY - box.top) / (box.height || 1)) * arcadeH,
   }
 }
@@ -253,10 +267,14 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId)
   if (agentRun.game.three) return agentTouch(e, canvas, input)
+  if (agentRun.game.keys)
+    return agentRun.thumbs && agentType(bombKeyAt(arenaPoint(canvas, e)))
   input.taps++
   input.down = true
   input.finger = e.pointerId
   Object.assign(input, arenaPoint(canvas, e))
+  // A fast swipe can move on before the next tick, so remember where it began.
+  input.from = [input.x, input.y]
 })
 document.addEventListener('pointermove', (e) => {
   const input = agentControls()
@@ -264,6 +282,13 @@ document.addEventListener('pointermove', (e) => {
   if (input?.down && input.finger === e.pointerId)
     Object.assign(input, arenaPoint($('.arena'), e))
 })
+// Hot Potato reads letters, from its own keyboard or a real one.
+function agentType(key) {
+  if (!key) return
+  const run = agentRun
+  run.input.typed = (run.input.typed ?? '') + key
+  Object.assign(run.players[run.focus], { pressed: key, pressedAt: run.clock })
+}
 // The 3D games take two thumbs. One steers or aims, the other jumps or fires.
 function agentTouch(e, canvas, input) {
   const { stick, aim } = agentRun.game
@@ -341,20 +366,28 @@ document.addEventListener('keydown', (e) => {
   if (!input || !$('.arena') || modal.open || agentClockNow(agentRun) < 0)
     return
   if (agentRun.game.three) return agentKeys(e, input, true)
-  const me = agentRun.players[agentRun.focus]
-  const go = {
-    ArrowLeft: [-70, 0],
-    ArrowRight: [70, 0],
-    ArrowUp: [0, -70],
-    ArrowDown: [0, 70],
-  }[e.key]
-  if (go) {
-    input.x = clamp(me.x + go[0], 0, arcadeW)
-    input.y = clamp(me.y + go[1], 0, arcadeH)
-  } else if (e.key === ' ') {
+  if (agentRun.game.keys) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const key =
+      { Enter: '>', Backspace: '<' }[e.key] ??
+      (/^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : '')
+    // Backspace goes back a page in some browsers, and space scrolls.
+    if (key || e.key === ' ') e.preventDefault()
+    return agentType(key)
+  }
+  // Some puzzles have a key for everything you can click.
+  const { press, hold } = agentRun.game
+  const key = e.key.toLowerCase()
+  if (key === ' ' && hold) {
     if (!e.repeat) input.taps++
     input.down = true
-  } else return
+  } else {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const me = agentRun.players[agentRun.focus]
+    const spot = press?.(key, agentRun, me)
+    if (!spot) return
+    if (!e.repeat) (input.presses ??= []).push(spot)
+  }
   e.preventDefault()
 })
 // Arrows or WASD steer, space jumps or fires.
@@ -399,6 +432,11 @@ function agentTick() {
     clock.querySelector('i').style.transform =
       `scaleX(${Math.min(1, left / total)})`
   }
+  const live = $('.liveBoard')
+  if (live) {
+    const rows = agentLiveRows()
+    if (live.innerHTML !== rows) live.innerHTML = rows
+  }
   const wait = $('.agentWait')
   if (wait && !r.practice) {
     const here = r.names.map((_, j) => j).filter((j) => !r.away.includes(j))
@@ -408,21 +446,24 @@ function agentTick() {
   }
 }
 
+// The finale counts double, unless it's the only game.
+const agentLast = () => r.job > 0 && r.job === r.jobs - 1
 function agentHeader() {
   const title =
     {
       warmup: 'Warm-up · No roles yet',
       role: 'Your role',
       accuse: 'Point the finger',
-    }[r.phase] ?? `Job ${r.job + 1} of 6${r.job === 5 ? ' · Double depth' : ''}`
+    }[r.phase] ??
+    `Job ${r.job + 1} of ${r.jobs}${agentLast() ? ' · Double points' : ''}`
   return `<div class="agentBar"><b>${title}</b><span class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span></div>`
 }
 function agentRace(fresh) {
   const gains = r.phase === 'reveal' ? r.history.at(-1).gains : [0, 0]
   return `<div class="race${fresh ? ' fresh' : ''}">${crews
     .map((name, t) => {
-      const share = (d) => Math.min(1, d / vaultDepth)
-      return `<div class="crew-${t}"><span>${name}${r.team[r.me] === t ? ' (you)' : ''}</span><span class="drill"><i style="--to:${share(r.depth[t])};--from:${share(r.depth[t] - gains[t])}"></i></span><b>${r.depth[t]} cm${gains[t] ? ` <em>+${gains[t]}</em>` : ''}</b></div>`
+      const share = (d) => Math.min(1, d / (100 * r.jobs + 100))
+      return `<div class="crew-${t}"><span>${name}${r.team[r.me] === t ? ' (you)' : ''}</span><span class="drill"><i style="--to:${share(r.depth[t])};--from:${share(r.depth[t] - gains[t])}"></i></span><b>${r.depth[t]}${gains[t] ? ` <em>+${gains[t]}</em>` : ''}</b></div>`
     })
     .join('')}</div>`
 }
@@ -445,11 +486,8 @@ function agentArena() {
     r.phase === 'play'
       ? `<div class="tug" aria-hidden="true"><b>${crews[0]}</b><span><i></i></span><b>${crews[1]}</b></div>`
       : `<small>This game comes back as the finale. Your score today is evidence later.</small>`
-  const lead =
-    r.phase === 'play' && r.drillers.includes(r.me)
-      ? `<p class="drillCall">⛏ You’re the Driller. You count ×${r.weight}.</p>`
-      : ''
-  return `${tug}${lead}<canvas class="arena" role="img" aria-label="${arcade[r.k].name}. ${arcade[r.k].how}"></canvas><small class="arenaHint">${arcade[r.k].how}</small>`
+  const live = r.phase === 'play' ? '<ol class="liveBoard"></ol>' : ''
+  return `${tug}<div class="stage${arcade[r.k].three || arcade[r.k].wide ? ' wide' : ''}"><canvas class="arena" role="img" aria-label="${arcade[r.k].name}. ${arcade[r.k].how}"></canvas>${live}</div><small class="arenaHint">${arcade[r.k].how}</small>`
 }
 const demoCanvas = () =>
   `<canvas class="arena demo" data-demo="${r.k + 1}" role="img" aria-label="Demo of ${arcade[r.k].name}"></canvas>`
@@ -496,41 +534,55 @@ const agentRoleButton = () =>
 // Nobody has to press anything after a game. The clock moves everyone on.
 const agentSkip = (label = 'Skip') =>
   display || r.mine != null ? '' : btn(label, agentTap(true), 'quiet skip')
-function agentPickView() {
-  const mine = agentAction(r) === 'pick'
+function agentNextView() {
   const game = arcade[r.k]
-  const next = `<div class="nextUp">${demoCanvas()}<div><small>Next up</small><h3>${game.name}</h3><p>${game.how}</p></div></div>`
-  if (!r.moleOn)
-    return `${next}${agentColumns((j) => agentRow(j, r.history.length ? 'Average ' + agentAverage(j) : ''))}${agentSkip('Ready')}`
-  const best = (j) => {
-    return r.history.length
-      ? 'Average ' + agentAverage(j)
-      : 'Warm-up ' + r.warm[j].score
-  }
-  const lines = agentColumns((j, t) => {
-    const note = best(j) + (r.captains[t] === j ? ' · Captain' : '')
-    if (mine && t === r.team[r.me]) {
-      const off = !r.choices[t].includes(j)
-      return btn(
-        `<span><b>${agentName(j)}</b><small>${off ? 'Drilled last time' : note}</small></span>`,
-        agentTap(j),
-        'crewRow',
-        off,
+  const next = `<div class="nextUp">${demoCanvas()}<div><small>Next up</small><h3>${game.name}</h3><p>${game.how}</p>${r.beersOn ? '<small>Grab the 🍺. Each one is a sip to give away.</small>' : ''}</div></div>`
+  return `${next}${r.history.length ? agentLadder({}) : agentColumns((j) => agentRow(j, r.moleOn ? 'Warm-up ' + r.warm[j].score : 'Fresh start'))}${agentSkip('Ready')}${agentRoleButton()}`
+}
+// Everybody's place in the match so far.
+const agentPlace = (j) => r.points.filter((n) => n > r.points[j]).length
+function agentLadder({ note, end, fresh, before }) {
+  const rows = r.names
+    .map((_, j) => j)
+    .sort((a, b) => r.points[b] - r.points[a] || a - b)
+    .map((j, row) => {
+      const place = agentPlace(j)
+      const climbed = before ? before[j] - place : 0
+      const move = climbed
+        ? `<u class="${climbed > 0 ? 'up' : 'down'}">${climbed > 0 ? '▲' : '▼'}${Math.abs(climbed)}</u>`
+        : ''
+      const mugs =
+        r.stash[j] && !r.end
+          ? ` <span class="stash">🍺${r.stash[j]}</span>`
+          : ''
+      return `<li class="rung crew-${r.team[j]}${j === r.me ? ' own' : ''}" style="--row:${row}"><i>${place + 1}</i><span><b>${agentName(j)}${mugs}</b>${note ? `<small>${note(j)}</small>` : ''}</span>${move}<strong>${end ? end(j) : r.points[j]}</strong></li>`
+    })
+  return `<ol class="ladder${fresh ? ' fresh' : ''}" aria-label="Leaderboard">${rows.join('')}</ol>`
+}
+// The same, while a game is on. It moves as people score.
+function agentLiveRows() {
+  const run = agentRun
+  if (!run || r.phase !== 'play') return ''
+  const boost = agentLast() ? 2 : 1
+  const points = r.points.slice()
+  for (const c of run.crews)
+    for (const m of c.members) points[m.p.seat] += boost * arcadeShared(run, m)
+  const order = r.names
+    .map((_, j) => j)
+    .sort((a, b) => points[b] - points[a] || a - b)
+  const place = (j) => points.filter((n) => n > points[j]).length + 1
+  // A phone has room for the top three and yourself.
+  const shown = !agentThumbs()
+    ? order
+    : order.filter(
+        (j, i) => i < (order.indexOf(r.me) < 3 ? 4 : 3) || j === r.me,
       )
-    }
-    return agentRow(j, note, r.drillers[t] === j ? '⛏' : '')
-  })
-  const t = r.team[r.me]
-  const line = mine
-    ? `Who do you trust? Your Driller counts ×${r.weight}.`
-    : display
-      ? `Captains are picking. A Driller counts ×${r.weight}.`
-      : r.drillers[t] == null
-        ? esc(r.names[r.captains[t]]) + ' is picking your Driller.'
-        : `${agentName(r.drillers[t])} drill${r.drillers[t] === r.me ? '' : 's'} for the ${crews[t]}.`
-  const ready =
-    r.practice && !mine ? primary('Start the game', agentTap(true)) : ''
-  return `${next}<p>${line}</p>${lines}${ready}${agentRoleButton()}`
+  return shown
+    .map(
+      (j) =>
+        `<li class="crew-${r.team[j]}${j === r.me ? ' own' : ''}"><i>${place(j)}</i><b>${agentName(j)}</b><strong>${points[j]}</strong></li>`,
+    )
+    .join('')
 }
 const agentAverage = (j) =>
   Math.round(
@@ -538,27 +590,17 @@ const agentAverage = (j) =>
       r.history.length,
   )
 function agentReveal(fresh) {
-  const { k, results, drillers, gains, boost } = r.history.at(-1)
-  // Drillers flip last.
-  const order = r.names
-    .map((_, j) => j)
-    .sort((a, b) => drillers.includes(a) - drillers.includes(b))
-  const table = agentColumns(
-    (j) => {
-      const x = results[j]
-      const warm =
-        r.job === 5 && r.moleOn ? `<br>Warm-up ${r.warm[j].score}` : ''
-      return agentRow(
-        j,
-        agentStat(k, x) + warm,
-        (drillers.includes(j) ? '⛏ ' : '') + (x.away ? '–' : x.score),
-        drillers.includes(j) ? 'driller' : '',
-        `--row:${order.indexOf(j)}`,
-      )
-    },
-    crews.map((name, t) => `${name} ${gains[t] / boost}%`),
-  )
-  return `<div class="reveal${fresh ? ' fresh' : ''}"><h3>${arcade[k].name}</h3>${table}</div>${agentSkip()}`
+  const { k, results, gains, boost, before } = r.history.at(-1)
+  const note = (j) => {
+    const x = results[j]
+    const warm = agentLast() && r.moleOn ? ` · Warm-up ${r.warm[j].score}` : ''
+    const plus = x.away ? '' : `<em>+${boost * x.score}</em> · `
+    return plus + agentStat(k, x) + warm
+  }
+  const [a, b] = gains.map((n) => n / boost)
+  const won = a === b ? 'Dead heat' : `${crews[+(b > a)]} win`
+  const first = r.history.length < 2
+  return `<div class="reveal"><h3>${arcade[k].name}</h3><p>${won}, ${Math.max(a, b)}% to ${Math.min(a, b)}%</p>${agentLadder({ note, fresh, before: first ? null : before })}</div>${agentSkip()}`
 }
 // A break with one clear instruction for everybody.
 function agentGlasses(sips) {
@@ -573,15 +615,12 @@ function agentGlasses(sips) {
     .join('')}</div>`
 }
 function agentDrink() {
-  const { sips, loser, worst, give, amount } = r.history.at(-1).drinks
+  const { sips, loser, worst, stars, won, given } = r.history.at(-1).drinks
   const own = display ? null : sips[r.me]
   // Every screen names everybody who drinks, so nobody gets away with it.
   const anyone = sips.some((n) => n)
-  const title = !anyone
-    ? 'Nobody drinks'
-    : loser < 0
-      ? 'Drink!'
-      : `${crews[loser]} drink!`
+  const title =
+    loser < 0 ? (anyone ? 'Drink!' : 'Nobody drinks') : `${crews[loser]} drink!`
   const you =
     display || !anyone
       ? ''
@@ -591,16 +630,40 @@ function agentDrink() {
   const why = [
     loser < 0
       ? 'A tie, so neither crew drinks.'
-      : `The ${crews[loser]} got out-drilled.`,
+      : `The ${crews[loser]} got outscored.`,
     worst.length
       ? `${worst.map(agentName).join(' and ')} ${arcade[r.k].roast}`
       : '',
   ]
-  const gift =
-    give == null
-      ? ''
-      : `<p class="gift">⛏ ${give === r.me ? 'You carried your crew. Give' : esc(r.names[give]) + ' carried the crew and gives'} out <b>${sipsText(amount)}</b>. Say who!</p>`
-  return `<div class="drinkTime${anyone ? '' : ' safe'}"><h3>${title}</h3>${agentGlasses(sips)}${you}<p>${why.join(' ')}</p></div>${gift}<small>Optional · Any drink</small>${agentSkip()}${agentRoleButton()}`
+  const [give, log] = agentGifts(stars, won, given)
+  return `${give}<div class="drinkTime${anyone ? '' : ' safe'}"><h3>${title}</h3>${agentGlasses(sips)}${you}<p>${why.join(' ')}</p></div>${log}<small>Optional · Any drink</small>${agentSkip(!display && r.stash[r.me] ? 'Save the rest' : 'Skip')}${agentRoleButton()}`
+}
+// Sips won in the games. Give them out now, or save them for later.
+function agentGifts(stars, won, given) {
+  const left = display ? 0 : r.stash[r.me]
+  const last = r.job === r.jobs - 1 ? ' Last chance.' : ''
+  const star = !display && stars.includes(r.me) ? ' Top score.' : ''
+  const give = left
+    ? `<div class="giveOut"><h4>🍺 ${sipsText(left)} to give${left === won[r.me] ? '.' + star : ''}${last}</h4><div>${r.names
+        .map((_, j) => j)
+        .filter((j) => j !== r.me)
+        .map((j) =>
+          btn(
+            esc(r.names[j]),
+            `agentSend({give:${j},left:${left}})`,
+            'crew-' + r.team[j],
+          ),
+        )
+        .join('')}</div></div>`
+    : ''
+  // Who did it to whom. Repeats add up.
+  const pairs = {}
+  for (const pair of given) pairs[pair] = (pairs[pair] ?? 0) + 1
+  const lines = Object.entries(pairs).map(([pair, n]) => {
+    const [from, to] = pair.split(',').map(Number)
+    return `<span>${agentName(from)} ➜ ${agentName(to)} <b>🍺${n}</b></span>`
+  })
+  return [give, lines.length ? `<p class="gift">${lines.join('')}</p>` : '']
 }
 function agentAccuse() {
   if (display)
@@ -608,10 +671,7 @@ function agentAccuse() {
   if (r.mine != null)
     return `<h3>${r.mine < 0 ? 'You named nobody' : 'You named ' + esc(r.names[r.mine])}</h3><p>Waiting for the others.</p><small class="agentWait"></small>`
   const record = (j) => {
-    const drilled = r.history
-      .filter((h) => h.drillers.includes(j))
-      .map((h) => h.results[j].score)
-    return `${drilled.length ? 'As Driller: ' + drilled.join(', ') : 'Never drilled'} · Warm-up ${r.warm[j].score}, finale ${r.history.at(-1).results[j].score}`
+    return `Average ${agentAverage(j)} · Warm-up ${r.warm[j].score}, finale ${r.history.at(-1).results[j].score}`
   }
   const suspects = crewOf(r.team[r.me])
     .filter((j) => j !== r.me)
@@ -627,7 +687,7 @@ function agentAccuse() {
 }
 function agentVerdict() {
   const { winner, moles, caught, pay } = r.result
-  const race = winner < 0 ? 'Dead heat' : `The ${crews[winner]} drilled deepest`
+  const race = winner < 0 ? 'Dead heat' : `The ${crews[winner]} scored most`
   if (display)
     return [winner < 0 ? 'Dead heat!' : crews[winner] + ' win!', race]
   const mole = moles.includes(r.me)
@@ -642,7 +702,7 @@ function agentVerdict() {
       ? 'You cracked it!'
       : winner < 0
         ? 'Dead heat!'
-        : 'Out-drilled!'
+        : 'Outscored!'
   const gain = (pay[r.me] > 0 ? '+' : '') + cash(pay[r.me])
   return [r.moleOn || !won ? title : 'You win!', `${race} · <b>${gain}</b>`]
 }
@@ -663,9 +723,9 @@ function agentEnd() {
       return `<div class="unmasked crew-${t}">${mole == null ? `<b>${name}: no mole</b><small>They missed all by themselves.</small>` : `<b>${name} mole: ${agentName(mole)} · ${caught.includes(mole) ? 'Caught' : 'Not caught'}</b>${agentChoke(mole)}`}</div>`
     })
     .join('')
-  const table = agentColumns((j) => {
+  const note = (j) => {
     const who = named[j]
-    const note = !r.moleOn
+    const text = !r.moleOn
       ? 'Average ' + agentAverage(j)
       : moles.includes(j)
         ? 'Mole'
@@ -674,12 +734,11 @@ function agentEnd() {
           : who < 0
             ? 'Said nobody'
             : 'Named ' + (who === r.me ? 'you' : esc(r.names[who]))
-    return agentRow(
-      j,
-      note + (sips?.[j] ? ` · <em>🍺 ${sipsText(sips[j])}</em>` : ''),
-      (pay[j] > 0 ? '+' : '') + cash(pay[j]),
-    )
-  })
+    const drink = sips?.[j] ? ` · <em>🍺 ${sipsText(sips[j])}</em>` : ''
+    return `${r.points[j]} points · ${text}${drink}`
+  }
+  const end = (j) => (pay[j] > 0 ? '+' : '') + cash(pay[j])
+  const table = agentLadder({ note, end })
   const last =
     !display && sips?.[r.me]
       ? `<p class="gift">🍺 Last drink: <b>${sipsText(sips[r.me])}</b>${moles.includes(r.me) ? ' for getting caught' : ' for getting fooled'}. Optional, any drink.</p>`
@@ -687,8 +746,17 @@ function agentEnd() {
   return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div>${agentRace()}${unmasked}${sips?.some((n) => n) ? `<div class="drinkTime"><h3>Last drinks!</h3>${agentGlasses(sips)}</div>` : ''}${last}${table}`
 }
 function agent() {
+  loadLexicon()
   const id = r.session + '.' + r.round + '.' + r.step
   const fresh = agentStep !== id
+  const poured =
+    !display && r.phase === 'drink' ? r.history.at(-1).drinks.sips[r.me] : 0
+  // Somebody just picked on you.
+  if (!fresh && poured > agentPoured) {
+    buzz([60, 40, 60])
+    tone(1480, 0.3, 0.05)
+  }
+  agentPoured = poured
   if (fresh) {
     agentStep = id
     agentPeek = false
@@ -709,7 +777,7 @@ function agent() {
   const body = {
     warmup: agentArena,
     role: agentRoles,
-    pick: agentPickView,
+    next: agentNextView,
     play: agentArena,
     reveal: () => agentReveal(fresh),
     drink: agentDrink,
@@ -750,7 +818,7 @@ function agentRules(options) {
   const choice = (label, id, values, current) =>
     `<label class="bar rule">${label}<select id="${id}">${values.map(([n, text]) => `<option value="${n}" ${n === current ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`
   return (
-    '<small>Two crews play six live teamwork games. With moles on, a traitor trips on purpose. With 6 or 7 players each crew has one. With 4 or 5 it might not.</small>' +
+    '<small>Two crews play quick live games. Your own points count, and a crew scores its average. With moles on, a traitor trips on purpose. With 6 or 7 players each crew has one. With 4 or 5 it might not.</small>' +
     choice(
       'Secret moles',
       'mole',
@@ -771,16 +839,50 @@ function agentRules(options) {
       options.agentDrinks ?? 1,
     ) +
     choice(
-      'Driller counts (with moles)',
-      'driller',
-      [2, 3, 4].map((n) => [n, '×' + n]),
-      options.driller ?? 3,
-    ) +
-    choice(
       'Time to drink',
       'talkSeconds',
       [10, 15, 30].map((n) => [n, n + ' sec']),
       options.talkSeconds ?? 15,
-    )
+    ) +
+    agentChoices(options.minigames ?? [])
   )
+}
+// Pick the minigames by hand. They're played in the order they were tapped.
+let agentPicked = []
+function agentChoices(picked) {
+  agentPicked = picked.slice()
+  return `<details class="categories"${picked.length ? ' open' : ''}><summary>Minigames <b id="gameCount">${agentPickCount()}</b></summary><div class="row">${btn('Back to a mix of six', 'agentPick(-1)', 'quiet')}</div><div class="categoryGrid games">${arcade
+    .map(
+      (game, k) =>
+        `<label><input type="checkbox" value="${k}" onchange="agentPick(${k})" ${picked.includes(k) ? 'checked' : ''}>${game.name}</label>`,
+    )
+    .join('')}</div></details>`
+}
+const agentPickCount = () =>
+  agentPicked.length ? agentPicked.length + ' picked' : 'Mix of six'
+function agentPick(k) {
+  const had = agentPicked.includes(k)
+  agentPicked = k < 0 ? [] : agentPicked.filter((other) => other !== k)
+  if (k >= 0 && !had) agentPicked.push(k)
+  for (const box of modal.querySelectorAll('.games input'))
+    box.checked = agentPicked.includes(Number(box.value))
+  $('#gameCount').textContent = agentPickCount()
+}
+// Solo, one tap plays one game: no moles, no warm-up.
+function agentPicker() {
+  panel(
+    'Double Agent',
+    primary('Full match', 'agentSolo(-1)') +
+      '<small>Or play just one minigame.</small><div class="pickOne">' +
+      arcade.map((game, k) => btn(game.name, `agentSolo(${k})`)).join('') +
+      '</div>',
+  )
+}
+function agentSolo(k) {
+  closeM()
+  if (r) exitRoom()
+  return send('practice', {
+    g: 6,
+    settings: k < 0 ? {} : { minigames: [k], mole: 0 },
+  })
 }

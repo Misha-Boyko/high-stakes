@@ -41,7 +41,6 @@ const grappleLane = (p) => (p.idx - (p.size - 1) / 2) * 1.9
 // The rope is green while letting go would throw you far.
 function grappleGreen(p, a) {
   if (p.hung < 0.2) return false
-  if (p.taut) return false
   if (a.kind === 'heli' && (p.tow[a.i] ?? 0) < grappleRide) return false
   if (a.kind === 'wall' && (p.kicks[a.i] ?? 0) < 1) return false
   return p.angle >= (p.spin >= 0 ? a.green : 0.68)
@@ -68,7 +67,7 @@ function grappleThrow(p, run, target, time) {
 // Your own score is how many of your swings were clean.
 function grappleMark(p, clean) {
   p[clean ? 'clean' : 'oops']++
-  p.did = (100 * p.clean) / Math.max(5, p.clean + p.oops)
+  p.did = p.clean
 }
 function grappleOops(p, run, why) {
   grappleMark(p, false)
@@ -91,7 +90,7 @@ arcade.push({
   name: 'Grapple Swing',
   how: 'Hold to hook. Let go when it goes green.',
   button: 'HOLD to swing · LET GO to fly',
-  did: '% clean swings',
+  did: 'clean swings',
   roast: 'spent the job bouncing on awnings.',
   three: true,
   hold: true,
@@ -141,7 +140,7 @@ arcade.push({
     return { list, end: z - 2 }
   },
   init(p, run) {
-    p.of = 100
+    p.of = run.world.list.length
     p.did = p.clean = p.oops = 0
     p.x = grappleLane(p)
     p.y = 9
@@ -154,41 +153,15 @@ arcade.push({
     p.hooks = 0
     p.t0 = false
   },
-  // Your crew's combo makes everybody faster, so one clown slows all of you.
-  setup(c) {
-    c.combo = c.far = c.through = 0
-    c.waits = []
-    c.down = {}
-  },
   step(p, run, dt, input) {
     const { list, end } = run.world
-    const crew = run.crews[p.team]
-    // After a fall the bag swings about and holds everybody back.
-    const heat =
-      run.s - (crew.blameAt ?? -9) < 2.5 ? -3 : Math.min(crew.combo, 5)
+    // A streak makes you faster.
+    const heat = Math.min(p.streak ?? 0, 5)
     if (!p.t0) {
       p.t0 = true
       grappleThrow(p, run, 0, 0.85)
     }
     if (p.state === 2) return
-    // The crew has moved on without you, so the rope drags you after them.
-    if (p.goal < crew.next) {
-      p.goal = crew.next
-      p.hook = null
-      p.state = 0
-      p.green = p.taut = false
-      p.shoot = 0
-      p.air = 0.12
-      grappleOops(p, run, 'DRAGGED!')
-      const to = list[p.goal]
-      grappleThrow(
-        p,
-        run,
-        p.goal,
-        Math.max(0.7, ((to ? to.z : end) - p.z) / 40),
-      )
-      p.weak = false
-    }
     const a = list[p.goal]
     if (p.hook == null) {
       p.air += dt
@@ -257,7 +230,7 @@ arcade.push({
       }
       return
     }
-    // Hanging. Time runs a little faster when the crew is on a roll.
+    // Hanging. Time runs a little faster when you are on a roll.
     const quick = dt * (1 + 0.05 * heat)
     p.hung += quick
     p.rope += clamp(a.len - p.rope, -30 * dt, 9 * dt)
@@ -281,18 +254,6 @@ arcade.push({
         )
         p.spin += (want - p.spin) * Math.min(1, 7 * quick)
       }
-    }
-    // One bag, one crew. The rope holds you until everybody is on this hook.
-    p.taut =
-      !towed && a.i > crew.next && p.angle + p.spin * quick > a.green - 0.06
-    if (p.taut) {
-      p.spin = 0
-      p.hung -= quick
-      p.held = true
-    } else if (p.held) {
-      p.held = false
-      p.spin = Math.max(p.spin, 1.1)
-      if (p.me) buzz(20)
     }
     p.angle += p.spin * quick
     const kicks = p.kicks[a.i] ?? 0
@@ -370,51 +331,7 @@ arcade.push({
     if (p.hooks % 2) return { down: p.angle < -0.05 || p.hung < 0.3 }
     return { down: !p.late }
   },
-  crew(c, run, dt) {
-    // Time is up. The winner is about to be called, so nothing may move.
-    if (run.s > run.secs) return
-    const { list, end } = run.world
-    for (const m of c.members) {
-      const { seat } = m.p
-      if (m.at.state === 1 && !c.down[seat]) {
-        c.blame = seat
-        c.blameAt = run.s
-        c.combo = 0
-      }
-      c.down[seat] = m.at.state === 1
-    }
-    // The bag hangs from all of you. It is thrown to the next hook when the
-    // last one is through, or later and slower if somebody has to be dragged.
-    const a = list[c.next]
-    const goal = a ? a.z - 7 : end + 7
-    c.far += (goal - c.far) * Math.min(1, 4 * dt)
-    if (!a) return
-    const past = a.z + 15 + (a.kind === 'heli' ? grappleTow : 0)
-    const late = c.members.filter((m) => !hitBit(m, a.i) && m.at.z < past)
-    const missing = late.reduce((sum, m) => sum + m.share, 0)
-    c.through = 1 - missing
-    c.waits = late.length < c.members.length ? late.map((m) => m.p.seat) : []
-    if (!c.waits.length && late.length) return
-    c.since ??= run.s
-    const wait = run.s - c.since
-    if (late.length && wait < 1.5 + 1.3 * missing) return
-    const clean = !late.length && c.members.every((m) => hitBit(m, a.i))
-    c.combo = clean && wait < 0.9 ? c.combo + 1 : 0
-    if (late.length) {
-      c.blame = late[0].p.seat
-      c.blameAt = run.s
-    } else {
-      c.note = c.combo > 1 ? 'HEAVE! ×' + c.combo : c.combo ? 'HEAVE!' : 'MESSY'
-      c.noteAt = run.s
-      c.clean = c.combo > 0
-    }
-    c.next++
-    c.through = 0
-    c.waits = []
-    c.since = null
-  },
-  result: (c, run) =>
-    (100 * (c.next + c.through * 0.5)) / run.world.list.length,
+  crew() {},
   view(p, run) {
     const ease = Math.min(1, 0.13 * (run.beat60 ?? 1))
     p.eyeY = (p.eyeY ?? p.y) + (p.y - (p.eyeY ?? p.y)) * ease
@@ -465,6 +382,8 @@ arcade.push({
         ? a.z > me.z - 5 && a.z < me.z + 24
         : me.goal === a.i
       this.prop(run, a, [x, y, az], t, own)
+      if (run.mugs.includes(a.i) && !((own?.mask >> a.i) & 1))
+        mug3(run, [x, y + 1, az], 2)
       const green = goal && me.green
       const size = goal ? 1.7 + Math.sin(t * 9) * 0.25 : 0.9
       ball3(
@@ -539,7 +458,6 @@ arcade.push({
           1,
         )
       }
-    this.loot(run, team, me)
   },
   // Whatever the hook hangs from.
   prop(run, a, [x, y, z], t, me) {
@@ -680,46 +598,6 @@ arcade.push({
       [Math.atan2(x, z), -Math.atan2(y, flat), 0],
     )
   },
-  // A bag of cash hangs from the whole crew and trails behind the slow ones.
-  loot(run, team, me) {
-    const c = run.crews[team]
-    const crew = run.players.filter((p) => p.team === team)
-    const mine = c.members.find((m) => m.p === me)
-    const lag = clamp(c.far - (mine?.at.z ?? me.z), -1, 8)
-    c.lag = (c.lag ?? 0) + (lag - (c.lag ?? 0)) * 0.06 * run.beat60
-    c.bagY = (c.bagY ?? me.y) + (me.y - (c.bagY ?? me.y)) * 0.12 * run.beat60
-    if (me.state === 2) return
-    // It swings about wildly after somebody falls.
-    const wild =
-      Math.sin(run.clock * 6) * clamp(2.5 - run.s + (c.blameAt ?? -9), 0, 1.6)
-    const at = [
-      me.x * 0.7 + wild,
-      Math.max(1.2, c.bagY - 3.6),
-      me.z + 2 + c.lag,
-    ]
-    const swing = Math.sin(run.clock * 4) * 0.2
-    ball3(at, [2.3, 2.1, 2.2], '#c69a5b', 0.2, [0, swing, 0])
-    ball3([at[0], at[1] + 1.1, at[2]], [0.9, 0.7, 0.9], '#a57b42', 0.2)
-    box3([at[0], at[1], at[2] - 1.08], [0.24, 1.15, 0.1], '#3f8f4e', 0.6)
-    for (const j of [-1, 0, 1])
-      box3(
-        [at[0], at[1] + j * 0.36, at[2] - 1.1],
-        [0.75, 0.2, 0.1],
-        '#3f8f4e',
-        0.6,
-      )
-    for (const p of crew) {
-      if (Math.abs(p.z - me.z) > 45) continue
-      const slack =
-        p.state === 1 || p.taut || (p !== me && c.waits.includes(p.seat))
-      this.rope(
-        [p.x, p.y - 1.1, p.z],
-        [at[0], at[1] + 1.2, at[2]],
-        slack ? 0.16 : 0.07,
-        slack ? '#ff5f56' : '#e6c98f',
-      )
-    }
-  },
   body(run, p, look, x, y, z, t) {
     const { list } = run.world
     // A mate right in front of the lens would hide everything.
@@ -803,13 +681,11 @@ arcade.push({
   },
   hud(pen, run, c, frame, looks, spot, me) {
     const { list, end } = run.world
-    // The bag and everybody pulling it, on the way to the pool.
+    // Everybody on the way to the pool.
     const y = frame.y + 48
     pen.fillStyle = '#100f1aaa'
     roundBox(pen, 34, y - 4, 292, 8, 4)
     const along = (z) => 38 + clamp(z / end, 0, 1) * 284
-    pen.fillStyle = '#ffd068'
-    roundBox(pen, 34, y - 4, along(c.far) - 34, 8, 4)
     for (const p of run.players) {
       if (p.team !== c.team) continue
       pen.fillStyle = p.state === 1 ? '#ff5f56' : looks[p.seat].color
@@ -818,18 +694,7 @@ arcade.push({
       pen.lineWidth = 2
       pen.stroke()
     }
-    arcadeText(pen, '💰', along(c.far), y + 23, 15, '#fff')
     if (run.done != null) return
-    const sour = run.s - (c.blameAt ?? -9)
-    if (sour < 1.3 && c.blame !== me?.seat && run.s - c.noteAt > 0.8)
-      arcadeText(
-        pen,
-        looks[c.blame].name.toUpperCase() + ' IS DEAD WEIGHT!',
-        180,
-        frame.y + 88,
-        19,
-        '#ff7a6b',
-      )
     if (!me) return
     if (me.state === 2)
       return arcadeText(pen, 'CANNONBALL!', 180, 150, 44, '#8fe9ff')
@@ -853,18 +718,6 @@ arcade.push({
       }
       if (!run.input.down)
         arcadeText(pen, 'HOLD', 180, 398, 58 * beat, '#ffe04d')
-    } else if (me.taut) {
-      const who = c.waits
-        .filter((j) => j !== me.seat)
-        .map((j) => looks[j].name.toUpperCase())
-      arcadeText(
-        pen,
-        'WAIT FOR ' + (who.length === 1 ? who[0] : 'YOUR CREW'),
-        180,
-        396,
-        32,
-        '#ff9d8a',
-      )
     } else if (me.green)
       arcadeText(pen, 'LET GO!', 180, 400, 64 * beat, '#5dff7a')
     else

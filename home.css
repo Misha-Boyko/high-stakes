@@ -332,6 +332,11 @@ header:has(.homeShortcut) .icon:last-child {
   }
 }
 
+.tile-7 {
+  --base: #453a12;
+  --tint: #a8891c;
+  --tilt: -5deg;
+}
 .tile-6 {
   --base: #1f3320;
   --tint: #4d8a34;
@@ -339,7 +344,7 @@ header:has(.homeShortcut) .icon:last-child {
 }
 /* An odd last cover fills its row, as a slightly shorter banner. */
 .grid {
-  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
 }
 .tile:last-child:nth-child(odd) {
   grid-column: 1 / -1;
@@ -552,6 +557,10 @@ header:has(.homeShortcut) .icon:last-child {
 @media (min-width: 651px), (max-height: 510px) {
   .grid .tile.tile-5 strong {
     font-size: min(9.3cqw, 32cqh, 49px);
+    white-space: nowrap;
+  }
+  .grid .tile.tile-6 strong {
+    font-size: min(9cqw, 34cqh, 49px);
     white-space: nowrap;
   }
   .grid .tile.tile-1 strong {

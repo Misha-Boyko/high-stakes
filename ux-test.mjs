@@ -124,7 +124,7 @@ maya.$('.surprise').click()
 await maya.wait()
 assert.equal(all(maya.w, '.surprise .wishes i').length, 1)
 assert.equal(all(maya.w, '.wishes i').length, 2)
-assert.equal(all(host.w, '.tile').length, 7)
+assert.equal(all(host.w, '.tile').length, 8)
 
 // Majority Loses never shares a tally, or even the order.
 const party = [host, maya, jake]

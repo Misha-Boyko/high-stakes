@@ -56,13 +56,14 @@ globalThis.document?.addEventListener(
 )
 arcade.push({
   name: 'Shootout',
-  how: 'Everyone hits every guard. Spare hostages.',
+  how: 'Shoot every guard. Spare the hostages.',
   button: 'TAP the guards',
   did: 'targets hit',
   roast: 'shot blanks all night.',
   three: true,
   aim: true,
   unit: 1000,
+  mugFits: (g) => g.kind === 'guard' && !g.lift,
   make(random, secs) {
     const middle = ['dark', 'shield', 'lamp', 'lift']
     for (let i = 3; i > 0; i--) {
@@ -80,6 +81,8 @@ arcade.push({
       const act = { name, i, from, to: from + long, cam: i * 8 }
       acts.push(act)
       const flip = random() < 0.5 ? -1 : 1
+      // The whole act slows down with the clock, so a long game is a calm one.
+      const slow = Math.max(1, pace)
       // Later guards stay a little shorter.
       const stay = 2.5 - 0.16 * i
       const add = (kind, at, x, y, far, more) =>
@@ -87,13 +90,13 @@ arcade.push({
           act,
           kind,
           i: list.length,
-          at: from + at,
+          at: from + at * slow,
           x: x * flip,
           y,
           z: act.cam + far,
-          stay,
-          worth: 1,
           ...more,
+          stay: (more?.stay ?? stay) * slow,
+          peeks: more?.peeks?.map((peek) => peek.map((n) => n * slow)),
         })
       if (name === 'lobby') {
         add('guard', 0.7, 0, 0, 6)
@@ -116,7 +119,7 @@ arcade.push({
         add('shield', 0.8, 1.35, 0, 6, { stay: 3, peeks: [[1.4, 3.2]] })
         add('guard', 2.1, 0, 2.3, 7.6, { stay: 2.2 })
       } else if (name === 'lamp') {
-        add('lamp', 0.8, 0, 4, 7.4, { stay: 2.7, worth: 2 })
+        add('lamp', 0.8, 0, 4, 7.4, { stay: 2.7 })
         add('guard', 1.9, -1.9, 0.4, 6.4, { stay: 2.2 })
         add('guard', 2.6, 1.9, 0.4, 6.4, { stay: 1.6 })
       } else if (name === 'lift') {
@@ -137,8 +140,7 @@ arcade.push({
       from += long
     })
     const real = list.filter((g) => g.kind !== 'hostage')
-    const worth = real.reduce((sum, g) => sum + g.worth, 0)
-    return { list, acts, count: real.length, worth }
+    return { list, acts, count: real.length }
   },
   act: (run, t) =>
     run.world.acts.findLast((act) => t >= act.from) ?? run.world.acts[0],
@@ -366,7 +368,6 @@ arcade.push({
       const all = hit > 0.999
       if (!all && !late) continue
       c.over |= 1 << g.i
-      c.sum += g.worth * (all ? 1 : hit * 0.6)
       c.row = all ? c.row + 1 : 0
       if (all) {
         const big = { lamp: 'FLATTENED!', shield: 'SHIELD SMASHED!' }[g.kind]
@@ -379,7 +380,6 @@ arcade.push({
       }
     }
   },
-  result: (c, run) => (100 * c.sum) / run.world.worth - 10 * c.hurtBy,
   view(p, run, t) {
     const cam = this.cam(run, t)
     if (run.focus < 0)
@@ -876,14 +876,14 @@ arcade.push({
   // Darkness with a hole wherever somebody shines a light.
   dark(pen, frame, much, lights) {
     const mask = (this.mask ??= document.createElement('canvas'))
-    const w = (mask.width = 180),
+    const w = (mask.width = Math.round(frame.w / 2)),
       h = (mask.height = Math.round(frame.h / 2))
     const ink = mask.getContext('2d')
     ink.fillStyle = `rgba(4,5,16,${0.9 * much})`
     ink.fillRect(0, 0, w, h)
     ink.globalCompositeOperation = 'destination-out'
     for (const [x, y, size, strong = 1] of lights) {
-      const [a, b] = [x / 2, (y - frame.y) / 2]
+      const [a, b] = [(x - frame.x) / 2, (y - frame.y) / 2]
       const glow = ink.createRadialGradient(a, b, size / 6, a, b, size / 2)
       glow.addColorStop(0, `rgba(0,0,0,${strong})`)
       glow.addColorStop(1, 'rgba(0,0,0,0)')
@@ -975,6 +975,8 @@ arcade.push({
       const at = place(g, body ? 1.2 : 0)
       if (!at) continue
       const state = this.target(g, t)
+      if (run.mugs.includes(g.i))
+        mug(pen, at[0] + at[3] * 0.75, at[1], me ? 1.4 : 0.8)
       const left = clamp(1 - state.age / g.stay, 0, 1)
       const waits = c.members.filter((m) => !((m.p.mask >> g.i) & 1))
       const mine = me && waits.some((m) => m.p.me)

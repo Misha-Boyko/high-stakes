@@ -320,6 +320,39 @@ function hero3(
     }
   }
 }
+// A pint, bobbing so that it catches the eye.
+function mug3(run, [x, y, z], size = 1) {
+  const lift = 0.5 * size + 0.12 * Math.sin(run.clock * 5 + z)
+  const turn = [run.clock * 2, 0, 0]
+  const [hx, , hz] = spin3([0.42 * size, 0, 0], ...turn)
+  tube3(
+    [x, y + lift, z],
+    [0.62 * size, 0.8 * size, 0.62 * size],
+    '#ffb52e',
+    0.8,
+  )
+  ball3(
+    [x, y + lift + 0.44 * size, z],
+    [0.74 * size, 0.36 * size, 0.74 * size],
+    '#ffffff',
+    0.9,
+  )
+  box3(
+    [x + hx, y + lift, z + hz],
+    [0.24 * size, 0.46 * size, 0.14 * size],
+    '#ffe9b8',
+    0.7,
+    turn,
+  )
+}
+// The beers standing about, except those you have already had.
+function spots3(run) {
+  const me = run.players[run.focus]
+  run.spots.forEach((spot, i) => {
+    if ((me?.took >> i) & 1 || run.t < spot.from || run.t > spot.to) return
+    mug3(run, [spot.x, spot.y ?? 0, spot.z], 1.25)
+  })
+}
 function burst3(run, at, colors, count, force = 5) {
   if (calmArcade()) return
   run.chips ??= []
@@ -381,9 +414,13 @@ function arcadeDraw3(pen, run, clock, looks) {
   start3()
   const me = run.players[run.focus]
   const live = run.players.some((p) => p.ghost)
+  const w = arcadeW + 2 * run.pad
   const frames = me
-    ? [{ team: me.team, x: 0, y: 0, w: arcadeW, h: arcadeH }]
-    : [0, 1].map((team) => ({ team, x: 0, y: team * 211, w: arcadeW, h: 209 }))
+    ? [{ team: me.team, x: -run.pad, y: 0, w, h: arcadeH }]
+    : // Crews that share one arena fill the TV together.
+      game.duel
+      ? [{ team: 0, x: -run.pad, y: 0, w, h: arcadeH }]
+      : [0, 1].map((team) => ({ team, x: -run.pad, y: team * 211, w, h: 209 }))
   for (const p of run.players) {
     // A shot shows as a new hit, or as the count of shots on this phone.
     const fired = (p.shots ?? 0) + (p.ghost ? p.mask : 0)
@@ -445,7 +482,7 @@ function arcadeDraw3(pen, run, clock, looks) {
       const look = looks[p.seat]
       arcadeText(
         pen,
-        (look.driller ? '⛏ ' : '') + look.name,
+        look.name,
         spot[0],
         spot[1],
         clamp(170 / spot[2], 11, 19),
@@ -480,7 +517,10 @@ function arcadeDraw3(pen, run, clock, looks) {
       if (run.sounds) tone(c.clean ? 1175 : 98, c.clean ? 0.16 : 0.3, 0.035)
     }
     const label = (side) => crews3[side] + ' ' + arcadeCrew(run, side) + '%'
-    if (me) {
+    if (game.duel && !me) {
+      arcadeText(pen, label(0), 100, 26, 20, crewColors[0])
+      arcadeText(pen, label(1), 260, 26, 20, crewColors[1])
+    } else if (me) {
       arcadeText(pen, label(me.team), 52, 26, 20, crewColors[me.team])
       arcadeText(pen, label(1 - me.team), 180, 24, 14, crewColors[1 - me.team])
     } else
@@ -492,9 +532,23 @@ function arcadeDraw3(pen, run, clock, looks) {
         19,
         crewColors[frame.team],
       )
+    if (game.stand) roster3(pen, run, frame)
+    mugHaul(pen, run, 262, 20)
     if (me && run.done == null) arcadeStick(pen, run, clock)
     pen.restore()
   }
+}
+// Who is still in, down the left side.
+function roster3(pen, run, frame) {
+  const list = run.players.slice().sort((a, b) => a.team - b.team)
+  list.forEach((p, i) => {
+    const y = frame.y + 48 + i * 17
+    pen.globalAlpha = run.out(p) ? 0.35 : 1
+    pen.fillStyle = crewColors[p.team]
+    circleAt(pen, frame.x + 16, y, p.me ? 7 : 5)
+    lifeRow(pen, run, p, frame.x + 42, y - 1, 4.5)
+    pen.globalAlpha = 1
+  })
 }
 const crews3 = ['NUTS', 'BOLTS']
 function arcadeStick(pen, run, clock) {
