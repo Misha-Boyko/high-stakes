@@ -97,7 +97,9 @@ function agentPhase(r, phase, seconds = agentSeconds[phase]) {
   r.step++
   r.acts = {}
   r.voteSeconds = seconds
-  r.voteDeadline = Date.now() + seconds * 1000
+  // Let a solo player read the briefing and debrief at their own pace.
+  r.voteDeadline =
+    r.practice && phase !== 'play' ? null : Date.now() + seconds * 1000
 }
 function agentNextJob(r) {
   r.job++
@@ -200,8 +202,21 @@ function crewAverage(r, t, values) {
   }
   return weight ? sum / weight : 0
 }
+// Fast-forward the last part of a solo race once the player finishes.
+// Scoring still uses the original times. Live rooms run in real time.
+function botClock(r) {
+  const ms = elapsedRace(r)
+  const finish = r.runs[0]?.time
+  return finish == null ? ms : ms + 5 * Math.max(0, ms - finish)
+}
+function botsRacing(r) {
+  if (!r.practice || r.phase !== 'play' || !isRace(r.k) || r.acts[0] == null)
+    return false
+  const elapsed = botClock(r)
+  return indices(r.p).some((j) => agentBot(r, j) && elapsed < r.runs[j].time)
+}
 function raceProgress(r) {
-  const elapsed = elapsedRace(r)
+  const elapsed = r.practice ? botClock(r) : elapsedRace(r)
   const shares = indices(r.p).map((j) => {
     if (agentBot(r, j)) return Math.min(1, elapsed / r.runs[j].time)
     return r.runs[j]?.progress ?? (agentAway(r, j) ? null : 0)
@@ -217,7 +232,7 @@ function raceResult(r, j) {
   const progress = agentBot(r, j) ? 1 : (attempt?.progress ?? 0)
   const score = Math.max(
     0,
-    100 * progress - 4 * seconds - 3 * (attempt?.faults ?? 0),
+    progress * (100 - 4 * seconds) - 3 * (attempt?.faults ?? 0),
   )
   return { v: active ? true : null, away, score }
 }
@@ -262,7 +277,6 @@ function agentSettleJob(r) {
   )
   r.history.push({ k: r.k, drillers: r.drillers, results, gains, boost })
   agentPhase(r, 'reveal', 10 + r.rules.talkSeconds)
-  if (r.raceDemo) r.voteDeadline = null
 }
 function jobSips(r, job, j) {
   const side = r.team[j]
@@ -272,14 +286,17 @@ function agentFinish(r) {
   const named = r.p.map((_, j) => r.acts[j] ?? null)
   for (const j of indices(r.p)) {
     if (!agentBot(r, j)) continue
-    // Guests suspect whoever has scored worst while drilling.
-    const doubt = (i) =>
-      Math.random() * 60 +
-      r.history.reduce(
-        (sum, h) =>
-          sum + (h.drillers.includes(i) ? 100 - h.results[i].score : 0),
-        0,
+    // Bots can only suspect a Driller from evidence visible to players.
+    const doubt = (i) => {
+      const jobs = r.history.filter((h) => h.drillers.includes(i))
+      if (!jobs.length) return Math.random() * 60
+      const scores = jobs.map((h) =>
+        isRace(h.k) ? h.gains[r.team[i]] / h.boost : h.results[i].score,
       )
+      return (
+        Math.random() * 60 + 100 - scores.reduce((a, b) => a + b) / jobs.length
+      )
+    }
     named[j] = agentCrew(r, r.team[j])
       .filter((i) => i !== j)
       .map((i) => [doubt(i), i])
@@ -291,12 +308,16 @@ function agentFinish(r) {
   for (const t of [0, 1]) {
     const crew = agentCrew(r, t)
     const mole = crew.find((j) => isMole(r, j)) ?? null
-    const loyal = crew.filter((j) => j !== mole)
+    const loyal = crew.filter(
+      (j) => j !== mole && (!agentAway(r, j) || named[j] != null),
+    )
     if (mole == null) continue
     const votes = loyal.filter((j) => named[j] === mole).length
     if (votes > loyal.length / 2) caught.push(mole)
   }
-  r.result = { winner, moles: r.moles, caught, named }
+  // Only unmask the sabotage after both crews finish voting.
+  const delays = r.moles.map((j) => r.jams?.[j] ?? null)
+  r.result = { winner, moles: r.moles, caught, named, delays }
   recordTurn(
     r,
     null,
@@ -363,7 +384,7 @@ function agentMove(r, i, x) {
   const waiting = indices(r.p).filter(
     (j) => r.acts[j] == null && !agentBot(r, j) && !agentAway(r, j),
   )
-  if (!waiting.length) agentAdvance(r)
+  if (!waiting.length && !botsRacing(r)) agentAdvance(r)
 }
 // Send each phone its own targets and role, and nobody else's.
 function agentView(r, i, s) {

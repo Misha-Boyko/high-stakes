@@ -22,7 +22,8 @@ function drawCrewRace() {
   })
 }
 function armDelay() {
-  if (!r.mole || r.jamUsed || !raceActive(agentRun)) return
+  if (!r.mole || r.jamUsed || !raceActive(agentRun) || agentRun.panelLocked)
+    return
   agentRun.jam = true
   drawCrewRace()
   flushRace(agentRun)
@@ -52,6 +53,14 @@ function flushRace(run) {
     if (ok && run.taps.length > count) flushRace(run)
   })
 }
+function valveLabel(i, left) {
+  return (
+    'Valve ' +
+    (i + 1) +
+    ', ' +
+    (left ? left + (left === 1 ? ' tap left' : ' taps left') : 'locked')
+  )
+}
 function consolePanel(run, board) {
   const { k, target } = run
   const signs = ['diamond', 'circle', 'triangle', 'cross']
@@ -63,20 +72,18 @@ function consolePanel(run, board) {
         k === 4
           ? (i < 4 ? 'Left ' : 'Right ') + signs[n]
           : k === 5
-            ? 'Valve ' +
-              (i + 1) +
-              ', ' +
-              (target[i] - board.cells[i]) +
-              ' clicks left'
+            ? valveLabel(i, target[i] - board.cells[i])
             : 'Breaker ' + target[i]
       const locked = k === 5 ? board.cells[i] === target[i] : board.cells[n]
       const [x, y, w, h] =
         k === 4
-          ? [i < 4 ? 2 : 66, 7 + (i % 4) * 20, 32, 20]
+          ? [i < 4 ? 2 : 50, 7 + (i % 4) * 20, 48, 20]
           : k === 5
             ? [5 + i * 30, 10, 30, 80]
             : [7 + (i % 3) * 29, 7 + Math.floor(i / 3) * 27, 29, 27]
-      return `<button style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}" onclick="racePress(${i})" ${locked ? 'disabled' : ''}></button>`
+      const pressed =
+        k === 4 && i < 4 ? `aria-pressed="${board.selected === i}"` : ''
+      return `<button ${pressed} style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}" onclick="racePress(${i})" ${locked ? 'disabled' : ''}></button>`
     },
   ).join('')
   return `<div class="raceConsole">${raceArtwork(k, target, board)}${controls}</div>`
@@ -84,26 +91,94 @@ function consolePanel(run, board) {
 function racePanel(run) {
   run.taps ??= r.myTaps.slice()
   const board = raceRead(run.k, run.target, run.taps)
-  if (board.done === board.max)
-    return '<h3>Panel locked!</h3><p>Syncing with your crew…</p>'
+  const locked = board.done === board.max
+  run.panelLocked = locked
   const job = agentJobs[run.k]
-  const label =
-    run.k === 4
-      ? board.selected == null
-        ? 'Choose a left plug'
-        : 'Match it on the right'
-      : run.k === 5
-        ? 'Turn to the green mark'
-        : 'Next · ' + (board.done + 1)
+  return `<div class="raceIntro"><h3>${job.name}</h3><p>${job.rule}</p></div><div class="panelSpace">${consolePanel(run, board)}</div>
+    <div class="panelFeedback" role="status"><b>${locked ? '✓ Panel locked' : raceHint(run.k, board)}</b><span>${locked ? 'Crew finishing…' : board.done + ' / ' + board.max}</span></div>`
+}
+function raceHint(k, board) {
+  if (k === 4)
+    return board.selected == null ? 'Choose a left plug' : 'Match on the right'
+  if (k === 5) return 'Aim for the green mark'
+  return 'Next · ' + (board.done + 1)
+}
 
-  return `<div class="raceIntro"><h3>${job.name}</h3><p>${job.rule}</p></div>${consolePanel(run, board)}
-    <div class="panelFeedback" role="status"><b>${label}</b><span>${board.done} / ${board.max}</span></div>`
+// Keep the native buttons under each finger across rapid alternating taps.
+// Mistakes briefly occupy the counter, never the instruction.
+function updatePanel(run, prev, next, i) {
+  const panel = $('.agentStage .raceConsole')
+  if (!panel || next.done === next.max) return agentRedraw()
+  const { k, target } = run
+  const keys = panel.querySelectorAll('button')
+  const counter = $('.panelFeedback span')
+  const count = next.done + ' / ' + next.max
+  clearTimeout(run.hintTimer)
+  const slip = next.faults > prev.faults
+  counter.classList.toggle('slipped', slip)
+  counter.textContent = slip ? 'Slip +0.75s' : count
+  if (slip) {
+    run.hintTimer = setTimeout(() => {
+      counter.textContent = count
+      counter.classList.remove('slipped')
+    }, 700)
+    respond(
+      keys[i],
+      [{ backgroundColor: '#ff544c80' }, { backgroundColor: 'transparent' }],
+      240,
+    )
+    return
+  }
+  const keyboard = keys[i].matches(':focus-visible')
+  $('.panelFeedback b').textContent = raceHint(k, next)
+  panel.querySelector('svg').outerHTML = raceArtwork(k, target, next)
+  if (k === 4) {
+    keys.forEach((key, j) => {
+      if (j < 4) key.setAttribute('aria-pressed', String(next.selected === j))
+      key.disabled = !!next.cells[j < 4 ? j : target[j - 4]]
+    })
+    if (next.selected == null) {
+      const wire = panel.querySelectorAll('.fixedCable')[prev.selected]
+      respond(wire, [{ opacity: 0 }, { opacity: 1 }], 160)
+    }
+  } else if (k === 5) {
+    const left = target[i] - next.cells[i]
+    keys[i].setAttribute('aria-label', valveLabel(i, left))
+    keys[i].disabled = !left
+    respond(
+      panel.querySelectorAll('.rotor')[i],
+      [{ transform: 'rotate(-45deg)' }, { transform: 'rotate(0deg)' }],
+      120,
+    )
+  } else {
+    keys[i].disabled = true
+    respond(
+      panel.querySelectorAll('.breakerKey')[i],
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }],
+      90,
+    )
+  }
+  if (keyboard && (keys[i].disabled || k === 4)) {
+    const start = k === 4 && next.selected != null ? 4 : 0
+    Array.from(keys)
+      .slice(start)
+      .find((key) => !key.disabled)
+      ?.focus({ preventScroll: true })
+  }
 }
 function racePress(i) {
   const run = agentRun
   if (!raceActive(run)) return
   const prev = raceRead(run.k, run.target, run.taps)
   if (prev.done === prev.max || run.taps.length >= 160) return
+  if (run.k === 4 && prev.selected == null && i >= 4) {
+    respond(
+      $('.panelFeedback b'),
+      [{ color: '#fff' }, { color: '#b1ee90' }],
+      300,
+    )
+    return
+  }
   const next = raceRead(run.k, run.target, [...run.taps, i])
   if (
     !next ||
@@ -113,43 +188,9 @@ function racePress(i) {
   )
     return
   run.taps.push(i)
-  const keyboard = document.activeElement
-    ?.closest('.agentStage button')
-    ?.matches(':focus-visible')
-  agentRedraw()
-  if (next.done > prev.done && next.done < next.max) {
-    const rotor = document.querySelectorAll('.rotor')[i]
-    if (run.k === 5 && rotor) {
-      const angle = 45 * (next.cells[i] - run.target[i])
-      rotor.style.transformBox = 'fill-box'
-      rotor.style.transformOrigin = 'center'
-      respond(
-        rotor,
-        [
-          { transform: `rotate(${angle - 45}deg)` },
-          { transform: `rotate(${angle}deg)` },
-        ],
-        120,
-      )
-    }
-    if (run.k === 4) {
-      const wire = document.querySelectorAll('.fixedCable')[prev.selected]
-      respond(wire, [{ opacity: 0 }, { opacity: 1 }], 160)
-    }
-  }
-  if (next.faults > prev.faults) {
-    const hint = $('.panelFeedback b')
-    hint.textContent = 'Slip · +0.75s'
-    hint.classList.add('slipped')
-    tone(155, 0.085)
-  } else if (next.done > prev.done) {
-    tone(360 + next.done * 40, 0.065)
-  }
-  const keys = document.querySelectorAll('.agentStage button')
-  if (keyboard)
-    (keys[i]?.disabled ? $('.agentStage button:enabled') : keys[i])?.focus({
-      preventScroll: true,
-    })
+  updatePanel(run, prev, next, i)
+  if (next.faults > prev.faults) tone(155, 0.085)
+  else if (next.done > prev.done) tone(360 + next.done * 40, 0.065)
   flushRace(run)
 }
 
@@ -253,14 +294,14 @@ function raceArtwork(k, target, board) {
         <circle r="44" fill="#1d1b2e" stroke="#0b0b19" stroke-width="3"/>
         ${repeat(8, (j) => `<path transform="rotate(${j * 45})" d="M0-41v6" stroke="${j ? '#8b8da0' : '#aaff81'}" stroke-width="${j ? 3 : 11}"/>`)}
         <path d="M-8-55H8L0-44Z" fill="#bdfc87" stroke="#141023" stroke-width="2"/>
-        <g transform="rotate(${-45 * left})" class="rotor">
+        <g transform="rotate(${-45 * left})"><g class="rotor">
           <path d="M0-28V28M-28 0H28" stroke="${lit ? '#5ad59e' : '#f16549'}" stroke-width="12"/>
           <circle r="26" fill="none" stroke="${lit ? '#67efb0' : '#ff744d'}" stroke-width="10"/>
           <path d="M-25 1 Q-26-25 0-26" stroke="#fff8ca" fill="none" stroke-width="3" opacity=".72"/>
           <circle r="14" fill="url(#steel)" stroke="#1b1324" stroke-width="3"/>
           <path d="M0-35L8-19H-8Z" fill="#fff5de" stroke="#161021" stroke-width="2"/>
           <path d="M-5-5H5L8 0 5 5H-5L-8 0Z" fill="#141423"/>
-        </g></g>`
+        </g></g></g>`
       })
     )
   }
@@ -270,7 +311,7 @@ function raceArtwork(k, target, board) {
         x = 78 + (i % 3) * 102,
         y = 60 + Math.floor(i / 3) * 77
       return `<g transform="translate(${x} ${y})"><rect x="-47" y="-35" width="94" height="70" rx="14" fill="#090918" stroke="#444761" stroke-width="2"/>
-        <g transform="translate(0 ${active ? 6 : 0})">
+        <g class="breakerKey" transform="translate(0 ${active ? 6 : 0})">
         <rect x="-42" y="-29" width="84" height="60" rx="10" fill="${active ? '#101b29' : '#974125'}"/>
         <rect x="-42" y="-29" width="84" height="51" rx="10" fill="${active ? '#233d40' : 'url(#keyFace)'}"/>
         <path d="M-37-17q0-7 7-7h48" stroke="${active ? '#375356' : '#fffade'}" fill="none" stroke-width="3"/>
@@ -298,13 +339,19 @@ function demoIntro(k) {
     [4, 8, 3],
   ][k - 4]
   const art = raceArtwork(k, target, raceRead(k, target, moves))
+  const keyboard = document.activeElement?.matches(
+    '.raceTabs button:focus-visible',
+  )
   app.style.setProperty('--accent', colors[7])
-  app.innerHTML = `<header>${iconBtn('All games', icon('M15 5l-7 7 7 7'), 'home()')}<div class="title"><h2>Double Agent</h2><small>Race practice</small></div><span></span></header>
+  app.innerHTML = `<header>${iconBtn('All games', icon('M15 5l-7 7 7 7'), 'home()')}<div class="title"><h2>Double Agent</h2><small>Race practice · ${raceSeconds}s</small></div><span></span></header>
  <section class="game demoPanel">
-  <div class="raceTabs">${raceLinks.map((key, i) => btn(['Cables', 'Valves', 'Breakers'][i], `demoIntro(${i + 4})`, i + 4 === k ? 'active' : '')).join('')}</div>
+  <div class="raceTabs" role="group" aria-label="Choose a race">${['Cables', 'Valves', 'Breakers'].map((name, i) => `<button aria-pressed="${i + 4 === k}" onclick="demoIntro(${i + 4})">${name}</button>`).join('')}</div>
   <div class="raceIntro"><h3>${agentJobs[k].name}</h3><p>${agentJobs[k].rule}</p></div>
   <div class="raceConsole">${art}</div>
   <small>Race as the mole. Tap your crew’s bar once to sneak in a 1.5s delay.</small>
   ${primary('Start race', `tryRace(${k})`)}
  </section>`
+  respond($('.demoPanel .consoleArt'), [{ opacity: 0.5 }, { opacity: 1 }], 150)
+  if (keyboard)
+    $('.raceTabs [aria-pressed="true"]').focus({ preventScroll: true })
 }

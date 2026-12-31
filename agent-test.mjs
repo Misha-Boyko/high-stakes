@@ -360,6 +360,49 @@ assert(!newcomer.waiting)
     'Three team races, tap validation, a single secret jam, private results and job sips passed',
   )
 }
+// A timeout awards partial work. No seat-level evidence leaks into play.
+await open(6)
+patch({ lineup: [4, 5, 6, 0] })
+await ready()
+await pickDrillers()
+unlock()
+const culprit = load().moles[0]
+for (const i of seats())
+  await act(
+    {
+      taps: exact(i).taps.slice(0, load().team[i] ? 6 : 4),
+      jam: i === culprit,
+    },
+    i,
+  )
+expire()
+const recap = await play('poll')
+assert.deepEqual(
+  load().history[0].results.map((x) => x.score),
+  load().team.map((t) => (t ? 27 : 18)),
+)
+assert(!recap.history[0].results && !recap.result)
+const absent = seats().find(
+  (i) => i !== culprit && load().team[i] === load().team[culprit],
+)
+const voter = seats().find(
+  (i) =>
+    i !== culprit && i !== absent && load().team[i] === load().team[culprit],
+)
+patch({
+  phase: 'accuse',
+  acts: {},
+  idle: seats().map((i) => (i === absent ? 2 : 0)),
+})
+await act(culprit, voter)
+expire()
+const finalTV = await play('tv')
+assert(finalTV.result.caught.includes(culprit))
+assert.deepEqual(finalTV.result.delays, [0, null])
+assert(!finalTV.history[0].results)
+console.log(
+  'Partial progress, active loyal votes and post-vote delay reveal passed',
+)
 // Simulated phones with independent browser storage and clocks.
 const errors = []
 const vc = new VirtualConsole()
@@ -446,13 +489,29 @@ async function perform(p, begin) {
     p.at(begin + 100)
     assert(p.$('.raceIntro'))
     const taps = solvePanel(k, target)
+    const keys = [...p.w.document.querySelectorAll('.raceConsole button')]
+    assert.equal(p.$('.agentClock').hidden, false)
+    assert.equal(p.$('.agentClock b').textContent, '16s')
+    if (k === 6) {
+      const hint = p.$('.panelFeedback b').textContent
+      keys[taps[1]].click()
+      assert.match(p.$('.panelFeedback .slipped').textContent, /Slip/)
+      assert.equal(p.$('.panelFeedback b').textContent, hint)
+    }
     for (const i of taps) {
       const button = p.w.document.querySelectorAll('.agentStage button')[i]
       assert(button && !button.disabled)
+      assert.equal(button, keys[i], 'Racing must not remount touch targets')
       button.click()
     }
     await p.wait()
     await p.wait()
+    assert.match(p.$('.panelFeedback').textContent, /Panel locked/)
+    assert(!p.$('.raceConsole button:enabled'))
+    assert(p.w.eval('r.mine && r.progress.some(x=>x<100)'))
+    Date.now = () => begin + 2100
+    p.at(begin + 2100)
+    await p.sync()
     assert(p.$('.raceRecap'))
     assert(!p.$('.reveal .crewRow'))
     assert(!p.w.eval('r.history.at(-1).results'))
@@ -522,6 +581,7 @@ const solo = phone('?play=solo')
 solo.$('.tile-7').click()
 await solo.wait()
 assert.equal(solo.w.eval('r.phase'), 'role')
+assert(!solo.$('.agentClock'), 'Solo briefing waits for you')
 assert(!/Mole|Loyal/.test(solo.$('#app').textContent), 'The role starts hidden')
 solo.$('.agentCard').click()
 assert(solo.$('.agentRole'))
@@ -547,7 +607,10 @@ for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
     solo.at(begin - 2500)
     if (solo.w.eval('r.k') === 1)
       assert(!solo.$('.agentClock, .agentCount, .jobNo'))
-    else assert.equal(solo.$('.agentCount').textContent, '3')
+    else {
+      assert.equal(solo.$('.agentCount').textContent, '3')
+      assert(solo.$('.agentClock').hidden)
+    }
     // The server clock has to agree that the countdown is over.
     Date.now = () => begin + 50
     await perform(solo, begin)
@@ -561,6 +624,10 @@ for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
 assert(solo.w.eval('r.end'))
 assert.equal(solo.w.document.querySelectorAll('.unmasked').length, 2)
 assert(solo.$('.finish .primary'))
+assert(!solo.$('.game .crews'))
+solo.tap('See votes')
+assert.equal(solo.w.document.querySelectorAll('#modal .crewRow').length, 7)
+solo.w.closeM()
 assert(!solo.$('.drinkTotals') && !solo.w.eval('r.score || r.playDrinks'))
 solo.$('.finish .primary').click()
 await solo.wait()
@@ -586,6 +653,15 @@ await Promise.all(party.map((p) => p.sync()))
 assert(!host.$('#chat'))
 assert.equal(host.w.eval('r.phase'), 'role')
 assert(!tv.$('.agentCard'))
+assert(!host.$('.agentReady button'), 'No Ready before a peek')
+host.$('.agentCard').click()
+assert(host.$('.agentRole'))
+host.tap('I know my role')
+assert(!host.$('.agentRole'), 'Tapping Ready immediately conceals the role')
+await host.wait()
+assert(!host.$('.agentRole') && !host.$('.agentReady button'))
+assert.equal(host.w.eval('r.mine'), true)
+assert.equal(host.w.eval('r.phase'), 'role')
 patch({ lineup: [1, 0, 2, 3] })
 for (const phase of ['pick', 'play', 'reveal']) {
   expire()
@@ -638,12 +714,15 @@ for (const phase of ['pick', 'play', 'reveal']) {
   assert(!tv.$('.game button'))
 }
 assert(!ana.$('#modal').open, 'A job closes the role')
+assert.match(ana.$('.jobLead h3').textContent, /win by|Dead heat/)
 for (let k = 0; k < 40 && !load().end; k++) {
   expire()
   await tv.sync()
 }
 await Promise.all(party.map((p) => p.sync()))
 assert(tv.$('.unmasked') && ana.$('.unmasked') && ana.$('#chat'))
+assert.equal(tv.w.document.querySelectorAll('.game .crewRow').length, 4)
+assert(!tv.$('.game button'))
 for (const p of [...party, tv, solo]) p.w.close()
 console.log(
   'Double Agent phones played every job, kept roles hidden and finished',

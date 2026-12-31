@@ -33,6 +33,7 @@ let agentRun = null,
   agentStep = '',
   agentShown = '',
   agentPeek = false,
+  agentSeen = false,
   agentLoop = 0
 
 function agentAction(s) {
@@ -87,14 +88,16 @@ function agentStage(run) {
       intro +
       (r.raceDemo
         ? '<small>Tap your crew’s bar once during play to add a secret delay.</small>'
-        : '') +
+        : isRace(k)
+          ? '<small>Speed and accuracy earn depth for your crew.</small>'
+          : '') +
       (k === 1 ? '<b>Get ready</b>' : '<b class="agentCount"></b>')
     )
   if (isRace(k)) return racePanel(run)
   if (k === 0)
-    return `<h3>${job.name}</h3><div class="needleTrack"><u style="left:${target}%"></u><i></i></div>${agentTrigger('Stop')}`
+    return `<h3>Stop on green</h3><div class="needleTrack"><u style="left:${target}%"></u><i></i></div>${agentTrigger('Stop')}`
   if (k === 1)
-    return `<h3>Stop at ${target} seconds</h3><p>${run.begun == null ? 'It counts from your first tap.' : 'Counting…'}</p>${agentTrigger(run.begun == null ? 'Start' : 'Stop')}`
+    return `<h3>Stop at <span class="timeGoal">${target} seconds</span></h3><p>${run.begun == null ? 'It counts from your first tap.' : 'Counting…'}</p>${agentTrigger(run.begun == null ? 'Start' : 'Stop')}`
   if (stage === 'show')
     return k === 2 ? agentDots(run) : `<div class="agentCode">${target}</div>`
   return `<h3>${k === 2 ? 'How many dots?' : 'What was the code?'}</h3><output class="agentEntry">${run.entry || '&nbsp;'}</output><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => btn(d, `agentKey('${d}')`)).join('')}${btn('⌫', "agentKey('back')")}${btn(0, "agentKey('0')")}${btn('OK', "agentKey('ok')", 'primary')}</div>`
@@ -103,7 +106,7 @@ function agentStage(run) {
 // controls that only send a click. The action is tied to this button so a
 // delayed click from Start can never count as Stop.
 const agentTrigger = (label) =>
-  `<button type="button" class="primary agentTrigger" onpointerdown="if(event.button===0)agentHit('${label}')" onclick="agentHit('${label}')">${label}</button>`
+  `<button type="button" class="primary agentTrigger" data-action="${label}" onpointerdown="if(event.button===0)agentHit('${label}')" onclick="agentHit('${label}')">${label}</button>`
 // Spread the dots over a shuffled grid so none of them overlap.
 function agentDots({ target, id }) {
   let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, target)
@@ -189,6 +192,14 @@ function agentDraw() {
     const left = String(Math.ceil((run.startAt - now) / 1000))
     if (count.textContent !== left) {
       count.textContent = left
+      respond(
+        count,
+        [
+          { transform: 'scale(.9)', opacity: 0.65 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        150,
+      )
       tone(520, 0.05)
     }
   }
@@ -219,11 +230,16 @@ function agentTick() {
   agentFlush()
   const clock = $('.agentClock')
   if (clock) {
+    // The pre-roll counts down separately. Keep the header in place.
+    const seconds = r.voteSeconds - (r.phase === 'play' ? r.agentLead : 0)
+    clock.hidden =
+      left > seconds * 1000 ||
+      (r.phase === 'play' && r.practice && r.mine != null)
     const text = Math.ceil(left / 1000) + 's'
     const label = clock.querySelector('b')
     if (label.textContent !== text) label.textContent = text
     clock.querySelector('i').style.transform =
-      `scaleX(${Math.min(1, left / (r.voteSeconds * 1000))})`
+      `scaleX(${Math.min(1, left / (seconds * 1000))})`
   }
   const wait = $('.agentWait')
   if (wait && !r.practice) {
@@ -231,7 +247,9 @@ function agentTick() {
       .map((_, j) => j)
       .filter((j) => !r.idleSeats.includes(j))
     const done = here.filter((j) => r.locked.includes(j)).length
-    const text = `${done} of ${here.length} ready`
+    const status =
+      r.phase === 'accuse' ? 'voted' : r.phase === 'play' ? 'finished' : 'ready'
+    const text = `${done} of ${here.length} ${status}`
     if (wait.textContent !== text) wait.textContent = text
   }
 }
@@ -240,7 +258,7 @@ function agentHeader() {
   const title = r.raceDemo
     ? 'Race practice'
     : r.phase === 'role'
-      ? 'Your role'
+      ? 'Role check'
       : r.phase === 'accuse'
         ? 'Point the finger'
         : `Job ${r.job + 1} of 6${r.job === 5 ? ' · Double depth' : ''}`
@@ -248,8 +266,23 @@ function agentHeader() {
   const clock =
     r.voteDeadline == null || (r.phase === 'play' && r.k === 1)
       ? ''
-      : '<span class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span>'
+      : '<span hidden class="agentClock" role="timer"><b></b><span aria-hidden="true"><i></i></span></span>'
   return `<div class="agentBar"><b>${title}</b>${clock}</div>`
+}
+// The same two enamel pins identify crews from the private card to the verdict.
+function crewPin(t) {
+  const nut = `<path fill="#b7642f" d="M3 13 16 5l13 8v10l-13 8-13-8Z"/>
+    <path fill="#f7a843" d="M16 22v8L4 23v-8Z" stroke="none"/>
+    <path fill="#ffd068" d="M3 10 16 2l13 8v10l-13 8L3 20Z"/>
+    <path d="M6 11l10-6 5 3" stroke="#fff4bf" fill="none" stroke-width="2"/>
+    <circle cx="16" cy="15" r="6.4" fill="#8a462a"/><path d="M10.5 17a6 6 0 0 1 11 0 6 6 0 0 1-11 0" fill="#242130" stroke="none"/>`
+  const bolt = `<g transform="rotate(35 16 16)">
+    <path fill="#72b2e7" d="M11 9h10v17l-5 4-5-4Z"/>
+    <path d="M14 12V25" stroke="#d9f5ff"/>
+    <path d="m10 17 12-3m-12 8 12-3m-12 8 12-3"/>
+    <path d="M5 6 9 2h14l4 4v6H5Z" fill="#8fd3ff"/><path fill="#4175ae" d="M19 6h8v6h-8Z"/>
+    <path d="M6 6h12M9 9h3" stroke="#effaff"/></g>`
+  return `<svg class="crewPin" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#100f1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${t === 0 ? nut : bolt}</g></svg>`
 }
 function agentRace(fresh) {
   if (r.phase === 'play' && isRace(r.k)) return liveCrewRace()
@@ -258,7 +291,7 @@ function agentRace(fresh) {
   return `<div class="race${fresh ? ' fresh' : ''}">${crews
     .map((name, t) => {
       const share = (d) => Math.min(1, d / vaultDepth)
-      return `<div class="crew-${t}"><span>${name}${r.team[r.me] === t ? ' (you)' : ''}</span><span class="drill"><i style="--to:${share(r.depth[t])};--from:${share(r.depth[t] - gains[t])}"></i></span><b>${r.depth[t]} cm${gains[t] ? ` <em>+${gains[t]}</em>` : ''}</b></div>`
+      return `<div class="crew-${t}"><span class="depthName">${crewPin(t)}${name}<small>${r.team[r.me] === t ? 'You' : ''}</small></span><span class="drill"><i style="--to:${share(r.depth[t])};--from:${share(r.depth[t] - gains[t])}"></i></span><b>${r.depth[t]} cm${gains[t] ? ` <em>+${gains[t]}</em>` : ''}</b></div>`
     })
     .join('')}</div>`
 }
@@ -266,7 +299,7 @@ function agentColumns(row) {
   return `<div class="crews">${crews
     .map(
       (name, t) =>
-        `<div class="crew crew-${t}"><h4>${name}</h4>${crewOf(t)
+        `<div class="crew crew-${t}"><h4>${crewPin(t)}${name}</h4>${crewOf(t)
           .map((j) => row(j, t))
           .join('')}</div>`,
     )
@@ -276,36 +309,52 @@ const agentRow = (j, note, end = '', cls = '', style = '') =>
   `<div class="crewRow ${cls}${j === r.me ? ' own' : ''}" style="${style}"><span><b>${agentName(j)}</b><small>${note}</small></span>${end === '' ? '' : `<strong>${end}</strong>`}</div>`
 
 function agentRole() {
-  const crew = crews[r.team[r.me]]
-  return `<div class="agentRole"><small>You’re on the ${crew}</small><strong>${r.mole ? 'Mole' : 'Loyal'}</strong><p>${
-    r.mole
-      ? `Slow the ${crew} down. Once per game, tap your crew’s progress bar during a race to sneak in a 1.5s delay. Only you see the dot.`
-      : `Help the ${crew} win. Slips and sabotage both cost time. Look for patterns and name the mole after the last job.`
-  }</p></div>`
+  const t = r.team[r.me]
+  return `<span class="agentRole crew-${t}">
+    <span class="crewBadge">${crewPin(t)} ${crews[t]}</span>
+    <strong>${r.mole ? 'Mole' : 'Loyal'}</strong>
+    <span class="roleGoal">${r.mole ? 'Make your crew lose without getting caught.' : 'Drill farther than the other crew.'}</span>
+    <span class="roleNote">${
+      r.mole
+        ? r.jamUsed
+          ? 'Delay used. Keep playing it cool.'
+          : 'Once per game, tap your crew’s bar before you finish a race. A dot confirms the secret 1.5s delay.'
+        : 'Everyone plays. The Driller has extra weight. Watch who slips up before the final vote.'
+    }</span>
+    </span>`
 }
 function agentRoles() {
   const odds = r.sureMoles
-    ? 'Each crew has one mole.'
-    : 'Each crew might have a mole.'
+    ? 'One mole on each crew.'
+    : 'Each crew could have a mole.'
+  const ready = r.mine != null
   const card = display
-    ? ''
+    ? agentColumns((j) => agentRow(j, ''))
     : btn(
         agentPeek
           ? agentRole()
-          : `<span class="roleIcon">${art(7)}</span><strong>Your role</strong><span>Tap to peek. Shield your screen.</span>`,
+          : `<span class="roleIcon">${art(7)}</span><strong>${ready ? 'Role hidden' : 'Tap to peek'}</strong><span>${ready ? 'Tap to check again' : 'Keep your screen to yourself.'}</span>`,
         'agentFlip()',
-        'agentCard',
+        'agentCard' + (agentPeek ? ' open' : ''),
       )
-  const ready = display
+  const action = display
     ? ''
-    : r.mine == null
-      ? primary('I know my role', agentTap(true))
-      : '<small>Waiting for the others</small>'
-  return `<p>${odds}</p>${card || agentColumns((j) => agentRow(j, ''))}${ready}<small class="agentWait"></small>`
+    : ready
+      ? '<small>Waiting for the others</small>'
+      : agentSeen
+        ? primary('I know my role', 'agentReady()')
+        : ''
+  return `<p>Six jobs. Two crews. ${odds}</p>${card}<div class="agentReady">${action}<small class="agentWait"></small></div>`
 }
 function agentFlip() {
   agentPeek = !agentPeek
+  agentSeen = true
   render()
+}
+function agentReady() {
+  if (!agentSeen || r.phase !== 'role' || r.mine != null) return
+  if (agentPeek) agentFlip()
+  agentSend(true)
 }
 const agentRoleButton = () =>
   display ? '' : btn('Check my role', "panel('Your role',agentRole())", 'quiet')
@@ -318,81 +367,90 @@ function agentPickView() {
   const mine = agentAction(r) === 'pick'
   const job = agentJobs[r.k]
   const lines = agentColumns((j, t) => {
-    const note = r.captains[t] === j ? 'Captain' : ''
+    const away = r.idleSeats.includes(j)
+    const note = away ? 'Away' : r.captains[t] === j ? 'Captain' : ''
     if (mine && t === r.team[r.me]) {
       const off = !r.choices[t].includes(j)
       return btn(
-        `<span><b>${agentName(j)}</b><small>${off ? 'Drilled last time' : note}</small></span>`,
+        `<span><b>${agentName(j)}</b><small>${off && !away ? 'Last Driller' : note}</small></span>${off ? '' : icon('M9 6l6 6-6 6')}`,
         agentTap(j),
         j === r.me ? 'crewRow own' : 'crewRow',
         off,
       )
     }
-    return agentRow(j, note, r.drillers[t] === j ? '⛏' : '')
+    const drills = r.drillers[t] === j
+    return agentRow(
+      j,
+      note,
+      drills ? '×' + r.weight : '',
+      drills ? 'driller' : '',
+    )
   })
   const t = r.team[r.me]
   const line = mine
-    ? 'Who do you trust? Tap your Driller.'
+    ? '<b class="captainCall">You’re captain · Pick a Driller</b>'
     : display
       ? 'Captains are picking their Drillers.'
       : r.drillers[t] == null
         ? esc(r.names[r.captains[t]]) + ' is picking your Driller.'
         : `${agentName(r.drillers[t])} drill${r.drillers[t] === r.me ? '' : 's'}. Waiting for the ${crews[1 - t]}.`
-  return `<h3>${job.name}</h3><p>${line} The Driller counts ×${r.weight}.</p>${lines}${agentRoleButton()}`
+  return `<div class="jobBrief"><h3>${job.name}</h3><p>${line}</p><small>Everyone plays. The Driller counts ×${r.weight}.</small></div>${lines}${agentRoleButton()}`
 }
 function agentPlay() {
-  if (isRace(r.k) && (display || r.mine != null))
-    return `<div class="raceWatching"><h3>${agentJobs[r.k].name}</h3><p>${display ? 'Race on your phones.' : 'Panel locked. Watch your crew finish.'}</p></div>`
+  if (isRace(r.k) && display)
+    return `<div class="raceWatching"><h3>${agentJobs[r.k].name}</h3><p>Team progress · Speed and accuracy decide the depth.</p></div>`
 
   const drill = r.drillers
     .map(
       (j, t) =>
-        `<span class="crew-${t}">⛏ ${j === r.me ? 'You drill for the ' + crews[t] : esc(r.names[j])}</span>`,
+        `<span class="crew-${t}">${crewPin(t)}<b>${agentName(j)}</b> ×${r.weight}</span>`,
     )
     .join('')
-  const head = `<div class="drillers">${drill}</div>`
-  if (display || r.mine != null)
-    return `${head}<h3>${agentJobs[r.k].name}</h3><p>${display ? agentJobs[r.k].rule : r.k === 1 ? 'Stopped. Waiting for the others.' : 'Locked in. No excuses yet.'}</p><small class="agentWait"></small>`
+  const head = `<div class="drillers" aria-label="Drillers">${drill}</div>`
+  if (display || (r.mine != null && !isRace(r.k)))
+    return `${head}<h3>${agentJobs[r.k].name}</h3><p>${display ? agentJobs[r.k].rule : r.k === 1 ? 'Stopped. Waiting for the others.' : 'Locked in. Waiting for the others.'}</p><small class="agentWait"></small>`
   const startAt = r.voteDeadline - (r.voteSeconds - r.agentLead) * 1000
   return `${head}${agentTask(r.session + '.' + r.round + '.' + r.step, r.k, r.target, startAt)}`
 }
 function agentReveal(fresh) {
-  const { k, results, drillers } = r.history.at(-1)
+  const {
+    k,
+    results,
+    drillers,
+    gains: [a, b],
+  } = r.history.at(-1)
+  const lead =
+    a === b
+      ? 'Dead heat!'
+      : crews[Number(b > a)] + ' win by ' + Math.abs(a - b) + ' cm'
+  const headline = `<div class="jobLead"><small>${agentJobs[k].name}</small><h3>${lead}</h3></div>`
+  if (r.raceDemo)
+    return `<div class="raceRecap">${headline}<p>${r.jamUsed ? 'Delay used · 1.5s' : 'Delay unused'}</p></div><div class="row raceButtons">${btn('Retry', `tryRace(${k})`)}${primary('Next race →', `tryRace(${k === 6 ? 4 : k + 1})`)}</div>`
+  const next =
+    display || r.mine != null
+      ? ''
+      : primary(r.job === 5 ? 'Ready to accuse' : 'Next job', agentTap(true))
+  const footer = `${next}<div class="row"><small class="agentWait"></small>${agentRoleButton()}</div>`
   if (isRace(k)) {
-    const [a, b] = r.history.at(-1).gains
-    const lead =
-      a === b
-        ? 'Dead heat!'
-        : crews[Number(b > a)] + ' win by ' + Math.abs(a - b) + ' cm'
-    if (r.raceDemo)
-      return `<div class="raceRecap"><small>${agentJobs[k].name}</small><h3>${lead}</h3><p>${r.jamUsed ? 'Delay used · 1.5s' : 'Delay unused'}</p></div><div class="row raceButtons">${btn('Retry', `tryRace(${k})`)}${primary('Next race →', `tryRace(${k === 6 ? 4 : k + 1})`)}</div>`
-    const next =
-      display || r.mine != null
-        ? ''
-        : primary(r.job === 5 ? 'Ready to accuse' : 'Next job', agentTap(true))
-    return `<div class="raceRecap"><small>${agentJobs[k].name}</small><h3>${lead}</h3>
-    <p>${drillers.map((j, t) => `<span class="crew-${t}">${crews[t]} · ${agentName(j)}</span>`).join('')}</p>
-    <small>Drillers counted ×${r.weight}. Who slowed the crew down?</small></div>${next}<div class="row"><small class="agentWait"></small>${agentRoleButton()}</div>`
+    return `<div class="raceRecap">${headline}
+    <p>${drillers.map((j, t) => `<span class="crew-${t}">${crewPin(t)} ${agentName(j)} ×${r.weight}</span>`).join('')}</p>
+    <small>${a === b ? 'Same depth. Anyone holding back?' : 'A slip or sabotage? Compare notes.'}</small></div>${footer}`
   }
   // Drillers flip last.
   const order = r.names
     .map((_, j) => j)
     .sort((a, b) => drillers.includes(a) - drillers.includes(b))
   const table = agentColumns((j) => {
-    const x = results[j]
+    const drills = drillers.includes(j)
     return agentRow(
       j,
-      agentResult(k, x),
-      drillers.includes(j) ? '⛏' : '',
-      drillers.includes(j) ? 'driller' : '',
+      agentResult(k, results[j]),
+      drills ? '×' + r.weight : '',
+      drills ? 'driller' : '',
       `--row:${order.indexOf(j)}`,
     )
   })
-  const next =
-    display || r.mine != null
-      ? ''
-      : primary(r.job === 5 ? 'Ready to accuse' : 'Next job', agentTap(true))
-  return `<div class="reveal${fresh ? ' fresh' : ''}"><h3>${agentJobs[k].name}</h3>${table}</div>${next}<div class="row"><small class="agentWait"></small>${agentRoleButton()}</div>`
+  return `<div class="reveal${fresh ? ' fresh' : ''}">${headline}${table}</div>${footer}`
 }
 function agentAccuse() {
   if (display)
@@ -400,34 +458,43 @@ function agentAccuse() {
   if (r.mine != null)
     return `<h3>${r.mine < 0 ? 'You named nobody' : 'You named ' + esc(r.names[r.mine])}</h3><p>Waiting for the others.</p><small class="agentWait"></small>`
   const t = r.team[r.me]
-  const record = (j) =>
-    r.history
-      .filter((h) => h.drillers.includes(j))
-      .map((h) =>
-        h.gains[t] < h.gains[1 - t]
-          ? 'loss'
-          : h.gains[t] === h.gains[1 - t]
-            ? 'tie'
-            : 'win',
-      )
-      .join(', ')
+  const record = (j) => {
+    const jobs = r.history.filter((h) => h.drillers[t] === j)
+    if (!jobs.length) return 'Never drilled'
+    const wins = jobs.filter((h) => h.gains[t] > h.gains[1 - t]).length
+    const ties = jobs.filter((h) => h.gains[t] === h.gains[1 - t]).length
+    const losses = jobs.length - wins - ties
+    return (
+      'As Driller · ' +
+      [
+        [wins, 'won'],
+        [losses, 'lost'],
+        [ties, 'tied'],
+      ]
+        .filter(([n]) => n)
+        .map(([n, word]) => n + ' ' + word)
+        .join(', ')
+    )
+  }
   const suspects = crewOf(t)
     .filter((j) => j !== r.me)
     .map((j) =>
       btn(
-        `<span><b>${esc(r.names[j])}</b><small>${record(j) ? 'As Driller · ' + record(j) : 'Never drilled'}</small></span>`,
+        `<span><b>${esc(r.names[j])}</b><small>${record(j)}</small></span>`,
         agentTap(j),
         'crewRow',
       ),
     )
   if (!r.sureMoles) suspects.push(btn('Nobody. We just suck.', agentTap(-1)))
-  return `<h3>Who’s your mole?</h3><p>A majority of teammates can catch the mole.</p><div class="agentList">${suspects.join('')}</div>`
+  return `<h3>Who’s your mole?</h3><p>A majority of active loyal players must agree.</p><div class="agentList">${suspects.join('')}</div>`
 }
 function agentVerdict() {
   const { winner, moles, caught } = r.result
-  const race = winner < 0 ? 'Dead heat' : `The ${crews[winner]} drilled deepest`
-  if (display)
-    return [winner < 0 ? 'Dead heat!' : crews[winner] + ' win!', race]
+  const race =
+    winner < 0
+      ? 'Both crews drilled ' + r.depth[0] + ' cm'
+      : `${crews[winner]} win by ${Math.abs(r.depth[0] - r.depth[1])} cm`
+  if (display) return [winner < 0 ? 'Dead heat!' : 'Vault cracked!', race]
   const mole = moles.includes(r.me)
   const won = winner === r.team[r.me]
   const title = mole
@@ -446,38 +513,67 @@ function agentVerdict() {
 // Show the mole’s weakest job.
 function agentChoke(j) {
   const worst = r.history
-    .filter((h) => h.results && !h.results[j].away)
+    .filter((h) => h.results && !h.results[j].away && h.results[j].score < 100)
     .sort((a, b) => a.results[j].score - b.results[j].score)[0]
   if (!worst) return ''
-  return `<small>Worst choke · ${agentJobs[worst.k].name}, ${agentResult(worst.k, worst.results[j]).toLowerCase()}.</small>`
+  return `<small>Biggest slip · ${agentJobs[worst.k].name}, ${agentResult(worst.k, worst.results[j]).toLowerCase()}.</small>`
+}
+function agentVotes() {
+  const { moles, named } = r.result
+  return agentColumns((j) => {
+    const who = named[j]
+    const note = moles.includes(j)
+      ? 'Mole · vote ignored'
+      : who == null
+        ? 'No vote'
+        : who < 0
+          ? 'Cleared the crew'
+          : 'Named ' + (who === r.me ? 'you' : esc(r.names[who]))
+    return agentRow(j, note)
+  })
+}
+function agentRead() {
+  const { moles, named } = r.result
+  const pick = named[r.me]
+  if (pick == null || moles.includes(r.me)) return ''
+  if (pick < 0)
+    return moles.some((j) => r.team[j] === r.team[r.me])
+      ? 'You cleared a crew with a mole.'
+      : 'Good call. Your crew was clean.'
+  return moles.includes(pick)
+    ? 'You spotted the mole.'
+    : `False alarm. ${agentName(pick)} was loyal.`
 }
 function agentEnd() {
-  const { moles, caught, named } = r.result
+  const { moles, caught, delays } = r.result
   const [title, detail] = agentVerdict()
   const unmasked = crews
     .map((name, t) => {
       const mole = moles.find((j) => r.team[j] === t)
-      return `<div class="unmasked crew-${t}">${mole == null ? `<b>${name}: no mole</b><small>They missed all by themselves.</small>` : `<b>${name} mole: ${agentName(mole)} · ${caught.includes(mole) ? 'Caught' : 'Not caught'}</b>${agentChoke(mole)}`}</div>`
+      const delayed = delays?.[moles.indexOf(mole)]
+      const note =
+        delayed == null
+          ? mole == null
+            ? ''
+            : agentChoke(mole)
+          : `<small>Delayed job ${delayed + 1} · ${agentJobs[r.history[delayed].k].name}</small>`
+      const tag =
+        mole == null ? 'Clean' : caught.includes(mole) ? 'Caught' : 'Escaped'
+      return `<div class="unmasked crew-${t}">${crewPin(t)}<div><b>${name} · ${mole == null ? 'No mole' : agentName(mole)}</b>${note}</div><span>${tag}</span></div>`
     })
     .join('')
-  const table = agentColumns((j) => {
-    const who = named[j]
-    const note = moles.includes(j)
-      ? 'Mole'
-      : who == null
-        ? 'Named no one'
-        : who < 0
-          ? 'Said nobody'
-          : 'Named ' + (who === r.me ? 'you' : esc(r.names[who]))
-    return agentRow(j, note, '')
-  })
-  return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div>${agentRace()}${unmasked}${table}`
+  const read = agentRead()
+  const votes = display
+    ? agentVotes()
+    : btn('See votes', "panel('Final votes',agentVotes())", 'quiet')
+  return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div>${agentRace()}<div class="caseFile"><h4>Undercover report</h4>${unmasked}</div><div class="voteRecap">${read ? '<small>' + read + '</small>' : ''}${votes}</div>`
 }
 function agent() {
   const id = r.session + '.' + r.round + '.' + r.step
   if (agentStep !== id) {
     agentStep = id
     agentPeek = false
+    agentSeen = false
     // Nothing may cover a job, and a role never stays open between phases.
     if (modal.open && (r.phase === 'play' || modal.querySelector('.agentRole')))
       closeM()

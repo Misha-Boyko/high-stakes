@@ -1239,7 +1239,13 @@ export default {
         r.pausedAt == null &&
         !r.end &&
         r.voteDeadline &&
-        Date.now() >= r.voteDeadline &&
+        (Date.now() >= r.voteDeadline ||
+          (r.g === 7 &&
+            r.practice &&
+            r.phase === 'play' &&
+            isRace(r.k) &&
+            r.acts[0] != null &&
+            !botsRacing(r))) &&
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 7) agentAdvance(r)

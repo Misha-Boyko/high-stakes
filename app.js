@@ -638,9 +638,9 @@ const tips = [
     'Match the leader to stay safe. If nobody matches, the leader gets a sip prompt too.',
   ],
   [
-    'Check your secret role. Help your crew drill the farthest or quietly hold them back as the mole.',
-    'Race to repair three panels. Speed and accuracy count. Your Driller has extra weight. Each mole can secretly delay their crew once.',
-    'The crew that drills less in a job gets a sip prompt. After the race, name the mole. A majority can catch them.',
+    'Six jobs. Drill farther than the other crew to win. If you’re the mole, make your crew lose without getting caught.',
+    'Captains choose a Driller whose work counts extra. Everyone plays. Speed and accuracy earn depth. A mole can secretly delay one race.',
+    'Lose a job and you get an optional sip prompt. After the last job, a majority of active loyal players can catch their mole.',
   ],
 ]
 
