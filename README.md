@@ -47,7 +47,7 @@ Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 
 
 [Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 4** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
 
-- [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Everyone launches together. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
+- [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Drag the arrow farther out for a stronger hit or back toward your bumper for a softer one. You can lift and adjust it until everyone launches together at zero. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
 - [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts, stay down under red beams and drag to pull. Tripping tugs the whole chain back.
 - [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
 - [Night Guard](http://127.0.0.1:5173/?play=solo&game=minigames&race=guard) rewards moving on green and lifting on yellow. Getting caught pulls the entire team back.

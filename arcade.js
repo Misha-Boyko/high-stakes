@@ -1906,7 +1906,7 @@ function arcadeHero(pen, run, p, x, y, look, named, mood) {
   if (!named) return
   const label = p.me ? 'YOU' : look.name
   const tint = p.me ? '#fff' : crewColors[look.team]
-  const textY = y - 36 - hop
+  const textY = y + (p.labelBelow ? 34 : -36) - hop
   const inset = p.me ? 19 : 26
   const textX = clamp(x, inset, arcadeW - inset)
   // Keep the local label on screen and out of the way of the bag.
@@ -2035,6 +2035,7 @@ function arcadeDraw(pen, run, clock, looks) {
       if (frame.team < 0 || crew === c)
         crew.cheer = Math.max(0, (crew.cheer ?? 0) - 0.025 * run.beat60)
     drawBits(pen, run, frame.team)
+    game.drawAim?.(pen, run)
     if (c.flash > 0 && !game.whole) {
       pen.fillStyle = '#ff3f4a'
       pen.globalAlpha = c.flash * 0.28

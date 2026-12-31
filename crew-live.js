@@ -374,9 +374,9 @@ document.addEventListener('keydown', (e) => {
     ArrowDown: [0, 70],
   }[e.key]
   if (go && me.car) {
-    input.originX = input.originY = 0
-    input.x = go[0]
-    input.y = go[1]
+    // Keyboard directions still launch at full strength.
+    input.originX = input.x = me.car.x + go[0] * 2
+    input.originY = input.y = me.car.y + go[1] * 2
     input.taps++
   } else if (go) {
     input.x = clamp(me.x + go[0], 0, arcadeW)

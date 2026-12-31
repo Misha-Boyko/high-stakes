@@ -1,4 +1,4 @@
-// The phones send directions, never collision results. Each launch is
+// The phones send aim vectors, never collision results. Each launch is
 // simulated once on the shared clock from the same latched inputs.
 const bashX = 180,
   bashY = 213,
@@ -25,10 +25,101 @@ function bashStart(p, run) {
   }
 }
 const bashRound = (t) => Math.floor((t + 1e-6) / bashPeriod)
+// The same vector drives the arrow and the launch. Its length travels with
+// the existing x/y samples, so every phone gets the same power at lock-in.
+const bashBase = 24,
+  bashReach = 84
+const bashPower = (p) => Math.min(1, Math.hypot(p.x, p.y))
+function bashArrow(p, round) {
+  const armed = p.z >= round + 0.5
+  const angle = armed
+    ? Math.atan2(p.y, p.x)
+    : Math.atan2(bashY - p.car.y, bashX - p.car.x)
+  const length = bashBase + bashReach * (armed ? bashPower(p) : 0.6)
+  return { armed, angle, length }
+}
+function bashAim(p, input, round) {
+  const b = p.car
+  if (input.taps) {
+    p.touchRound = round
+    p.offsetX = p.offsetY = 0
+    // Grabbing the arrow again should move its tip by the drag distance,
+    // even when the finger lands somewhere along its shaft.
+    const { armed, angle, length } = bashArrow(p, round)
+    const dx = (input.originX ?? input.x) - b.x
+    const dy = (input.originY ?? input.y) - b.y
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    const along = dx * cos + dy * sin
+    const onArrow =
+      along >= bashBase &&
+      along <= length + 14 &&
+      Math.abs(dx * sin - dy * cos) < 16
+    if (onArrow && armed) {
+      p.offsetX = cos * length - dx
+      p.offsetY = sin * length - dy
+    }
+    p.swipe = !onArrow && input.originX != null
+  }
+  if (p.touchRound !== round) return
+  // Keep swipe-anywhere aiming for players who prefer to leave the ring
+  // visible. A simple tap still aims directly at the tapped spot.
+  if (
+    p.swipe &&
+    Math.hypot(input.x - input.originX, input.y - input.originY) > 10
+  ) {
+    p.offsetX = b.x - input.originX
+    p.offsetY = b.y - input.originY
+    p.swipe = false
+  }
+  const dx = input.x + p.offsetX - b.x
+  const dy = input.y + p.offsetY - b.y
+  const distance = Math.hypot(dx, dy)
+  // The shortest arrow still has a visible head. Keep its bearing when
+  // the finger is directly over the bumper.
+  if (distance <= 4 && !p.ready) return
+  const power = clamp((distance - bashBase) / bashReach, 0.2, 1)
+  const angle = distance <= 4 ? Math.atan2(p.y, p.x) : Math.atan2(dy, dx)
+  p.x = Math.cos(angle) * power
+  p.y = Math.sin(angle) * power
+  p.ready = true
+  p.z = round + 1
+}
+function drawBashArrow(pen, p, round) {
+  const { armed, angle, length } = bashArrow(p, round)
+  const size = p.me ? length : 33 + 17 * bashPower(p)
+  const head = p.me ? 15 : 11
+  pen.save()
+  pen.translate(p.car.x, p.car.y)
+  pen.rotate(angle)
+  pen.beginPath()
+  pen.moveTo(bashBase, -4)
+  pen.lineTo(size - head, -4)
+  pen.lineTo(size - head, -head * 0.8)
+  pen.lineTo(size, 0)
+  pen.lineTo(size - head, head * 0.8)
+  pen.lineTo(size - head, 4)
+  pen.lineTo(bashBase, 4)
+  pen.closePath()
+  pen.lineJoin = 'round'
+  pen.lineWidth = 5
+  pen.strokeStyle = '#241238'
+  pen.stroke()
+  if (armed) {
+    pen.fillStyle = p.me ? '#dcff54' : crewColors[p.team]
+    pen.fill()
+  } else {
+    // An outline invites the first drag without arming a shot.
+    pen.lineWidth = 2
+    pen.strokeStyle = '#dcff54'
+    pen.stroke()
+  }
+  pen.restore()
+}
 arcade.push({
   name: 'Bumper Knockout',
-  how: 'Drag or tap to aim. Everyone fires at zero. Last team on the ring wins.',
-  button: 'Aim for 6s · Auto-fire at zero',
+  how: 'Drag the arrow to aim. Stretch it to hit harder. Last team on the ring wins!',
+  button: 'Longer arrow = stronger shot',
   did: 'launches survived',
   roast: 'went flying.',
   whole: true,
@@ -82,30 +173,19 @@ arcade.push({
       p.x = p.y = p.z = 0
       p.ready = false
     }
-    // A stale touch or a held finger from the last launch can't aim again.
-    if (input.taps) p.touchRound = i
-    if (
-      input.x != null &&
-      (!p.me ||
-        input.taps ||
-        (p.touchRound === i &&
-          (input.down || input.x !== p.prevX || input.y !== p.prevY)))
-    ) {
-      p.prevX = input.x
-      p.prevY = input.y
-      const pad = p.car
-      let x = input.x - (input.originX ?? input.x),
-        y = input.y - (input.originY ?? input.y)
-      if (Math.hypot(x, y) <= 10) {
-        x = input.x - pad.x
-        y = input.y - pad.y
-      }
-      const d = Math.hypot(x, y)
-      if (d > 4) {
-        p.x = x / d
-        p.y = y / d
-        p.ready = true
-        p.z = i + 1
+    if (input.x != null) {
+      if (p.me) bashAim(p, input, i)
+      else {
+        // The bots keep their original full-speed shots.
+        const dx = input.x - p.car.x,
+          dy = input.y - p.car.y
+        const d = Math.hypot(dx, dy)
+        if (d > 4) {
+          p.x = dx / d
+          p.y = dy / d
+          p.ready = true
+          p.z = i + 1
+        }
       }
     }
     if (run.t + 1e-6 >= i * bashPeriod + bashLock) {
@@ -144,7 +224,7 @@ arcade.push({
       for (const { p, at } of w.seats) {
         const b = p.car
         if (b.out || at.n !== i + 1 || at.z < i + 0.5) continue
-        const scale = (330 + i * 9) / Math.max(0.01, Math.hypot(at.x, at.y))
+        const scale = (330 + i * 9) / Math.max(1, Math.hypot(at.x, at.y))
         b.vx = at.x * scale
         b.vy = at.y * scale
         b.launched = true
@@ -236,6 +316,13 @@ arcade.push({
       return [-300, -300]
     return [b.x, b.y + 7]
   },
+  // The draggable tip stays visible even when aiming directly at a rival.
+  drawAim(pen, run) {
+    const me = run.players[run.focus],
+      w = run.world
+    if (me && !me.car.out && w.fired !== w.round && run.finishedAt == null)
+      drawBashArrow(pen, me, w.round)
+  },
   draw(pen, run, crew, clock) {
     const w = run.world,
       i = w.round,
@@ -308,34 +395,17 @@ arcade.push({
     pen.fillStyle = '#fff9ec33'
     pen.fill()
     pen.restore()
-    // Only show the home team's plans before the whistle.
-    if (aiming)
-      for (const { p } of seats) {
-        if (!p.me && me?.team !== p.team) continue
-        const b = p.car
-        const ready = !b.out && p.z >= i + 0.5 && Math.hypot(p.x, p.y) > 0.5
-        if (!ready) continue
-        const size = p.me ? 74 + pulse * 2 : 50
-        pen.save()
-        pen.translate(b.x, b.y)
-        pen.rotate(Math.atan2(p.y, p.x))
-        pen.beginPath()
-        pen.moveTo(16, -4)
-        pen.lineTo(size - 16, -4)
-        pen.lineTo(size - 16, -12)
-        pen.lineTo(size, 0)
-        pen.lineTo(size - 16, 12)
-        pen.lineTo(size - 16, 4)
-        pen.lineTo(16, 4)
-        pen.closePath()
-        pen.lineJoin = 'round'
-        pen.lineWidth = 5
-        pen.strokeStyle = '#241238'
-        pen.stroke()
-        pen.fillStyle = p.me ? '#dcff54' : crewColors[p.team]
-        pen.fill()
-        pen.restore()
-      }
+    // Keep names off arrows aimed up through the usual label position.
+    for (const { p } of seats) {
+      const visible = me && me.team === p.team && (p.me || p.z >= i + 0.5)
+      p.labelBelow =
+        visible && p.car.y < 332 && Math.sin(bashArrow(p, i).angle) < -0.75
+    }
+    // Allied plans are drawn behind the players. Rivals' plans stay hidden.
+    if (aiming && me)
+      for (const { p } of seats)
+        if (p !== me && me.team === p.team && !p.car.out && p.z >= i + 0.5)
+          drawBashArrow(pen, p, i)
     for (const { p } of seats) {
       const b = p.car,
         x = b.x,
@@ -430,8 +500,8 @@ arcade.push({
                 : !me
                   ? 'AUTO-FIRE'
                   : me.z >= i + 0.5
-                    ? 'AIM SET · FIRE'
-                    : 'AIM · AUTO-FIRE') +
+                    ? 'FIRE'
+                    : 'DRAG ARROW · FIRE') +
               ' IN ' +
               Math.ceil(left) +
               's'

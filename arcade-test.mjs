@@ -142,6 +142,64 @@ assert.equal(duel.crews[0].sum, 1.5)
 assert.equal(duel.players[0].assists, 1)
 assert(duel.players[1].coverUntil > duel.s)
 assert.equal(duel.players[3].coverUntil, undefined)
+// A short drag and a long drag in the same direction give different
+// impulses. Replay the actual locked vectors through the shared trail.
+function launch(distance) {
+  const options = { k: 15, seed: 7241, secs: seconds[15], team, delay: 0.6 }
+  const run = arcadeRun({ ...options, me: 0 })
+  const p = run.players[0]
+  const { x, y } = p.car
+  Object.assign(run.input, {
+    taps: 1,
+    down: true,
+    originX: x,
+    originY: y,
+    x,
+    y,
+  })
+  arcadeStep(run, 0.1)
+  run.input.x = x - distance
+  arcadeStep(run, 1)
+  run.input.down = false
+  arcadeStep(run, 6.8)
+  const remote = arcadeRun(options)
+  kit.arcadeReceive(remote, { 0: p.trail })
+  arcadeStep(remote, 6.8)
+  assert.deepEqual(remote.players[0].car, p.car)
+  return -p.car.vx
+}
+const light = launch(42),
+  medium = launch(66),
+  full = launch(108)
+assert(light > 0 && medium > light * 1.5 && full > medium * 1.8)
+assert.equal(launch(170), full)
+// A fresh grab along the shaft doesn't jump. Dragging the tip back in
+// softens the same shot, and releasing leaves the new aim in place.
+const drag = drive(15, {}, 0)
+const player = drag.players[0],
+  { x: bx, y: by } = player.car
+Object.assign(drag.input, {
+  taps: 1,
+  originX: bx,
+  originY: by,
+  x: bx - 108,
+  y: by,
+})
+arcadeStep(drag, 1)
+assert.equal(player.x, -1)
+Object.assign(drag.input, { taps: 1, down: true, originX: bx - 80, x: bx - 80 })
+arcadeStep(drag, 1.2)
+assert.equal(player.x, -1)
+drag.input.x = bx - 38
+arcadeStep(drag, 1.5)
+assert.equal(player.x, -0.5)
+drag.input.down = false
+arcadeStep(drag, 6.05)
+assert.equal(player.x, -0.5)
+drag.input.taps++
+drag.input.x = bx + 150
+arcadeStep(drag, 6.3)
+assert.equal(player.x, -0.5)
 // A player can change direction late, then each shot is committed at 6s.
 const arena = drive(15, {}, 0)
 const hero = arena.players[0]

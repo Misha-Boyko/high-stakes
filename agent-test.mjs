@@ -362,7 +362,16 @@ try {
       press('pointermove', 195, 200)
       press('pointerup', 195, 200)
       w.arcadeStep(run, 0.17)
-      assert(run.players[0].x > 0.99 && run.players[0].ready)
+      const player = run.players[0]
+      assert(player.x > 0.99 && player.ready)
+      const { x, y } = player.car
+      press('pointerdown', x + 108, y)
+      press('pointermove', x + 45, y)
+      w.arcadeStep(run, 0.2)
+      assert(Math.abs(player.x - 0.25) < 0.001)
+      press('pointerup', x + 66, y)
+      w.arcadeStep(run, 0.25)
+      assert(Math.abs(player.x - 0.5) < 0.001)
     }
     press('pointerdown')
     w.crewFrame(canvas)
