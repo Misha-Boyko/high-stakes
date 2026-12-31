@@ -801,3 +801,33 @@ const noMatch = await checkRound()
 assert.equal(noMatch.roundDrinks.sips, 1)
 assert(!noMatch.score)
 console.log('Host verdicts, hidden choices and scoreless round prompts passed')
+
+// Before the new questions shipped, this room had two cards left in each pack.
+await makeLiveRoom(3)
+patch({ followDeck: [1, 106, 107, 186] })
+const cleanCount = readFileSync('questions', 'utf8')
+  .trim()
+  .split(/\r?\n/).length
+const unseen = packs
+  .map((_, i) => i)
+  .filter(
+    (i) => i === 1 || (i >= 106 && i <= cleanCount) || i >= cleanCount + 79,
+  )
+for (const spice of [0, 2]) {
+  const deal = await play(0, 'start', { g: 6, settings: { spice } })
+  assert(!deal.error, deal.error)
+  session = deal.session
+  round = deal.round
+  const dealt = packs.indexOf(deal.q.join('|'))
+  assert(dealt >= 0 && unseen.includes(dealt))
+  assert.equal(dealt >= cleanCount, spice === 2)
+  unseen.splice(unseen.indexOf(dealt), 1)
+  assert.deepEqual(read().followDeck, unseen)
+  assert(!deal.followDeck && !deal.followSize)
+  const lobby = await play(0, 'lobby')
+  session = lobby.session
+  round = lobby.round
+}
+console.log(
+  'Existing Follow the Leader rooms kept unseen cards and picked up both expanded packs',
+)

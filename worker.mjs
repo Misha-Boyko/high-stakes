@@ -89,6 +89,23 @@ function drawCard(r, name, cards) {
   r[name].splice(r[name].indexOf(drawn), 1)
   return cards[drawn]
 }
+// Clean cards come first in qs. When either file grows, keep the remaining
+// cards in each pack and add the new ones, even for a room mid-playlist.
+const followClean = qs.filter(([, spicy]) => !spicy).length
+function drawFollow(r) {
+  // Rooms created before we tracked pack sizes had 107 clean and 80 dirty.
+  const [clean, total] = r.followSize ?? [107, 187]
+  if (r.followDeck && (clean !== followClean || total !== qs.length)) {
+    const remaining = new Set(r.followDeck)
+    r.followDeck = indices(qs).filter((i) => {
+      if (i < followClean) return i >= clean || remaining.has(i)
+      const oldIndex = clean + (i - followClean)
+      return oldIndex >= total || remaining.has(oldIndex)
+    })
+  }
+  r.followSize = [followClean, qs.length]
+  return drawCard(r, 'followDeck', qs)[0].split('|')
+}
 // Humor changes the Dare and Wild prompts. The penalty slice has its own
 // rotation in group games, and stays silent for two players.
 function wheelPool(r, spicy) {
@@ -319,6 +336,7 @@ function lobbyState(r, imposterLobby) {
     used: r.used,
     deck: r.deck,
     followDeck: r.followDeck,
+    followSize: r.followSize,
     challengeDeck: r.challengeDeck,
     cueDeck: r.cueDeck,
     scaleDeck: r.scaleDeck,
@@ -492,7 +510,7 @@ function next(r) {
     r.turn = r.guide
     r.voteRounds = r.rules.followRounds
     r.voteSeconds = r.rules.followSeconds
-    r.q = drawCard(r, 'followDeck', qs)[0].split('|')
+    r.q = drawFollow(r)
     if (r.practice && r.guide !== 0) r.votes[r.guide] = rand(2)
     // The leader can think for as long as they like. In solo the guest already picked.
     r.voteDeadline =
@@ -970,6 +988,7 @@ function view(r, i) {
     votes,
     deck,
     followDeck,
+    followSize,
     challengeDeck,
     penaltyDeck,
     wheelSpice,

@@ -202,17 +202,21 @@ for (let g of [0, 6, 3]) {
 await send('create')
 await send('join', null, 1)
 await send('join', null, 2)
-let dilemmas = readFileSync('questions', 'utf8').trim().split(/\r?\n/)
-assert.equal(new Set(dilemmas).size, dilemmas.length)
+const dilemmas = readFileSync('questions', 'utf8').trim().split(/\r?\n/)
 const dirty = readFileSync('questions-spicy', 'utf8').trim().split(/\r?\n/)
-assert.equal(new Set([...dilemmas, ...dirty]).size, 187)
-assert(
-  [...dilemmas, ...dirty].every(
-    (q) =>
-      q.split('|').length === 2 && q.split('|').every((x) => x.trim().length),
-  ),
-)
-console.log('187 dilemmas passed')
+const questions = [...dilemmas, ...dirty]
+assert(dilemmas.length >= 167 && dirty.length >= 120)
+const pairs = new Set()
+for (const q of questions) {
+  const choices = q.split('|').map((choice) => choice.trim().toLowerCase())
+  assert.equal(choices.length, 2, q)
+  assert(choices.every(Boolean), q)
+  assert.notEqual(choices[0], choices[1], q)
+  const pair = choices.sort().join('|')
+  assert(!pairs.has(pair), 'Repeated dilemma: ' + q)
+  pairs.add(pair)
+}
+console.log(questions.length + ' dilemmas passed')
 {
   let s
   await send('lobby')
