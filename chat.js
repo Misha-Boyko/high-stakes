@@ -36,7 +36,7 @@ function updateBadge() {
       label ? name + ', ' + label : name,
     )
   }
-  document.title = (n ? '(' + n + ') ' : '') + 'High Stakes'
+  document.title = (n ? '(' + n + ') ' : '') + 'High Steaks'
 }
 function digest(changed) {
   if (display || r.g < 0) {

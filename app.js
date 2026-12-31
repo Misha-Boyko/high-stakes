@@ -27,7 +27,7 @@ const modes = [
   'Beat the crowd',
   'Push your luck',
   'Dodge the hit',
-  'Think alike',
+  'Read minds',
   'Tune in',
   'Blame bad luck',
 ]
@@ -135,7 +135,7 @@ function home() {
   const title = titleArt[mascot]
   app.innerHTML = `<div class="home">
     <div class="mark" data-mascot="${mascot}">
-      <h1><span class="srOnly">High Stakes</span>${title}</h1>
+      <h1><span class="srOnly">High Steaks</span>${title}</h1>
       ${mascot === 'cow' ? '<button class="cowTap" aria-label="Say hi to the cow" onclick="showZach()"></button>' : ''}
     </div>
     ${grid()}

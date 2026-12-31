@@ -1,4 +1,4 @@
-/* Screen-printed tabletop. Leave the middle clear for the games. */
+/* Illustrated tabletop. Leave the middle clear for the games. */
 body:has(.home) {
   background:
     radial-gradient(ellipse at 48% 34%, #302441 0%, transparent 65%),
@@ -12,13 +12,6 @@ body:has(.home) {
   z-index: -1;
   color: #9281b8;
   opacity: 0.45;
-}
-.tableArt::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(#c6b2db30 0.85px, transparent 1px) 0 0 / 6px 6px;
-  mask-image: radial-gradient(ellipse, transparent 38%, #000 110%);
 }
 .tableArt svg {
   position: absolute;
@@ -189,8 +182,7 @@ body:not(:has(.home)) .tableArt {
     0 6px 0 2px #0b0a13,
     inset 0 -5px #100f1a36;
 }
-.tile::before,
-.tile::after {
+.tile::before {
   content: '';
   pointer-events: none;
   position: absolute;
@@ -212,10 +204,6 @@ body:not(:has(.home)) .tableArt {
     black 12%,
     transparent 90%
   );
-}
-.tile::after {
-  background: radial-gradient(#0b071e6b 1.2px, transparent 1.45px) 0 0 / 5px 5px;
-  mask-image: linear-gradient(128deg, transparent 20%, #0009 72%, black);
 }
 .tile svg {
   display: block;
@@ -396,9 +384,6 @@ header:has(.homeShortcut) .icon:last-child {
       black 16%,
       transparent 88%
     );
-  }
-  .tile::after {
-    mask-image: linear-gradient(160deg, black 0%, #0009 42%, transparent 72%);
   }
   .tile svg {
     position: static;

@@ -24,10 +24,7 @@
   gap: 0.25em;
   height: clamp(76px, var(--room) * 0.2, 186px);
   border-radius: 19px;
-  background:
-    linear-gradient(155deg, transparent, var(--accent) 38% 65%, transparent),
-    radial-gradient(#100f1a40 1px, transparent 1.2px) 0 0 / 5px 5px,
-    var(--accent);
+  background: var(--accent);
   box-shadow:
     inset 0 0 0 2px var(--ink),
     inset 0 0 0 4px #fff1cf66,
@@ -45,21 +42,76 @@
   box-shadow: 0 0.05em #fff1cf;
   transform: rotate(-2deg);
 }
-/* A pair of lightning bolts echoes the cover. */
-.mode-4 .cue::before,
-.mode-4 .cue::after {
-  content: '';
-  position: absolute;
-  top: 11%;
-  left: 4%;
-  width: clamp(10px, 3.6vw, 17px);
-  aspect-ratio: 0.72;
-  background: var(--ink);
-  clip-path: polygon(51% 0, 100% 0, 60% 42%, 96% 40%, 13% 100%, 39% 56%, 0 61%);
+.mode-4:not(.ended) .cue {
+  padding-top: clamp(17px, var(--room) * 0.042, 36px);
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 16%,
+      #ddfeff 0%,
+      #98e2ff 28%,
+      transparent 65%
+    ),
+    repeating-radial-gradient(
+      ellipse at 50% 16%,
+      transparent 0 14px,
+      #eefaff47 15px 16px,
+      transparent 17px 24px
+    ),
+    linear-gradient(120deg, #8298ff, #76ccff 48%, #9d9dff);
 }
-.mode-4 .cue::after {
-  inset: auto 4% 11% auto;
-  transform: rotate(180deg);
+.cue .mindLink {
+  position: absolute;
+  height: 23%;
+  width: auto;
+  left: 50%;
+  top: 7%;
+  transform: translateX(-50%);
+  color: #353667;
+  pointer-events: none;
+}
+.brainRow .mindLink {
+  display: block;
+  height: 20px;
+  width: auto;
+  margin: 0 auto 1px;
+  color: var(--accent);
+}
+.brainRow > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.brainRow > b {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fresh .mindLink .pulse {
+    animation: transmit 480ms ease-out calc(var(--row) * 55ms + 120ms) both;
+  }
+  @keyframes transmit {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+.mode-4.compactWord:focus-within .cue {
+  padding-top: 0;
+}
+.mode-4.compactWord:focus-within .cue .mindLink {
+  display: none;
+}
+@media (max-height: 540px) {
+  .mode-4:not(.ended) .cue {
+    padding-top: 0;
+  }
+  .cue .mindLink {
+    display: none;
+  }
 }
 .mode-4 .brainForm {
   display: flex;
@@ -128,10 +180,6 @@
   height: clamp(46px, 8dvh, 68px);
   font-size: clamp(25px, 6dvh, 33px);
   margin-bottom: 5px;
-}
-.mode-4.ended .cue::before,
-.mode-4.ended .cue::after {
-  width: 11px;
 }
 .mode-4 .outcome p {
   margin-top: 4px;
@@ -242,10 +290,6 @@
   }
   .mode-4.ended .cue {
     font-size: min(4vw, 27px);
-  }
-  .mode-4.ended .cue::before,
-  .mode-4.ended .cue::after {
-    display: none;
   }
   .mode-4 .brainRows {
     grid-column: 2;

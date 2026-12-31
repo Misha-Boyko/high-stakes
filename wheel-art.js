@@ -87,9 +87,7 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
     })
     .join('')
   // Print the shading once over the whole drum, clear of the rotating labels.
-  const shading =
-    `<defs><pattern id="wheelDots" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.5" cy="1.5" r=".67" fill="${ink}"/></pattern></defs>` +
-    `<g fill="none" pointer-events="none"><circle cx="100" cy="100" r="27" stroke="url(#wheelDots)" stroke-width="18" opacity=".26"/><circle cx="100" cy="100" r="87.3" stroke="${ink}" stroke-width="4.5" opacity=".16"/></g>`
+  const shading = `<circle cx="100" cy="100" r="87.3" fill="none" pointer-events="none" stroke="${ink}" stroke-width="4.5" opacity=".16"/>`
   const peg =
     circle(100, 6, 3.8, ink) +
     circle(100, 6, 2.75, '#ffad35') +

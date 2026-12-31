@@ -877,14 +877,6 @@ dialog > .bar + .stack {
     0 2px var(--ink),
     inset 0 1px #fff1cf77;
 }
-.now:before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 100%;
-  background: #22291d;
-  box-shadow: 0 0 0 3px #23291022;
-}
 .mode-1 .turn {
   margin: 0 0 8px;
 }
