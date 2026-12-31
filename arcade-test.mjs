@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 // One game: node arcade-test.mjs 15
 const only = process.argv[2] && Number(process.argv[2])
 const names3d = readFileSync('build.mjs', 'utf8').match(/games3d\/\w+\.js/g)
-const source = ['arcade.js', 'arcade3d.js', ...names3d]
+const source = ['arcade.js', 'arcade3d.js', ...names3d, 'bumper.js']
   .map((name) => readFileSync(name, 'utf8'))
   .join('\n')
 const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
@@ -24,7 +24,7 @@ const seconds = JSON.parse(
     .replace(/\/\/.*/g, '')
     .replace(/,\s*\]/, ']'),
 )
-assert.equal(arcade.length, 12 + names3d.length)
+assert.equal(arcade.length, 13 + names3d.length)
 assert.equal(seconds.length, arcade.length, 'every game needs a length')
 const team = [0, 1, 0, 1, 0, 1]
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length
@@ -91,6 +91,75 @@ arcadeStep(gate, 6.1)
 gate.input.down = true
 arcadeStep(gate, 6.2)
 assert.equal(gate.players[0].state, 3)
+// Replaying a different gesture on seat zero should change a real teammate's
+// movement without moving someone on the opposing crew.
+function drive(k, input, t) {
+  const run = arcadeRun({
+    ...plateGame,
+    k,
+    secs: seconds[k],
+    team: [0, 1, 0, 1],
+    me: 0,
+  })
+  Object.assign(run.input, input)
+  arcadeStep(run, t ?? run.world.list[0].stop + 0.8)
+  return run
+}
+assert(drive(5, { x: 26 }, 0.9).crews[0].pos < -0.2)
+assert(drive(5, { x: 334 }, 0.9).crews[0].pos > 0.2)
+const alarm = drive(8, { down: true }),
+  quietGuard = drive(8, { down: false })
+assert(quietGuard.players[2].y - alarm.players[2].y > 100)
+assert.equal(quietGuard.players[1].y, alarm.players[1].y)
+const pull = drive(9, { pull: 1 }, 0.85),
+  slack = drive(9, {}, 0.85)
+assert(pull.players[2].x - slack.players[2].x > 25)
+assert.equal(pull.players[1].x, slack.players[1].x)
+const jump = drive(9, {}, 1.52)
+jump.input.taps++
+arcadeStep(jump, 2.21)
+assert(jump.players[2].x - drive(9, {}, 2.21).players[2].x > 15)
+assert(
+  Math.abs(
+    drive(10, { taps: 1 }, 1.45).players[2].y -
+      drive(10, {}, 1.45).players[2].y,
+  ) > 5,
+)
+assert(
+  drive(14, { stick: { x: 1, y: 0 } }, 1).players[2].x -
+    drive(14, { stick: { x: -1, y: 0 } }, 1).players[2].x >
+    1,
+)
+// Tagging the same rival gives a team bonus, puts the victim in cover
+// and cannot be scored again by replaying a trail sample.
+const duel = drive(13, {}, 0)
+duel.s = 0.5
+for (const m of duel.crews[0].members) Object.assign(m.at, { n: 1, mask: 2 })
+duel.game.resolve(duel)
+duel.game.resolve(duel)
+assert.equal(duel.crews[0].sum, 1.5)
+assert.equal(duel.players[0].assists, 1)
+assert(duel.players[1].coverUntil > duel.s)
+assert.equal(duel.players[3].coverUntil, undefined)
+// Check all six locks and respawns with one player's aim explicitly set.
+const arena = drive(15, {}, 0)
+for (let i = 0; i < 6; i++) {
+  arcadeStep(arena, 4 * i + 0.5)
+  const player = arena.players[0]
+  assert.equal(player.car.round, i)
+  assert.equal(player.car.out, false)
+  Object.assign(arena.input, { taps: 1, x: 180, y: 213 })
+  arcadeStep(arena, 4 * i + 2.65)
+  assert.equal(player.n, i + 1)
+  const direction = [player.x, player.y]
+  Object.assign(arena.input, { taps: 1, x: 0, y: 0 })
+  arcadeStep(arena, 4 * i + 3.1)
+  assert.deepEqual([player.x, player.y], direction)
+  assert(player.car.launched)
+}
+arcadeStep(arena, 27)
+assert.equal(arena.world.doneRound.length, 6)
+assert(arena.crews.some((c) => c.sum > 0))
 const table = []
 for (const [k, game] of arcade.entries()) {
   if (only != null && k !== only) continue
@@ -164,6 +233,12 @@ for (const [k, game] of arcade.entries()) {
         arcadeStep(phone, t)
       }
     for (const side of [0, 1]) {
+      if (k === 15 && side === 0) {
+        const finalCars = (run) =>
+          run.players.map((p) => [p.did, p.car.x, p.car.y, p.car.out])
+        for (const phone of phones)
+          assert.deepEqual(finalCars(phone), finalCars(source))
+      }
       const views = [source, ...phones].map((run) => arcadeCrew(run, side))
       gap = Math.max(gap, Math.max(...views) - Math.min(...views))
     }
@@ -175,6 +250,13 @@ for (const [k, game] of arcade.entries()) {
 console.table(table)
 for (const row of table) {
   const { game } = row
+  if (game === 'Bumper Knockout') {
+    // Scores come from eliminating opponents, so both teams cannot ace a match.
+    assert(row.good > 0 && row.two > 0 && row.four > 0)
+    assert.equal(row.idle, 0)
+    assert.equal(row.gap, 0)
+    continue
+  }
   assert(row.good >= 75, `${game}: a perfect crew must do well`)
   assert(row.two >= 70 && row.four >= 70, `${game}: every crew size can win`)
   assert(

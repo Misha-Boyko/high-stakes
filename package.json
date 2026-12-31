@@ -1,7 +1,7 @@
 {
   "name": "high-stakes",
   "version": "1.0.0",
-  "description": "Six multiplayer party games, including 22 team minigames and solo bot practice.",
+  "description": "Six multiplayer party games, including 16 team minigames and solo bot practice.",
   "scripts": {
     "test": "node build.mjs && node test.mjs && node groups.mjs && node brain-test.mjs && node wavelength-test.mjs && node wavelength-ui.mjs && node arcade-test.mjs && node agent-test.mjs && node ui.mjs",
     "dev": "node dev.mjs",

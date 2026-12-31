@@ -112,7 +112,7 @@ function crewDemoFrame(canvas) {
     crewDemo = arcadeRun({
       k,
       seed: 721,
-      secs: 16,
+      secs: arcade[k].demoSeconds ?? 16,
       team,
       skills: team.map((_, j) => 0.68 + (j % 4) * 0.1),
     })
@@ -126,7 +126,7 @@ function crewDemoFrame(canvas) {
   const pen = agentPen(canvas)
   if (!pen) return
   run.painted = now
-  const t = still ? 2 : now - run.from + 0.6
+  const t = still ? 1.5 : now - run.from + 0.6
   arcadeStep(run, t)
   const focus = run.players[run.focus]
   focus.me = true
@@ -214,14 +214,34 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId)
   if (liveRun.game.three) return agentTouch(e, canvas, input)
+  if (liveRun.game.tug) {
+    // A drag mustn't jump under a low beam. A second finger can jump
+    // independently while the first one keeps pulling.
+    if (input.grab) {
+      input.taps++
+      return
+    }
+    input.grab = {
+      id: e.pointerId,
+      start: arenaPoint(canvas, e).x,
+      dragging: false,
+    }
+    return
+  }
   input.taps++
   input.down = true
   input.finger = e.pointerId
   Object.assign(input, arenaPoint(canvas, e))
+  input.originX = input.x
+  input.originY = input.y
 })
 document.addEventListener('pointermove', (e) => {
   const input = agentControls()
   if (input && liveRun.game.three) return agentDrag(e, input)
+  if (input?.grab && input.grab.id === e.pointerId) {
+    moveTug(input, arenaPoint($('.arena'), e).x)
+    return
+  }
   if (input?.down && input.finger === e.pointerId)
     Object.assign(input, arenaPoint($('.arena'), e))
 })
@@ -291,9 +311,34 @@ function agentLift(e, input) {
     input.taps++
   input.aimer = null
 }
+function moveTug(input, x) {
+  const dx = x - input.grab.start
+  if (Math.abs(dx) > 9) input.grab.dragging = true
+  if (input.grab.dragging) input.pull = clamp(dx / 58, -1, 1)
+}
 function agentRelease(e) {
   const input = liveRun?.input
+  if (
+    input?.finger === e.pointerId &&
+    input &&
+    liveRun.game.whole &&
+    input.down &&
+    e.type === 'pointerup' &&
+    agentControls()
+  ) {
+    Object.assign(input, arenaPoint($('.arena'), e))
+  }
   if (input && liveRun.game.three) agentLift(e, input)
+  if (input?.grab && (e.pointerId == null || e.pointerId === input.grab.id)) {
+    if (e.type === 'pointerup' && agentControls()) {
+      moveTug(input, arenaPoint($('.arena'), e).x)
+      if (!input.grab.dragging) input.taps++
+      else input.flick = input.pull
+    }
+    input.grab = null
+    input.pull = 0
+  }
+  if (e.type === 'blur' && input) input.pull = 0
   if (!input || (e.pointerId != null && input.finger !== e.pointerId)) return
   input.down = false
 }
@@ -303,6 +348,12 @@ document.addEventListener('keydown', (e) => {
   const input = agentControls()
   if (!input || !$('.arena') || modal.open || agentClockNow(liveRun) < 0) return
   if (liveRun.game.three) return agentKeys(e, input, true)
+  if (liveRun.game.tug && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault()
+    heldKeys.add(e.key)
+    input.pull = +heldKeys.has('ArrowRight') - +heldKeys.has('ArrowLeft')
+    return
+  }
   const me = liveRun.players[liveRun.focus]
   const go = {
     ArrowLeft: [-70, 0],
@@ -310,7 +361,12 @@ document.addEventListener('keydown', (e) => {
     ArrowUp: [0, -70],
     ArrowDown: [0, 70],
   }[e.key]
-  if (go) {
+  if (go && me.car) {
+    input.originX = input.originY = 0
+    input.x = go[0]
+    input.y = go[1]
+    input.taps++
+  } else if (go) {
     input.x = clamp(me.x + go[0], 0, arcadeW)
     input.y = clamp(me.y + go[1], 0, arcadeH)
   } else if (e.key === ' ') {
@@ -340,6 +396,10 @@ function agentKeys(e, input, down) {
 }
 document.addEventListener('keyup', (e) => {
   if (agentControls() && liveRun.game.three) agentKeys(e, liveRun.input, false)
+  if (liveRun?.game.tug && heldKeys.delete(e.key)) {
+    liveRun.input.pull =
+      +heldKeys.has('ArrowRight') - +heldKeys.has('ArrowLeft')
+  }
   if (e.key === ' ' && !liveRun?.game.three) agentRelease({})
 })
 

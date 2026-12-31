@@ -365,17 +365,20 @@ function rulesFor(r, input = {}) {
     timerVersion: 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
-    crewMix: [0, 1, 2].includes(v.crewMix) ? v.crewMix : 0,
-    crewPick:
-      Number.isInteger(v.crewPick) && v.crewPick >= 0 && v.crewPick < 22
-        ? v.crewPick
-        : -1,
-    crewRounds:
-      [1, 3, 5].includes(v.crewRounds) && !(v.crewMix === 2 && v.crewRounds > 3)
-        ? v.crewRounds
-        : v.crewMix === 2
-          ? 3
-          : 5,
+    crewMix: [0, 1, 2, 3].includes(v.crewMix) ? v.crewMix : 3,
+    crewPick: crewGames.includes(v.crewPick) ? v.crewPick : -1,
+    crewRounds: [1, 3, 4, 5].includes(v.crewRounds)
+      ? Math.min(
+          v.crewRounds,
+          v.crewMix === 2
+            ? 3
+            : [0, 1].includes(v.crewMix)
+              ? 5
+              : partyPicks.length,
+        )
+      : v.crewMix === 2
+        ? 3
+        : partyPicks.length,
     crewDrinks: v.crewDrinks !== false,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
@@ -1168,16 +1171,16 @@ export default {
           return fail('Pick a game first.')
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 7 ? 6 : 7)
-        if (x.g === 7 && x.tour === true) r.tour = x.flat ? 12 : 15
+        if (x.g === 7 && x.tour === true)
+          r.tour =
+            x.settings?.crewMix === 3
+              ? partyPicks.length
+              : x.flat
+                ? flatGames.length
+                : miniOrder.length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
-        if (x.g === 7 && (x.quick === true || isRace(x.race))) {
-          if (isRace(x.race)) {
-            r.crewRounds = 1
-            r.k = x.race
-            r.secs = raceSeconds
-          }
+        if (x.g === 7 && x.quick === true && r.rules.crewPick === r.k)
           crewStart(r)
-        }
       }
       if (a === 'duo') {
         r.sharedWheel = true
@@ -1298,8 +1301,14 @@ export default {
         if (await saveRoom(db, r, row.rev)) return Response.json(view(r, 1))
         continue
       }
-      // Old role-based games cannot resume under the team rules.
-      if (r.g === 7 && !r.crewVersion && (i >= 0 || a === 'tv')) {
+      // A saved playlist may still contain a retired race.
+      if (
+        r.g === 7 &&
+        (!r.crewVersion ||
+          !crewGames.includes(r.k) ||
+          !r.lineup?.every((k) => crewGames.includes(k))) &&
+        (i >= 0 || a === 'tv')
+      ) {
         if (r.practice) return fail('Practice room expired. Start a new race.')
         r = lobbyState(r, false)
         if (!(await saveRoom(db, r, row.rev))) continue
@@ -1311,13 +1320,7 @@ export default {
         r.pausedAt == null &&
         !r.end &&
         r.voteDeadline &&
-        (Date.now() >= r.voteDeadline ||
-          (r.g === 7 &&
-            r.practice &&
-            r.phase === 'play' &&
-            isRace(r.k) &&
-            r.acts[0] != null &&
-            !botsRacing(r))) &&
+        Date.now() >= r.voteDeadline &&
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 7) agentAdvance(r)

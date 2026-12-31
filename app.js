@@ -34,7 +34,7 @@ const modes = [
   'Find your pair',
   'Guess the spot',
   null,
-  'Race in teams',
+  'Team battles',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -215,7 +215,7 @@ function header() {
     return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
     r.g === 7
-      ? 'Race ' + (r.job + 1) + '/' + r.crewRounds
+      ? 'Round ' + (r.job + 1) + '/' + r.crewRounds
       : 'Round ' +
         r.round +
         ([1, 4].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
@@ -255,7 +255,7 @@ function roomMenu() {
             'playersPanel()',
           )
         : '') +
-      (r.practice && r.g === 7 ? btn('Pick a race', 'leaveCrew()') : '') +
+      (r.practice && r.g === 7 ? btn('Pick a game', 'leaveCrew()') : '') +
       (playing
         ? btn('How to play', 'help(r.g)') + btn('Turn log', 'turnLog()')
         : '') +
@@ -459,7 +459,7 @@ function render() {
 }
 function finish() {
   if (r.g === 7 && r.practice)
-    return `<div class="finish">${primary(r.crewRounds === 1 ? 'Retry' : 'Play again', "send('next')")}${btn('Pick a race', 'leaveCrew()')}</div>`
+    return `<div class="finish">${primary(r.crewRounds === 1 ? 'Retry' : 'Play again', "send('next')")}${btn('Pick a game', 'leaveCrew()')}</div>`
   const host = r.me === 0
   if (display)
     return r.g === 3
@@ -610,9 +610,9 @@ const tips = [
   ],
   null,
   [
-    'Two teams race together. Everyone plays and every teammate counts equally.',
+    'Play the four party picks in teams. Choose the opener or shuffle the order.',
     'Check the demo, then tap Ready. The team with the higher result wins one flag. Ties give no flags.',
-    'Most flags wins the match. The losing team gets an optional sip prompt after each race if enabled.',
+    'Most flags wins the match. The losing team gets an optional sip prompt after each round if enabled.',
   ],
 ]
 
@@ -903,9 +903,7 @@ function tick() {
     return
   }
   const interval = r?.g === 7 && !r.waiting && !r.end ? 450 : 850
-  const practicingRace =
-    r?.practice && r.g === 7 && r.phase === 'play' && isRace(r.k)
-  if (r && (!r.practice || practicingRace) && Date.now() - lastPoll >= interval)
+  if (r && !r.practice && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }
 window.addEventListener('online', () => {

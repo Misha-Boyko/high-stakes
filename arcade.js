@@ -995,10 +995,11 @@ const arcade = [
   },
   {
     name: 'Night Guard',
-    how: 'Hold to sneak. Release on yellow before the guard turns.',
+    how: 'Hold on green. Lift on yellow. Get caught and everyone slides back.',
     button: 'HOLD on green. Lift on yellow',
     did: '% of the way',
     roast: 'got caught creeping.',
+    linked: true,
     make(random, secs) {
       const list = []
       let open = 0
@@ -1031,6 +1032,15 @@ const arcade = [
       p.of = 100
     },
     step(p, run, dt, input) {
+      // Each alarm pulls every runner back, even someone already at the door.
+      if (p.setback > 0) {
+        const slide = Math.min(p.setback, dt * 460)
+        p.y = Math.max(0, p.y - slide)
+        p.setback -= slide
+        p.did = Math.round(p.y / 10)
+        if (p.state === 2) p.state = 0
+        return
+      }
       if (p.state === 2) return
       const { i, looking } = this.guard(run, run.t)
       if (!input.down || p.state === 1) return
@@ -1038,7 +1048,6 @@ const arcade = [
         // A short grace, so a finger already lifting is never punished.
         if (p.caught === i || run.t < run.world.list[i].stop + 0.17) return
         p.caught = i
-        p.y = Math.max(0, p.y - 120)
         p.mask |= 1 << i
         return hurt(p, run, 0.9)
       }
@@ -1055,22 +1064,28 @@ const arcade = [
       const late = run.t < run.world.list[i].stop + 0.35
       return { down: looking ? !right && late : !(warning && right) }
     },
-    setup: (c) => (c.busts = 0),
+    setup(c) {
+      c.busts = 0
+      c.alarms = 0
+    },
     crew(c, run) {
       const busts = c.members.reduce(
         (sum, m) =>
           sum + run.world.list.filter((_, i) => hitBit(m, i)).length * m.share,
         0,
       )
-      if (busts > c.busts) {
-        c.note = 'BUSTED!'
+      const alarms = c.members.reduce((bits, m) => bits | m.at.mask, 0)
+      if (alarms & ~c.alarms) {
+        c.alarms |= alarms
+        for (const m of c.members) m.p.setback = 110
+        c.note = 'TEAM PULLED BACK!'
         c.clean = false
         c.noteAt = run.s
       }
       c.busts = busts
       c.far = c.members.reduce((sum, m) => sum + (m.share * m.at.y) / 10, 0)
     },
-    result: (c) => (c.far ?? 0) - 14 * c.busts,
+    result: (c) => (c.far ?? 0) - 5 * c.busts,
     draw(pen, run, c, t) {
       const { looking, warning } = this.guard(run, t)
       pen.fillStyle = looking ? '#4a1822' : '#1d2b33'
@@ -1111,14 +1126,16 @@ const arcade = [
   },
   {
     name: 'Chain Run',
-    how: 'Jump over orange posts. Stay low under red beams.',
-    button: 'TAP to jump',
+    how: 'Tap over orange. Stay low under red. Drag sideways to pull the team.',
+    button: 'Tap to jump · Drag to pull',
+    linked: true,
+    tug: true,
     did: 'cleared',
     roast: 'got tied up and loved it.',
     speed: 190,
     make(random, secs) {
       const list = []
-      for (let at = 1.8; at < secs - 0.4;) {
+      for (let at = 1.8; at < secs - 0.75;) {
         const high = list.length > 1 && random() < 0.3
         list.push({ at, high })
         at += between(random, 0.92, 1.6 - 0.5 * (at / secs))
@@ -1126,12 +1143,26 @@ const arcade = [
       return { list }
     },
     init(p, run) {
-      p.x = 150 + p.idx * 20
+      p.home = 150 + p.idx * 36 - (p.size - 1) * 10
+      p.x = p.home
       p.y = 0
       p.vy = 0
       p.of = run.world.list.length
     },
     step(p, run, dt, input) {
+      // A short flick persists long enough to reach the other phones. The
+      // z component of the existing trail carries the player's pull, -100..100.
+      if (input.flick) {
+        p.flick = input.flick
+        p.flickUntil = run.t + 0.18
+      }
+      const direction = input.pull || (run.t < p.flickUntil ? p.flick : 0)
+      const force = p.state === 1 ? 0 : clamp(direction, -1, 1)
+      p.z += (100 * force - p.z) * dt * 16
+      const c = run.crews[p.team]
+      const reach = p.state === 1 ? -9 : p.z * 0.085
+      const target = p.home + c.shift + reach
+      p.x += clamp((target - p.x) * dt * 19, -dt * 120, dt * 105)
       if (p.y <= 0 && input.taps && (p.state !== 1 || run.t > p.until - 0.3)) {
         p.vy = 500
         if (p.me) tone(390, 0.07, 0.03)
@@ -1162,14 +1193,58 @@ const arcade = [
       if (!next) return {}
       const eta = next.at - run.t - (p.x - 150) / this.speed
       const right = guestNails(p, p.next)
-      const lead = next.high || right ? 0.3 : 0.05
+      const lead = next.high || right ? 0.34 : 0.05
       const jump = next.high ? !right : true
-      return { taps: jump && eta < lead && eta > lead - 0.05 ? 1 : 0 }
+      return {
+        taps: jump && eta < lead && eta > lead - 0.05 ? 1 : 0,
+        pull: right && run.crews[p.team].snag > 0.2 ? 0.36 : 0,
+      }
     },
-    crew: (c, run) => crewClears(c, run, run.world.list, 0.45),
+    setup(c) {
+      c.shift = 0
+      c.speed = 0
+      c.snag = 0
+    },
+    crew(c, run, dt) {
+      let pull = 0
+      for (const m of c.members) {
+        const tripped = m.at.state === 1
+        // A stumble catches the chain once. Multiple falls can't pin the crew.
+        if (tripped && !m.tripped) c.snag = 1
+        m.tripped = tripped
+        pull += m.share * clamp(m.at.z / 100, -1, 1)
+      }
+      c.snag = Math.max(0, c.snag - dt / 0.54)
+      c.pull = clamp(pull * 72, -38, 38)
+      const target = clamp(c.pull - 50 * Math.min(1, c.snag * 2), -44, 38)
+      c.speed = clamp(
+        c.speed + ((target - c.shift) * 145 - c.speed * 19) * dt,
+        -118,
+        99,
+      )
+      c.shift += dt * c.speed
+      crewClears(c, run, run.world.list, 0.66)
+    },
     result: crewShare,
-    draw(pen, run, c, t, late) {
+    draw(pen, run, c, t) {
       arcadeFloor(pen, t * 190, frameH, floorY, scenes.hall)
+      for (const { at, high } of run.world.list) {
+        const x = 150 + (at - t) * 190
+        if (x < -30 || x > arcadeW + 30) continue
+        if (high) {
+          pen.fillStyle = '#3a3350'
+          pen.fillRect(x - 5, 0, 10, floorY - 95)
+          glow(pen, '#ff4d6d', () => pen.fillRect(x - 13, floorY - 98, 26, 40))
+        } else
+          glow(pen, '#ff9d3c', () => pen.fillRect(x - 6, floorY - 30, 12, 30))
+      }
+      drawLinks(
+        pen,
+        c,
+        (p) => this.place(p, run),
+        c.snag > 0,
+        Math.abs(c.pull) / 38,
+      )
       const mine = c.members.find((m) => m.p.me)?.p
       const next = run.world.list[mine?.next]
       if (next && mine.y === 0) {
@@ -1184,27 +1259,40 @@ const arcade = [
             next.high ? '#ff899b' : '#ffce75',
           )
       }
-      for (const { at, high } of run.world.list) {
-        const x = 150 + (at - t) * 190
-        if (x < -30 || x > arcadeW + 30) continue
-        if (high) {
-          pen.fillStyle = '#3a3350'
-          pen.fillRect(x - 5, 0, 10, floorY - 95)
-          glow(pen, '#ff4d6d', () => pen.fillRect(x - 13, floorY - 98, 26, 40))
-        } else
-          glow(pen, '#ff9d3c', () => pen.fillRect(x - 6, floorY - 30, 12, 30))
+      // The stripe follows the chain's real displacement. The notch at
+      // center stays fixed so the pull is legible against a moving floor.
+      if (Math.abs(c.shift) > 2 || Math.abs(mine?.z ?? 0) > 10) {
+        const color = c.snag > 0 ? '#ff8265' : '#ffda76'
+        const offset = c.shift
+        pen.fillStyle = '#171328'
+        roundBox(pen, 130, 230, 100, 6, 3)
+        pen.fillStyle = color
+        pen.fillRect(180, 230, offset, 6)
+        circleAt(pen, 180 + offset, 233, 5)
+        pen.fillStyle = '#fff4ce'
+        pen.fillRect(179, 227, 2, 12)
       }
-      arcadeRope(pen, c, (p) => this.place(p, run, p.ghost ? late : 0))
     },
-    place: (p, run, late) => [p.x - late * 190, floorY - p.y],
+    place(p, run) {
+      // Don't subtract 600 ms of scrolling from remote runners. That would
+      // put a teammate offscreen, a whole obstacle behind the chain.
+      const x =
+        p.ghost && run.focus >= 0 && p.team === run.players[run.focus]?.team
+          ? p.home +
+            run.crews[p.team].shift +
+            (p.state === 1 ? -9 : clamp(p.z, -100, 100) * 0.085)
+          : p.x
+      return [x, floorY - p.y]
+    },
   },
   {
     name: 'Vent Squad',
-    how: 'Tap to fly up. Let go to fall. Aim for the gaps.',
+    how: 'Tap to rise. Fly through gaps together. A tight chain pulls teammates up or down.',
     button: 'TAP to flap',
     did: 'vents cleared',
     roast: 'couldn’t fit it in the hole.',
     speed: 150,
+    linked: true,
     make(random, secs) {
       const list = []
       let y = 130
@@ -1215,7 +1303,7 @@ const arcade = [
       return { list }
     },
     init(p, run) {
-      p.x = 136 + p.idx * 20
+      p.x = 136 + p.idx * 36 - (p.size - 1) * 12
       p.y = 130
       p.vy = 0
       p.of = run.world.list.length
@@ -1234,7 +1322,7 @@ const arcade = [
           if (p.me) tone(430, 0.05, 0.03)
         }
         p.vy += 740 * dt
-        p.y = clamp(p.y + p.vy * dt, 18, frameH - 14)
+        p.y = clamp(p.y + (p.vy + (p.lift ?? 0)) * dt, 18, frameH - 14)
         if (p.y <= 18) p.vy = Math.max(0, p.vy)
         if (p.y >= frameH - 14) p.vy = Math.min(0, p.vy)
         if (Math.abs(gap) < 23 && Math.abs(p.y - next.y) > next.half - 10) {
@@ -1257,7 +1345,21 @@ const arcade = [
         close && !guestNails(p, p.next) ? (next.y > 130 ? -80 : 80) : 0
       return { taps: p.y > next.y + 14 + off && p.vy > -40 ? 1 : 0 }
     },
-    crew: (c, run) => crewClears(c, run, run.world.list, 0.6),
+    crew(c, run, dt) {
+      for (const m of c.members) m.tug = 0
+      for (let i = 1; i < c.members.length; i++) {
+        const a = c.members[i - 1],
+          b = c.members[i]
+        const dy = b.at.y - a.at.y
+        const pull = Math.sign(dy) * clamp((Math.abs(dy) - 25) * 1.55, 0, 72)
+        a.tug += pull
+        b.tug -= pull
+      }
+      for (const { p, tug } of c.members) {
+        p.lift = (p.lift ?? 0) + (clamp(tug, -85, 85) - (p.lift ?? 0)) * dt * 15
+      }
+      crewClears(c, run, run.world.list, 0.6)
+    },
     result: crewShare,
     draw(pen, run, c, t) {
       pen.fillStyle = '#222b3a'
@@ -1281,8 +1383,9 @@ const arcade = [
         pen.fillRect(x - 18, y - half - 9, 36, 9)
         pen.fillRect(x - 18, y + half, 36, 9)
       }
+      drawLinks(pen, c, this.place)
     },
-    place: (p, run, late) => [p.x - late * 150, p.y + 13],
+    place: (p) => [p.x, p.y + 13],
   },
   {
     name: 'Crack the Safe',
@@ -1463,9 +1566,24 @@ function arcadeStep(run, to) {
         : game.guest(p, run)
       game.step(p, run, tickRate, { taps: 0, x: null, ...moves })
     }
-    input.taps = input.dx = input.dy = 0
+    input.taps = input.dx = input.dy = input.flick = 0
     arcadeRecord(run)
+    // Tethers and opposing teams feed back into the next local tick. Keep
+    // physics in order even when the screen skips a few frames.
+    if (game.linked) advanceCrews(run, run.t)
   }
+  advanceCrews(run, to)
+  // The shared part runs a beat behind, so let it catch up before scoring.
+  if (run.done == null && to >= run.secs + run.delay + 0.7) {
+    const [a, b] = [0, 1].map((side) => arcadeCrew(run, side))
+    run.won = a === b ? -1 : +(b > a)
+    run.done = to
+  }
+  // Leave a moment to see who won before the results go out.
+  if (to >= run.done + 1.1) run.over = true
+}
+function advanceCrews(run, to) {
+  const { game } = run
   while (run.s + tickRate <= Math.min(to - run.delay, run.secs + 1) + 1e-9) {
     run.s += tickRate
     for (const p of run.players)
@@ -1481,15 +1599,8 @@ function arcadeStep(run, to) {
       }
       if (c.members.length) game.crew(c, run, tickRate)
     }
+    game.resolve?.(run, tickRate)
   }
-  // The shared part runs a beat behind, so let it catch up before scoring.
-  if (run.done == null && to >= run.secs + run.delay + 0.7) {
-    const [a, b] = [0, 1].map((side) => arcadeCrew(run, side))
-    run.won = a === b ? -1 : +(b > a)
-    run.done = to
-  }
-  // Leave a moment to see who won before the results go out.
-  if (to >= run.done + 1.1) run.over = true
 }
 const pickMoves = ({ x, y, z, state, n, mask }) => ({
   x,
@@ -1602,6 +1713,40 @@ function arcadeFloor(pen, scroll, height, floor, scene) {
   pen.fillRect(0, floor, arcadeW, 4)
   for (let i = -1; i < 9; i++)
     pen.fillRect(i * 48 - (scroll % 48), floor + 14, 24, 4)
+}
+// Belts sag between nearby players and straighten under load.
+function drawLinks(pen, c, place, caught = false, load = 0) {
+  pen.save()
+  pen.lineCap = 'round'
+  pen.lineJoin = 'round'
+  for (let i = 1; i < c.members.length; i++) {
+    const a = c.members[i - 1].p,
+      b = c.members[i].p
+    const [x, y] = place(a),
+      [u, v] = place(b)
+    const stretch = clamp(
+      Math.max(load, (Math.hypot(u - x, v - y) - 38) / 38),
+      0,
+      1,
+    )
+    const snag = caught || a.state === 1 || b.state === 1
+    const bend = snag ? 0 : (1 - stretch) * 14
+    pen.beginPath()
+    pen.moveTo(x, y - 11)
+    pen.quadraticCurveTo((x + u) / 2, (y + v) / 2 - 11 + bend, u, v - 11)
+    pen.strokeStyle = '#141222'
+    pen.lineWidth = 7
+    pen.stroke()
+    pen.strokeStyle = snag ? '#ff704f' : stretch > 0.32 ? '#ffbd3e' : '#c0cae1'
+    pen.lineWidth = 3.8
+    pen.stroke()
+    pen.setLineDash([2, 5])
+    pen.lineWidth = 1.6
+    pen.strokeStyle = snag ? '#ffdbc6' : '#fff7dd'
+    pen.stroke()
+    pen.setLineDash([])
+  }
+  pen.restore()
 }
 function arcadeRope(pen, c, place) {
   pen.strokeStyle = '#d8b06f'

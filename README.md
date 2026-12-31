@@ -13,7 +13,7 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Minigames | 4–7 | Compete in teams across one, three or five races. Everyone plays each race. |
+| Minigames | 4–7 | Play four short team games by default. Everyone plays every round. |
 
 ## Round results
 
@@ -45,7 +45,14 @@ Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.
 
 Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 through 53. Anyone outside the range gets a sip prompt. If every submitted guess misses, the clue giver also gets one. The host can choose **Reveal guesses early** once a guess is in and the host has finished their part.
 
-[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). Pick a game and select **Play race** or use **Play all 15** for the arcade games from [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15). You have two bot teammates against three opponents. The three 3D races require WebGL 2. The other twelve run with Canvas 2D. Seven extra skill and repair challenges are available in the picker. Each team has equal weight per player, with no hidden roles. The host can turn on an optional sip prompt for active players on the losing team. Bot practice leaves these prompts off.
+[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 4** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
+
+- [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six launches. Tap a rival or drag to aim. Allies cushion collisions. Your crew scores the percentage of rivals knocked out across the launches.
+- [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts, stay down under red beams and drag to pull. Tripping tugs the whole chain back.
+- [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
+- [Night Guard](http://127.0.0.1:5173/?play=solo&game=minigames&race=guard) rewards moving on green and lifting on yellow. Getting caught pulls the entire team back.
+
+The host can choose the opener and match length. **Party picks** plays only these four games. **All games** draws from the wider collection of 16, including [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15). To practice the rest, choose a title under **More games** in the solo picker. There are 13 Canvas 2D games and three that require WebGL 2. Shootout pits the teams against each other. Vent Squad and Wingsuit use tethers that pull teammates along. Optional sip prompts go to the losing crew in multiplayer only.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 

@@ -58,44 +58,80 @@ async function open(count, settings) {
   for (let i = 1; i < count; i++) await play('join', null, i)
   return play('start', { g: 7, settings })
 }
-// Skip the countdown.
-const unlock = () => patch({ voteDeadline: Date.now() + 5000 })
 const expire = () => patch({ voteDeadline: Date.now() - 1 })
-function solvePanel(k, target) {
-  if (k === 4) return [0, 1, 2, 3].flatMap((j) => [j, 4 + target.indexOf(j)])
-  if (k === 5) return [0, 1, 2].flatMap((j) => Array(target[j]).fill(j))
-  return Array.from({ length: 9 }, (_, j) => target.indexOf(j + 1))
-}
-const exact = (j) => {
-  const { k, targets } = load()
-  return k >= 4 ? { taps: solvePanel(k, targets[j]) } : targets[j]
-}
 async function ready() {
   for (const i of seats()) await act(true, i)
 }
 
-// Old roles, accusations and sabotage have no part in the team race.
+// Retired picks and stale practice URLs cannot bring back a retired race.
+const favorites = [22, 16, 12, 15]
+const active = [...favorites, 20, 8, 21, 17, 7, 10, 13, 11, 9, 18, 14, 19]
+const flat = active.filter((k) => ![19, 20, 21].includes(k))
+await open(4)
+assert.equal(load().rules.crewMix, 3)
+assert.deepEqual(new Set(load().lineup), new Set(favorites))
+assert.equal(load().crewRounds, 4)
+for (const k of favorites) {
+  await open(4, { crewPick: k, crewRounds: 5 })
+  assert.equal(load().k, k)
+  assert.equal(load().lineup.length, 4)
+  assert.deepEqual(new Set(load().lineup), new Set(favorites))
+}
+await play('practice', { g: 7, tour: true, settings: { crewMix: 3 } })
+assert.deepEqual(load().lineup, favorites)
+
 for (let k = 0; k < 7; k++) {
-  const brief = await open(4, { crewPick: k, crewRounds: 1 })
-  assert.equal(brief.phase, 'brief')
+  const brief = await open(4, { crewPick: k, crewRounds: 5 })
+  assert.equal(brief.rules.crewPick, -1)
+  assert(load().lineup.every((id) => active.includes(id)))
+  const solo = await play('practice', {
+    g: 7,
+    race: k,
+    quick: true,
+    settings: { crewPick: k },
+  })
+  assert.equal(solo.phase, 'brief')
+  assert(active.includes(solo.k))
+}
+for (const k of active) {
+  const brief = await open(4, { crewPick: k, crewMix: 0, crewRounds: 1 })
   assert.equal(brief.k, k)
-  assert(!('mole' in brief || 'drillers' in brief || 'targets' in brief))
+  assert.equal(brief.phase, 'brief')
   await ready()
   assert.equal(load().phase, 'play')
-  await act(exact(0), 0)
-  assert.equal(load().acts[0], undefined)
-  unlock()
-  for (const i of seats()) await act(exact(i), i)
-  assert.equal(load().phase, 'end')
-  assert.deepEqual(load().wins, [0, 0])
 }
+await open(4, { crewPick: 11, crewRounds: 5 })
+patch({ lineup: [11, 19, 5, 13, 8] })
+assert.equal((await play('poll')).g, -1)
+for (const crewMix of [1, 2]) {
+  await open(4, { crewMix, crewRounds: 5 })
+  assert.equal(load().lineup.length, crewMix === 1 ? 5 : 3)
+  assert(
+    load().lineup.every(
+      (k) => active.includes(k) && flat.includes(k) === (crewMix === 1),
+    ),
+  )
+}
+await play('practice', { g: 7, tour: true, flat: true })
+assert.deepEqual(load().lineup, flat)
+await play('practice', { g: 7, tour: true })
+assert.deepEqual(load().lineup, active)
+for (let j = 0; j < favorites.length; j++) {
+  await act(true)
+  expire()
+  await play('poll')
+}
+assert.equal(load().k, 20)
+assert(!(await act({ no3d: true })).end)
+assert.deepEqual(load().lineup, flat)
+assert.equal(load().job, favorites.length)
 for (const count of [4, 5, 6, 7]) {
-  const s = await open(count, { crewPick: 19, crewRounds: 5 })
+  const s = await open(count, { crewPick: 19, crewMix: 0, crewRounds: 5 })
   assert.equal(new Set(load().lineup).size, 5)
   assert.equal(s.team.length, count)
   assert(Math.abs(s.team.filter(Boolean).length - count / 2) <= 0.5)
   await act({ no3d: true }, 1)
-  assert(load().lineup.every((k) => k < 19))
+  assert(load().lineup.every((k) => flat.includes(k)))
   assert.equal((await play('poll')).flatOnly, true)
   for (let j = 0; j < 10; j++) {
     expire()
@@ -180,121 +216,60 @@ function phone(query = '') {
   }
   return { w, $, wait, at, tap, sync }
 }
-async function perform(p, begin) {
-  const { k, target } = p.w.eval('agentRun')
-  if (k === 0) {
-    p.at(begin + 650 * (target / 100))
-    p.$('.agentTrigger').click()
-  } else if (k === 1) {
-    p.at(begin + 10)
-    const start = p.$('.agentTrigger')
-    start.dispatchEvent(
-      new p.w.MouseEvent('click', { bubbles: true, detail: 1 }),
-    )
-    assert.equal(p.$('.agentTrigger').textContent, 'Stop')
-    p.at(begin + 750)
-    start.click()
-    assert.equal(p.$('.agentTrigger').textContent, 'Stop')
-    assert(!p.$('.agentClock, .agentCount, .jobNo, [role="timer"]'))
-    assert.match(p.$('.agentStage').textContent, /Counting/)
-    p.at(begin + 10 + target * 1000)
-    const stop = p.$('.agentTrigger')
-    stop.dispatchEvent(
-      new p.w.PointerEvent('pointerdown', {
-        pointerType: 'touch',
-        button: 0,
-        bubbles: true,
-      }),
-    )
-    assert.equal(p.$('.agentStage h3').textContent, 'Stopped')
-    stop.click()
-  } else if (k >= 4) {
-    p.at(begin + 100)
-    assert(p.$('.raceIntro'))
-    const taps = solvePanel(k, target)
-    const keys = [...p.w.document.querySelectorAll('.raceConsole button')]
-    assert.equal(p.$('.agentClock').hidden, false)
-    assert.equal(p.$('.agentClock b').textContent, '16s')
-    if (k === 6) {
-      const hint = p.$('.panelFeedback b').textContent
-      keys[taps[1]].click()
-      assert.match(p.$('.panelFeedback .slipped').textContent, /Slip/)
-      assert.equal(p.$('.panelFeedback b').textContent, hint)
-    }
-    for (const i of taps) {
-      const button = p.w.document.querySelectorAll('.agentStage button')[i]
-      assert(button && !button.disabled)
-      assert.equal(button, keys[i], 'Racing must not remount touch targets')
-      button.click()
-    }
-    await p.wait()
-    await p.wait()
-    assert.match(p.$('.panelFeedback').textContent, /Panel locked/)
-    assert(!p.$('.raceConsole button:enabled'))
-    assert(p.w.eval('r.mine && r.progress.some(x=>x<100)'))
-    Date.now = () => begin + 2100
-    p.at(begin + 2100)
-    await p.sync()
-    assert(p.$('.raceResults'))
-    assert(!p.$('.reveal .crewRow'))
-    assert(!p.w.eval('r.history.at(-1).results'))
-  } else {
-    p.at(begin + 100)
-    if (k === 2)
-      assert.equal(
-        p.w.document.querySelectorAll('.agentDots circle').length,
-        target,
-      )
-    else assert.equal(p.$('.agentCode').textContent, target)
-    p.at(begin + 2300)
-    assert(!p.$('.agentDots') && !p.$('.agentCode'))
-    assert(!p.$('.jobNo, #queueTag'))
-    if (k === 3) {
-      assert(!p.$('#app').textContent.includes(target))
-      p.w.agentKey(target[0])
-      assert(await p.w.send('pause'))
-      assert(!p.$('.agentCode, .keypad'))
-      Date.now = () => begin + 40050
-      p.w.eval(`gameNow = () => ${begin + 42300}`)
-      p.$('.resumeGame').click()
-      await p.wait()
-      assert(!p.$('.agentCode, .jobNo'))
-      assert.equal(p.$('.agentEntry').textContent, target[0])
-    }
-    for (const d of String(target).slice(k === 3 ? 1 : 0)) p.w.agentKey(d)
-    p.tap('OK')
-  }
-  await p.wait()
-}
-
 const realNow = Date.now
 const p = phone('?play=solo&game=minigames')
 try {
   const { w, $, wait, tap, at } = p
   await wait()
   assert($('.rushPicker'))
-  assert.equal($('.rushSelect select').options.length, 22)
-  assert.equal($('.rushPlay button:last-child').textContent, 'Play all 12')
+  const options = () =>
+    [...$('.rushSelect select').options].map((el) => +el.value)
+  assert.deepEqual(options(), active)
+  w.panel('Rules', w.agentRules({ crewPick: 4 }))
+  w.crewOptions()
+  assert.equal($('#crewPick').value, '-1')
+  assert.deepEqual(
+    [...$('#crewPick').options].map((el) => +el.value),
+    [-1, ...active],
+  )
+  assert.deepEqual(
+    [...$('#crewPick').options]
+      .filter((el) => !el.hidden)
+      .map((el) => +el.value),
+    [-1, ...favorites],
+  )
+  $('#crewMix').value = '2'
+  w.crewOptions()
+  assert.deepEqual(
+    [...$('#crewPick').options]
+      .filter((el) => !el.hidden)
+      .map((el) => +el.value),
+    [-1, 20, 21, 19],
+  )
+  w.closeM()
+  assert.equal($('.rushPlay button:last-child').textContent, 'Play all 4')
+  w.crewPicker('relay')
+  assert.equal($('.rushPlay button:last-child').textContent, 'Play all 13')
   w.eval('start3=()=>true')
-  for (let k = 0; k < 7; k++) {
-    w.crewPicker(w.eval(`crewSlugs[${k}]`))
-    tap('Play race')
-    await wait()
-    assert.equal(w.eval('r.k'), k)
-    const begin = w.eval('agentRun.startAt')
-    Date.now = () => begin + 50
-    await perform(p, begin)
-    assert(w.eval('r.end'))
-    tap('Pick a race')
-    await wait()
-    assert($('.rushPicker'))
-  }
-  tap('Play all 15')
+  w.crewPicker('patch')
+  assert.equal($('.rushSelect select').value, '22')
+  $('[aria-label="Previous game"]').click()
+  assert.equal($('.rushSelect select').value, '15')
+  $('[aria-label="Next game"]').click()
+  assert.equal($('.rushSelect select').value, '22')
+  tap('Play all 4')
   await wait()
-  for (let j = 0; j < 15; j++) {
-    assert.equal(w.eval('r.k'), j + 7)
+  assert.equal(w.eval('r.k'), 22)
+  assert.equal(w.eval('r.crewRounds'), 4)
+  w.leaveCrew()
+  await wait()
+  w.crewPicker('relay')
+  tap('Play all 16')
+  await wait()
+  for (let j = 0; j < active.length; j++) {
+    assert.equal(w.eval('r.k'), active[j])
     assert.equal(w.eval('r.phase'), 'brief')
-    tap('Start race')
+    tap('Start round')
     await wait()
     assert.equal(w.eval('r.phase'), 'play')
     const run = w.eval('liveRun')
@@ -312,16 +287,31 @@ try {
       width: 360,
       height: 420,
     })
-    const press = (type) =>
+    const press = (type, x = 155, y = 190) =>
       canvas.dispatchEvent(
         new w.PointerEvent(type, {
           bubbles: true,
           pointerId: 1,
-          clientX: 155,
-          clientY: 190,
+          clientX: x,
+          clientY: y,
           pointerType: j % 2 ? 'mouse' : 'touch',
         }),
       )
+    if (active[j] === 16) {
+      press('pointerdown')
+      press('pointermove', 235)
+      assert(run.input.pull > 0)
+      press('pointerup', 235)
+      assert.equal(run.input.taps, 0)
+      assert.equal(run.input.pull, 0)
+    }
+    if (active[j] === 22) {
+      press('pointerdown', 70, 200)
+      press('pointermove', 195, 200)
+      press('pointerup', 195, 200)
+      w.arcadeStep(run, 0.17)
+      assert(run.players[0].x > 0.99 && run.players[0].ready)
+    }
     press('pointerdown')
     w.crewFrame(canvas)
     press('pointerup')
@@ -338,19 +328,19 @@ try {
   assert($('.crewFinish'))
   tap('Play again')
   await wait()
-  assert.equal(w.eval('r.crewRounds'), 15)
-  assert.equal(w.eval('r.k'), 7)
-  tap('Start race')
+  assert.equal(w.eval('r.crewRounds'), active.length)
+  assert.equal(w.eval('r.k'), 22)
+  tap('Start round')
   await wait()
   w.leaveCrew()
   await wait()
   w.crewPicker('relay')
-  tap('Play race')
+  tap('Play now')
   await wait()
   assert.equal(w.eval('r.k'), 11)
   assert.equal(w.eval('r.phase'), 'play')
   console.log(
-    'All 22 solo games, 3v3 bot tour, replay, pause, hidden timer and one-off race passed',
+    'All 16 solo games, 3v3 bot tour, replay, fallback and one-off race passed',
   )
 } finally {
   p.w.close()

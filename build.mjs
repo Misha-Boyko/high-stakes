@@ -37,13 +37,13 @@ page = page
       'majority.js',
       'brain.js',
       'wavelength.js',
-      'race-rules.js',
-      'race-ui.js',
       'arcade.js',
       'arcade3d.js',
       'games3d/rooftop.js',
       'games3d/shootout.js',
       'games3d/wingsuit.js',
+      'bumper.js',
+      'minigames.js',
       'crew-live.js',
       'agent.js',
       'roulette.js',
@@ -128,7 +128,7 @@ write(
     ',qs=' +
     JSON.stringify(qs) +
     ';\n' +
-    file('race-rules.js') +
+    file('minigames.js') +
     '\n' +
     file('agent.mjs') +
     '\n' +

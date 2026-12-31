@@ -2,11 +2,12 @@
 const windSpeed = 27
 arcade.push({
   name: 'Wingsuit',
-  how: 'Fly through gold rings. Dodge striped beams. Get everyone through for a bonus.',
-  button: 'Drag anywhere to steer',
+  how: 'Steer through gold rings together. A tight chain pulls your neighbors. Dodge the beams.',
+  button: 'Drag to steer together',
   did: 'rings threaded',
   roast: 'missed the hole every time.',
   three: true,
+  linked: true,
   stick: 'all',
   unit: 100,
   make(random, secs) {
@@ -52,8 +53,10 @@ arcade.push({
     const grip = Math.min(1, 8 * dt)
     p.vx += ((free ? (input.mx ?? 0) : 0) * 12.5 - p.vx) * grip
     p.vy += ((free ? (input.mz ?? 0) : -0.3) * 11 - p.vy) * grip
-    p.x = clamp(p.x + p.vx * dt, -10, 10)
-    p.y = clamp(p.y + p.vy * dt, -6.5, 7)
+    // The suit still responds to the local thumb immediately. Each neighbor
+    // exerts tension only after the slack between the suits is used up.
+    p.x = clamp(p.x + (p.vx + (p.towX ?? 0)) * dt, -10, 10)
+    p.y = clamp(p.y + (p.vy + (p.towY ?? 0)) * dt, -6.5, 7)
     const ring = run.world.list[p.next]
     if (ring && run.t >= ring.at) {
       if (Math.hypot(p.x - ring.x, p.y - ring.y) < ring.size - 0.15)
@@ -85,7 +88,30 @@ arcade.push({
       mz: clamp((y - p.y) * 0.9 - p.vy * 0.05, -1, 1),
     }
   },
-  crew: (c, run) => crewClears(c, run, run.world.list, 0.3),
+  crew(c, run, dt) {
+    for (const { p } of c.members) p.fx = p.fy = 0
+    for (let i = 1; i < c.members.length; i++) {
+      const a = c.members[i - 1],
+        b = c.members[i]
+      const dx = b.at.x - a.at.x,
+        dy = b.at.y - a.at.y
+      const length = Math.hypot(dx, dy)
+      const tension = clamp((length - 1.68) * 2.6, 0, 5.6)
+      const k = tension / Math.max(length, 0.01)
+      // Give the wings a little clearance when the team bunches up.
+      const x = dx * k - 2.5 * Math.max(0, 1.05 - length)
+      a.p.fx += x
+      b.p.fx -= x
+      a.p.fy += dy * k
+      b.p.fy -= dy * k
+    }
+    for (const { p } of c.members) {
+      const cap = Math.max(1, Math.hypot(p.fx, p.fy) / 6)
+      p.towX = (p.towX ?? 0) + (p.fx / cap - (p.towX ?? 0)) * dt * 15
+      p.towY = (p.towY ?? 0) + (p.fy / cap - (p.towY ?? 0)) * dt * 15
+    }
+    crewClears(c, run, run.world.list, 0.3)
+  },
   result: crewShare,
   view(p, run, t) {
     const z = t * windSpeed
@@ -115,6 +141,47 @@ arcade.push({
         )
     }
     const c = run.crews[team]
+    // Two-tone segmented tethers sit at the actual waist of the flyers.
+    // A relaxed link sags. A taut one straightens and turns amber.
+    for (let i = 1; i < c.members.length; i++) {
+      const a = c.members[i - 1].p,
+        b = c.members[i].p
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        d = Math.hypot(dx, dy)
+      if (d < 0.5) continue
+      const sag = clamp((2.15 - d) * 0.65, 0, 0.55)
+      const color =
+        a.state === 1 || b.state === 1
+          ? '#ff5448'
+          : d > 2.15
+            ? '#ffbe34'
+            : '#fff0c8'
+      const pieces = clamp(Math.ceil(d * 4), 5, 36)
+      let x = a.x,
+        y = a.y - 0.08
+      for (let j = 1; j <= pieces; j++) {
+        const u = j / pieces
+        const nx = a.x + dx * u,
+          ny = a.y + dy * u - 0.08 - 4 * sag * u * (1 - u)
+        const angle = Math.atan2(ny - y, nx - x)
+        const width = Math.hypot(nx - x, ny - y)
+        const cx = (x + nx) / 2,
+          cy = (y + ny) / 2
+        box3([cx, cy, z - 0.12], [width + 0.03, 0.112, 0.075], '#26314c', 0.2, [
+          0,
+          0,
+          angle,
+        ])
+        box3([cx, cy, z - 0.17], [width * 0.84, 0.063, 0.044], color, 0.95, [
+          0,
+          0,
+          angle,
+        ])
+        x = nx
+        y = ny
+      }
+    }
     for (const ring of run.world.list) {
       const far = (ring.at - t) * windSpeed
       if (far < -8 || far > 125) continue

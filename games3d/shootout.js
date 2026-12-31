@@ -1,172 +1,148 @@
-// Shootout. Aim is yaw and pitch, in radians.
-const gunner = (p) => (p.idx - (p.size - 1) / 2) * 1.5
-const eyeLine = 1.75
+// Each side faces the other across the vault. A player's z is their
+// lateral movement within their lane, in their own camera coordinates.
+const gunner = (p) => (p.idx - (p.size - 1) / 2) * 2.35 + p.z
+const eyeLine = 1.52
+const range3 = 11
+const inCover = (p, run) => p.coverUntil > run.s && p.n <= p.coverShot
+const marked3 = (p, run) => p.markUntil > run.s
 arcade.push({
   name: 'Shootout',
-  how: 'Drag to aim, lift and tap to fire. Hit red guards together. Spare white.',
+  how: 'Drag to aim. Tap to shoot rivals. Hit a teammate’s marked target for a bonus.',
   button: 'Drag to aim · Tap to fire',
-  did: 'guards hit',
+  did: 'rival hits',
   roast: 'shot blanks all night.',
   three: true,
+  linked: true,
   aim: true,
   unit: 1000,
-  make(random, secs) {
-    const list = []
-    let side = 1
-    for (let at = 1.6, i = 0; at < secs - 2 && i < 26; i++) {
-      const hostage = i > 2 && random() < 0.22
-      const z = between(random, 9, 21)
-      side = random() < 0.8 ? -side : side
-      const x = side * between(random, 0.06, 0.4) * z
-      const moves = !hostage && i > 3 && random() < 0.55
-      list.push({
-        at,
-        i,
-        hostage,
-        x,
-        z,
-        y: random() < 0.35 ? between(random, 2.4, 3.6) : 0,
-        slide: moves ? -side * between(random, 1.4, 2.6) : 0,
-        stay: Math.min(2.65 - 0.6 * (at / secs), secs - 0.15 - at),
-      })
-      at += between(random, 0.95, 1.35) - 0.25 * (at / secs)
-    }
-    return { list, guards: list.filter((g) => !g.hostage).length }
-  },
-  // Where a target is, and how far up it has popped.
-  target(g, t) {
-    const age = t - g.at
-    const up = clamp(age * 7, 0, 1) * clamp((g.stay - age) * 7, 0, 1)
-    return {
-      x: g.x + g.slide * clamp(age, 0, g.stay),
-      y: g.y + (up - 1) * 1.9,
-      z: g.z,
-      up,
-    }
-  },
-  // How far off the crosshair a target is, as a share of its size.
-  miss(p, g, t) {
-    const at = this.target(g, t)
-    if (at.up < 0.4) return 99
-    const flat = Math.hypot(at.x - gunner(p), at.z)
-    const yaw = Math.atan2(at.x - gunner(p), at.z)
-    const pitch = Math.atan2(at.y + 0.95 - eyeLine, flat)
-    // Distant targets still need a usable touch window.
-    const extra = g.hostage ? 0 : Math.max(0, flat - 8) * 0.025
-    return Math.hypot(
-      ((yaw - p.x) * flat) / (0.62 + extra),
-      ((pitch - p.y) * flat) / (1.05 + extra),
-    )
-  },
+  make: (random, secs) => ({ goal: Math.ceil(secs / 0.55) }),
   init(p, run) {
     p.x = p.y = 0
-    p.of = run.world.guards
-    p.did = 0
-    p.wait = 0
+    p.of = run.world.goal
+    p.did = p.wait = 0
+    p.phase = p.random() * Math.PI * 2
+  },
+  aimAt(p, q) {
+    const dx = -gunner(q) - gunner(p)
+    return [
+      Math.atan2(dx, range3),
+      Math.atan2(1.23 - eyeLine, Math.hypot(dx, range3)),
+    ]
+  },
+  miss(p, q) {
+    const [yaw, pitch] = this.aimAt(p, q)
+    return Math.hypot((yaw - p.x) / 0.065, (pitch - p.y) / 0.079)
+  },
+  target(p, run, radius = 1) {
+    let best
+    for (const { p: q } of run.crews[1 - p.team].members) {
+      if (inCover(q, run)) continue
+      const off = this.miss(p, q)
+      if (off < radius) {
+        radius = off
+        best = q
+      }
+    }
+    return best
   },
   step(p, run, dt, input) {
     p.wait -= dt
     if (input.aim) {
-      p.x += clamp(input.aim[0] - p.x, -2.6 * dt, 2.6 * dt)
-      p.y += clamp(input.aim[1] - p.y, -2.6 * dt, 2.6 * dt)
+      p.x += clamp(input.aim[0] - p.x, -1.7 * dt, 1.7 * dt)
+      p.y += clamp(input.aim[1] - p.y, -1.7 * dt, 1.7 * dt)
     } else if (input.look) {
       p.x = input.look[0]
       p.y = input.look[1]
     } else if (input.dx || input.dy) {
-      // The aim slows down over a target, which is all the help a thumb needs.
-      const close = run.world.list.some(
-        (g) =>
-          !g.hostage && !((p.mask >> g.i) & 1) && this.miss(p, g, run.t) < 1.5,
-      )
-      const speed = close ? 0.0032 : 0.0056
+      const speed = this.target(p, run, 1.5) ? 0.0032 : 0.0056
       p.x += input.dx * speed
       p.y -= input.dy * speed
     }
     p.x = clamp(p.x, -0.75, 0.75)
-    p.y = clamp(p.y, -0.3, 0.45)
+    p.y = clamp(p.y, -0.25, 0.35)
+    // Lean into the aim, sidestep between shots.
+    const lean =
+      0.46 * Math.sin(run.t * 2.6 + p.phase) + 0.36 * Math.sin(p.x * 4)
+    p.z += clamp(lean - p.z, -dt * 1.5, dt * 1.5)
     if (!input.taps || p.wait > 0) return
-    p.wait = 0.2
-    p.shots = (p.shots ?? 0) + 1
+    p.wait = 0.55
+    p.n++
+    p.shots = p.n
     p.flash = 1
+    // Record exactly the opponent seen at trigger time. Rechecking against
+    // their later position on another phone would make a hit disappear.
+    const rival = this.target(p, run)
+    p.mask = rival ? rival.seat + 1 : 0
     if (p.me) {
       tone(95, 0.12, 0.09)
       tone(1900, 0.03, 0.03)
       buzz(12)
     }
-    let best = null
-    for (const g of run.world.list) {
-      if ((p.mask >> g.i) & 1) continue
-      const off = this.miss(p, g, run.t)
-      if (off < 1 && (!best || g.z < best.z)) best = g
-    }
-    if (!best) return void (p.streak = 0)
-    if (best.hostage) {
-      p.mask |= 1 << best.i
-      hurt(p, run, 0.7)
-      p.pop = 'HOSTAGE!'
-      p.popAt = 0
-      return
-    }
-    good(p, best.i)
-    p.did++
-    const at = this.target(best, run.t)
-    const pitch = Math.atan2(
-      at.y + 1.5 - eyeLine,
-      Math.hypot(at.x - gunner(p), at.z),
-    )
-    if (p.y > pitch - 0.012) p.pop = 'HEADSHOT'
   },
   guest(p, run) {
-    const open = run.world.list.filter(
-      (g) =>
-        run.t > g.at + 0.12 &&
-        run.t < g.at + g.stay - 0.1 &&
-        !((p.mask >> g.i) & 1),
-    )
-    const g = open.find((g) => (guestNails(p, g.i) ? !g.hostage : g.hostage))
-    if (!g) return { aim: [p.x, p.y] }
-    const at = this.target(g, run.t)
-    const yaw = Math.atan2(at.x - gunner(p), at.z)
-    const pitch = Math.atan2(
-      at.y + 1 - eyeLine,
-      Math.hypot(at.x - gunner(p), at.z),
-    )
-    p.aimed = p.target === g.i ? (p.aimed ?? 0) + tickRate : 0
-    p.target = g.i
-    return {
-      aim: [yaw, pitch],
-      taps:
-        p.aimed > 0.38 - p.skill * 0.15 && this.miss(p, g, run.t) < 0.6 ? 1 : 0,
+    const open = run.crews[1 - p.team].members
+      .map((m) => m.p)
+      .filter((q) => !inCover(q, run))
+    if (!open.length) return {}
+    const assist = open.find((q) => marked3(q, run) && q.marker !== p)
+    const q =
+      assist ?? open.find((q) => p.tracking === q) ?? open[p.idx % open.length]
+    if (q !== p.tracking) {
+      p.tracking = q
+      p.aimedAt = run.t
     }
+    const aim = this.aimAt(p, q)
+    const accurate = guestNails(p, p.n)
+    if (!accurate) aim[1] += 0.16
+    const ready =
+      run.t - p.aimedAt > 0.48 - p.skill * 0.24 &&
+      p.wait < -(1 - p.skill) * 0.47
+    return { aim, taps: ready && (!accurate || this.miss(p, q) < 0.65) ? 1 : 0 }
   },
-  setup: (c) => (c.hurtBy = 0),
-  crew(c, run) {
-    for (const m of c.members) {
-      const fresh = m.at.mask & ~(m.known ?? 0)
-      m.known = m.at.mask
-      for (const g of run.world.list)
-        if ((fresh >> g.i) & 1 && g.hostage) {
-          c.hurtBy += m.share
-          c.note = 'HOSTAGE DOWN!'
-          c.clean = false
-          c.noteAt = run.s
+  crew() {},
+  // Resolve both sides from the same delayed sample. A hit marks a rival.
+  // Another player can finish it for a bonus. The rival ducks until their
+  // next shot or the short cover timer expires. Nobody loses control.
+  resolve(run) {
+    for (const c of run.crews) {
+      for (const m of c.members) {
+        const { at, p } = m
+        if (at.n <= (m.seen ?? 0)) continue
+        m.seen = at.n
+        p.firedAt = run.s
+        const rival = run.crews[1 - p.team].members.find(
+          ({ p }) => p.seat + 1 === at.mask,
+        )
+        if (!rival) continue
+        const q = rival.p
+        const combo = marked3(q, run) && q.marker !== p
+        c.sum += m.share * (combo ? 2 : 1)
+        p.did++
+        q.hitAt = run.s
+        q.hitBy = p
+        if (combo) {
+          q.markUntil = 0
+          q.coverUntil = run.s + 1.15
+          q.coverShot = rival.at.n
+          q.marker.assists = (q.marker.assists ?? 0) + 1
+          if (q.marker.me) {
+            q.marker.pop = 'ASSIST +1'
+            q.marker.popAt = 0
+          }
+        } else {
+          q.marker = p
+          q.markUntil = run.s + 1.4
         }
+        if (p.me) {
+          p.pop = combo ? 'TEAM HIT +2' : 'HIT +1'
+          p.popAt = 0
+          tone(combo ? 880 : 560, 0.06, 0.04)
+        }
+        if (q.me) buzz(22)
+      }
     }
-    const g = run.world.list[c.next]
-    if (!g || run.s < g.at + g.stay + 0.1) return
-    c.next++
-    if (g.hostage) return
-    const share = c.members.reduce(
-      (sum, m) => sum + m.share * hitBit(m, g.i),
-      0,
-    )
-    c.sum += share > 0.999 ? 1 : share * 0.6
-    if (share < 0.999 && share > 0) return
-    c.note = share ? 'TAKEN DOWN' : 'HE GOT AWAY!'
-    c.clean = share > 0
-    c.noteAt = run.s
   },
-  result: (c, run) => (100 * c.sum) / run.world.guards - 22 * c.hurtBy,
+  result: (c, run) => (100 * c.sum) / (run.world.goal * 1.46),
   view(p, run) {
     const kick = calmArcade() ? 0 : (p.flash ?? 0) * 0.02
     const eye = [gunner(p), eyeLine, 0]
@@ -200,117 +176,89 @@ arcade.push({
     // The vault door they are guarding.
     tube3([0, 5.9, 26.2], [5, 0.7, 5], '#aab6cb', 0, [0, Math.PI / 2, 0])
     tube3([0, 5.9, 25.7], [1.3, 0.7, 1.3], '#ffd068', 0.3, [0, Math.PI / 2, 0])
-    for (const [x, z] of [
-      [-6, 12],
-      [6.5, 15],
-      [-2.5, 18],
-      [2, 10],
-    ]) {
-      box3([x, 0.45, z], [2.6, 0.9, 0.7], '#a9713f')
-      box3([x, 0.93, z], [2.8, 0.1, 0.9], '#e9c98d')
+    box3([0, 0.49, 1.3], [16, 0.98, 0.5], '#493452')
+    box3([0, 1, 1.3], [16.2, 0.08, 0.8], crewColors[team])
+    const enemy = crewColors[1 - team]
+    box3([0, 0.29, range3], [14, 0.58, 2.5], '#352b48')
+    box3([0, 0.44, range3 - 0.9], [14, 0.88, 0.36], '#363549')
+    box3([0, 0.88, range3 - 0.9], [14, 0.08, 0.4], enemy, 0.4)
+    for (let x = -6; x <= 6; x += 2) {
+      box3([x, 0.42, range3 - 1.12], [1.85, 0.67, 0.14], '#796787')
+      box3([x, 0.37, range3 - 1.2], [0.52, 0.09, 0.05], enemy, 0.5)
     }
-    box3([0, 0.5, 1.3], [16, 1, 0.5], '#7a4b6b')
-    box3([0, 1.02, 1.3], [16.2, 0.1, 0.8], '#f0c987')
-    const c = run.crews[team]
-    for (const g of run.world.list) {
-      if (t < g.at || t > g.at + g.stay + 0.5) continue
-      const at = this.target(g, Math.min(t, g.at + g.stay))
-      const hits = c.members.filter((m) => (m.p.mask >> g.i) & 1)
-      // Each player resolves their own hit. Never hide a hostage that
-      // can still be hit on this phone after a teammate tags them.
-      const down = hits.length === c.members.length
-      if (down && g['fall' + team] == null) {
-        g['fall' + team] = t
-        const bits = g.hostage ? ['#ff5f56', '#ffffff'] : ['#ffd068', '#c0304a']
-        burst3(run, [at.x, at.y + 1.2, at.z], bits, 16, 5)
-      }
-      const fall = down ? clamp((t - g['fall' + team]) * 5, 0, 1) : 0
-      if (fall >= 1 || (!down && at.up <= 0)) continue
-      const tip = -fall * 1.5
-      const put = (
-        shape,
-        y,
-        size,
-        color,
-        forward = 0,
-        sideways = 0,
-        shine = 0,
-      ) => {
-        const [, dy, dz] = spin3([0, y, forward], 0, tip, 0)
-        put3(
-          shape,
-          [at.x + sideways, at.y + dy, at.z + dz],
-          size,
-          color,
-          shine,
-          [0, tip, 0],
+    for (const { p } of run.crews[1 - team].members) {
+      const x = -gunner(p)
+      if (inCover(p, run)) continue
+      const hit = run.s - p.hitAt < 0.17
+      const color = hit ? '#fff5dc' : enemy
+      hero3(
+        run,
+        p,
+        { team: p.team, color },
+        [x, 0.58, range3],
+        Math.PI + p.x,
+        0,
+        0,
+        'aim',
+      )
+      box3([x, 1.38, range3 - 0.51], [0.18, 0.19, 0.77], '#20192d')
+      if (run.s - p.firedAt < 0.12 && !calmArcade()) {
+        ball3([x, 1.38, range3 - 1], [0.42, 0.42, 0.42], '#ffb545', 1)
+        const dx = -Math.tan(p.x) * range3
+        box3(
+          [x + dx / 2, 1.38, range3 / 2],
+          [0.035, 0.035, Math.hypot(dx, range3) - 2],
+          '#ff734b',
+          1,
+          [p.x, 0, 0],
         )
-      }
-      if (g.y) box3([at.x, g.y - 0.15, at.z], [2, 0.2, 1.2], '#c9b3dd')
-      if (g.hostage) {
-        put('tube', 0.7, [0.75, 1.2, 0.5], '#ffffff')
-        put('ball', 1.6, [0.6, 0.65, 0.6], '#ffd3a0')
-        put('ball', 1.82, [0.64, 0.4, 0.64], '#8a4b2a')
-        for (const side of [-1, 1])
-          put('tube', 1.7, [0.17, 0.9, 0.17], '#ffd3a0', 0, side * 0.5)
-        put('box', 0.8, [0.12, 0.8, 0.1], '#ff7eb6', -0.27)
-      } else {
-        const hurtNow = hits.length && !calmArcade() && Math.sin(t * 14) > 0.4
-        put('tube', 0.7, [0.95, 1.3, 0.6], hurtNow ? '#ffa092' : '#ff3345')
-        put('ball', 1.6, [0.66, 0.68, 0.66], '#e8b48a')
-        put('tube', 1.88, [0.74, 0.22, 0.74], '#1d2440')
-        put('box', 1.6, [0.56, 0.15, 0.1], '#191822', -0.32)
-        put('box', 1.05, [0.16, 0.16, 0.9], '#191822', -0.6, 0.25)
       }
     }
   },
-  body(run, p, look, x, y) {
-    if (p.me) return null
+  body(run, p, look, x) {
+    if (p.me || inCover(p, run)) return null
     hero3(run, p, look, [gunner(p), 0, 0], x, 0, 0, 'aim')
     return [gunner(p), 1.8, 0]
   },
   hud(pen, run, c, frame, looks, spot, me) {
-    // Point to the oldest untagged guard if they are beyond the phone edge.
-    // A no-entry marker identifies hostages even before aiming at them.
-    let guided = false
-    for (const g of run.world.list) {
-      const t = me ? run.clock : run.s
-      if (t < g.at || t > g.at + g.stay) continue
-      const at = this.target(g, t)
-      const place = spot([at.x, at.y + 2.3, at.z])
-      if (!place || at.up < 0.5 || g['fall' + c.team] != null) continue
-      const [x, y] = place
-      if (g.hostage) {
-        pen.fillStyle = '#123457'
-        circleAt(pen, x, y, 10)
-        pen.fillStyle = '#bdeaff'
-        roundBox(pen, x - 6, y - 2, 12, 4, 2)
-        continue
-      }
-      if (me && !guided && !((me.mask >> g.i) & 1)) {
-        const tip = spot([at.x, at.y + 0.95, at.z])
-        if (tip) {
-          guided = true
-          guide3(pen, tip, '#ff735c')
-        }
-      }
-      c.members.forEach((m, i) => {
-        const x = place[0] + (i - (c.members.length - 1) / 2) * 11
-        pen.fillStyle = '#100f1acc'
-        circleAt(pen, x, place[1], 5.5)
-        pen.fillStyle =
-          (m.p.mask >> g.i) & 1 ? looks[m.p.seat].color : '#ffffff40'
-        circleAt(pen, x, place[1], 3.8)
-      })
+    const enemy = crewColors[1 - c.team]
+    let guide
+    let lastLabel
+    for (const { p } of run.crews[1 - c.team].members) {
+      const x = -gunner(p)
+      const place = spot([x, 2.15, range3])
+      if (!place) continue
+      const sx = place[0]
+      const sy =
+        place[1] -
+        (lastLabel != null && Math.abs(lastLabel - sx) < (me ? 58 : 26)
+          ? 32
+          : 0)
+      lastLabel = sy === place[1] ? sx : null
+      const cover = inCover(p, run)
+      const assist = !cover && marked3(p, run) && p.marker !== me
+      const color = cover ? '#ccccde' : assist ? '#92ffa8' : enemy
+      arcadeText(
+        pen,
+        looks[p.seat].name,
+        sx,
+        sy,
+        me ? 16 : 12,
+        color,
+        me ? 58 : 26,
+      )
+      if (cover || assist)
+        arcadeText(pen, cover ? 'COVER' : '+2', sx, sy - 16, 15, color)
+      if (!cover && (assist || !guide)) guide = spot([x, 1.23, range3])
     }
-    // See where your teammates are pointing.
+    if (me && guide && !this.target(me, run)) guide3(pen, guide, enemy)
+    // See where teammates are pointing.
     for (const { p } of c.members) {
       if (p.me) continue
-      const far = 14
       const place = spot([
-        gunner(p) + Math.tan(p.x) * far,
-        eyeLine + Math.tan(p.y) * far,
-        far,
+        gunner(p) + Math.tan(p.x) * range3,
+        eyeLine + Math.tan(p.y) * range3,
+        range3,
       ])
       if (!place) continue
       pen.strokeStyle = looks[p.seat].color
@@ -318,21 +266,27 @@ arcade.push({
       pen.beginPath()
       pen.arc(place[0], place[1], 7, 0, 7)
       pen.stroke()
-      if ((p.flash ?? 0) > 0) {
-        pen.globalAlpha = p.flash
-        pen.fillStyle = looks[p.seat].color
-        circleAt(pen, place[0], place[1], 7)
-        pen.globalAlpha = 1
-      }
     }
     if (!me) return
     const cx = frame.x + frame.w / 2,
       cy = frame.y + frame.h / 2
-    const hot = run.world.list
-      .filter((g) => !((me.mask >> g.i) & 1) && this.miss(me, g, run.clock) < 1)
-      .sort((a, b) => a.z - b.z)[0]
-    const wide = 11 + (me.flash ?? 0) * 9
-    pen.strokeStyle = !hot ? '#ffffff' : hot.hostage ? '#8fd3ff' : '#ff4d4d'
+    if (run.s - me.hitAt < 0.45) {
+      pen.strokeStyle = '#ff735c'
+      pen.lineWidth = 9
+      pen.strokeRect(0, 0, frame.w, frame.h)
+      arcadeText(
+        pen,
+        looks[me.hitBy.seat].name + ' HIT YOU',
+        cx,
+        cy + 73,
+        18,
+        '#ff927f',
+        190,
+      )
+    }
+    const hot = this.target(me, run)
+    const wide = 10 + Math.max(me.wait, 0) * 16
+    pen.strokeStyle = !hot ? '#ffffff' : '#ff4d4d'
     pen.lineWidth = 3
     pen.beginPath()
     for (const [a, b] of [
@@ -361,6 +315,14 @@ arcade.push({
       pen.fillStyle = '#fff'
       circleAt(pen, 251, frame.y + frame.h - 106, 10 * me.flash)
     }
-    if (hot?.hostage) arcadeText(pen, 'HOSTAGE', cx, cy - 34, 16, '#8fd3ff')
+    const covered = inCover(me, run)
+    arcadeText(
+      pen,
+      covered ? 'IN COVER · TAP TO FIRE' : 'TEAM UP ON +2 TARGETS',
+      cx,
+      392,
+      17,
+      covered ? '#92ffa8' : '#fff2d9',
+    )
   },
 })
