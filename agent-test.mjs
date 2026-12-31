@@ -331,11 +331,12 @@ for (const i of seats())
     moles.includes(i) ? (team[i] ? 0 : 3) : team[i] ? 2 : 0,
   )
 const after = await play('next')
-assert(
-  !load().lineup.some((k) => k < 12 && lineup.includes(k)),
-  'A rematch only repeats the 3D games',
+assert.equal(load().lineup.filter((k) => k < 12).length, 1, 'One flat game')
+assert.equal(
+  new Set([...lineup, ...load().lineup].filter((k) => k >= 12)).size,
+  readFileSync('build.mjs', 'utf8').match(/games3d\//g).length,
+  'Two matches show every 3D game',
 )
-assert([12, 13, 14].every((k) => load().lineup.includes(k)))
 assert.equal(after.phase, 'warmup')
 assert.equal(after.history.length, 0)
 assert.deepEqual(after.score, result.pay, 'Money carries over')

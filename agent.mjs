@@ -13,13 +13,13 @@ const agentSeconds = { role: 25, pick: 16, reveal: 7, accuse: 30 }
 const arcadeSeconds = [
   // The flat games in arcade.js.
   16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18,
-  // rooftop, shootout, wingsuit
-  28, 20, 20,
+  // rooftop, shootout, wingsuit, balance, mech, grapple, getaway
+  28, 28, 24, 22, 22, 24, 25,
 ]
-// Every match has the 3D games, and flat ones fill the rest.
+// A match has four 3D games, one flat game and the finale.
 // The parkour run is both the warm-up and the finale.
 const agentParkour = 12
-const agent3d = [13, 14]
+const agent3d = [13, 14, 15, 16, 17, 18]
 const agentFlat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 // A match plays six of them.
 const agentJobs = 6
@@ -66,7 +66,7 @@ function setupAgent(r) {
     agentShuffle(list.slice()).sort(
       (a, b) => played.includes(a) - played.includes(b),
     )
-  const deep = fresh(agent3d).slice(0, agentJobs - 1)
+  const deep = fresh(agent3d).slice(0, agentJobs - 2)
   const flat = fresh(agentFlat).slice(0, agentJobs - 1 - deep.length)
   r.lineup = [...agentShuffle([...deep, ...flat]), agentParkour]
   r.warm = null

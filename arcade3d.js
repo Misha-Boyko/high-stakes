@@ -509,7 +509,7 @@ function arcadeStick(pen, run, clock) {
     const x = game.stick === 'left' ? 74 : 180
     pen.fillStyle = '#ffffff22'
     circleAt(pen, x, 345, 40)
-    arcadeText(pen, game.stick === 'left' ? 'RUN' : 'FLY', x, 353, 22, '#fff')
+    arcadeText(pen, game.thumb ?? 'RUN', x, 353, 22, '#fff')
   }
   if (!game.right) return
   pen.fillStyle = input.taps ? '#ffffff70' : '#ffffff22'
