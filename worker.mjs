@@ -366,7 +366,7 @@ function rulesFor(r, input = {}) {
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
     crewList: allowedPicks(v.crewList),
-    crewPick: (r.practice ? miniOrder : allowedPicks(v.crewList)).includes(
+    crewPick: (r.practice ? partyPicks : allowedPicks(v.crewList)).includes(
       v.crewPick,
     )
       ? v.crewPick
@@ -1164,7 +1164,7 @@ export default {
         r.practice = true
         r.p = practiceSeats(r.p[0], x.g === 7 ? 6 : 7)
         if (x.g === 7 && x.tour === true)
-          r.tour = tourFor(x.settings?.crewMix, x.flat).length
+          r.tour = (x.flat ? phoneGames : partyPicks).length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
         if (x.g === 7 && x.quick === true && r.rules.crewPick === r.k)
           crewStart(r)

@@ -13,7 +13,7 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Minigames | 4–7 | Play four short team games by default. Everyone plays every round. |
+| Minigames | 4–7 | Play five short team games by default. Everyone plays every round. |
 
 ## Round results
 
@@ -45,28 +45,15 @@ Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.
 
 Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 through 53. Anyone outside the range gets a sip prompt. If every submitted guess misses, the clue giver also gets one. The host can choose **Reveal guesses early** once a guess is in and the host has finished their part.
 
-[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 4** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
+[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 5** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
 
 - [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Drag the arrow farther out for a stronger hit or back toward your bumper for a softer one. You can lift and adjust it until everyone launches together at zero. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
 - [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts, stay down under red beams and drag to pull. Tripping tugs the whole chain back.
 - [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
 - [Night Guard](http://127.0.0.1:5173/?play=solo&game=minigames&race=guard) rewards moving on green and lifting on yellow. Getting caught pulls the entire team back.
-- [Volley Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=volley) puts your team on one goal. Slide to block, angle returns with the edge of your paddle, and watch for the second ball.
-- [Paint Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=paint) rewards covering different parts of the floor and painting over your opponents. Pick up the roller for a wider trail.
+- [Bar Brawl](http://127.0.0.1:5173/?play=solo&game=minigames&race=brawl) pits the two teams against each other on one rooftop. Move with your left thumb and tap the right side to punch the nearest opponent in the green ring. Three hits from any combination of teammates score a knockout. Knocked-out players respawn after a short delay. The smaller side in an uneven match recovers faster between punches. The most knockouts in 24 seconds wins.
 
-The first four are selected by default. The host can choose any of the 14 games across **Party** and **3D games**, then choose an opener or shuffle the lineup. Each selected game plays once. Four to seven people can join a live match. Optional sip prompts go to the losing crew in multiplayer only.
-
-[Try the five new 3D games solo](http://127.0.0.1:5173/?play=solo&game=minigames&race=truck) and tap **Play all 5**.
-
-- **Getaway** puts everyone at the wheel of the same truck. Steer together and duck under hazards.
-- **Mech Fight** rewards synchronizing punches and dodges with your teammates.
-- **Grapple Swing** rewards letting go on green. The bag travels with your slowest teammate.
-- **Balance Beam** makes every player's weight count. Move to the higher side to level the beam.
-- [Bar Brawl](http://127.0.0.1:5173/?play=solo&game=minigames&race=brawl) puts a white pointer over you. Move with your left thumb and tap the right side to punch the opponent in the green ring. Each teammate must land one hit on the big guys. Rescue the teammate marked in pink, then dodge the bouncer’s slam and keep punching.
-
-For all eight 3D games, select **Rooftop Run**, **Wingsuit** or **Shootout** in solo mode and tap **Play all 8**. If a phone cannot render WebGL 2, the room keeps completed results and plays the remaining 2D games. If a 3D-only lineup cannot start, the room switches to a selection of 2D games.
-
-[Development picker](http://127.0.0.1:5173/?play=solo&game=minigames&lab=1) includes the older experiments from [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15) for solo testing. These cannot appear in a live room. This test tour includes all 23 games, or 15 with no WebGL 2.
+All five games are selected by default. The host can choose a subset, choose an opener or shuffle the lineup. Four to seven people can play a live match. Optional sip prompts go to the losing team in multiplayer only. Bar Brawl requires WebGL 2. On unsupported devices the solo tour offers the other four games, and a live room uses the same 2D lineup for everyone.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 

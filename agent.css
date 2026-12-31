@@ -397,38 +397,9 @@
     display: none;
   }
 }
-/* Keep the core set on the first page and the 3D additions a tap away. */
-.crewTabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  background: var(--ink);
-  padding: 4px;
-  border-radius: 15px;
-}
-.crewTabs button {
-  background: transparent;
-  color: var(--soft);
-  font-weight: bold;
-  min-height: 42px;
-  padding: 5px;
-  border-radius: 12px;
-}
-.crewTabs button[aria-pressed='true'] {
-  color: var(--paper);
-  background: #40394f;
-}
-.crewTabs b:not(:empty) {
-  display: inline-block;
-  color: var(--ink);
-  background: var(--signal);
-  font-size: 14px;
-  min-width: 21px;
-  border-radius: 30px;
-  margin-inline-start: 3px;
-}
-.miniChoices[hidden] {
-  display: none;
+.miniChoices label:last-child {
+  grid-column: 1 / -1;
+  justify-content: center;
 }
 @media (max-height: 695px) {
   .miniChoices label {

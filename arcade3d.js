@@ -400,15 +400,22 @@ function stickFor(run) {
   return stick ? { mx: stick.x, mz: stick.y } : { mx: 0, mz: 0 }
 }
 
-// Draw a 3D game. Phones follow their own player. A TV gets one view per crew.
+// A shared arena gets one view on every screen, including the TV.
 function arcadeDraw3(pen, run, clock, looks) {
   const { game } = run
   start3()
   const me = run.players[run.focus]
   const live = run.players.some((p) => p.ghost)
-  const frames = me
-    ? [{ team: me.team, x: 0, y: 0, w: arcadeW, h: arcadeH }]
-    : [0, 1].map((team) => ({ team, x: 0, y: team * 211, w: arcadeW, h: 209 }))
+  const frames =
+    me || game.sharedArena
+      ? [{ team: me?.team ?? 0, x: 0, y: 0, w: arcadeW, h: arcadeH }]
+      : [0, 1].map((team) => ({
+          team,
+          x: 0,
+          y: team * 211,
+          w: arcadeW,
+          h: 209,
+        }))
   for (const p of run.players) {
     // A shot shows as a new hit, or as the count of shots on this phone.
     const fired = (p.shots ?? 0) + (p.ghost ? p.mask : 0)
@@ -419,7 +426,9 @@ function arcadeDraw3(pen, run, clock, looks) {
   for (const frame of frames) {
     const t = clamp(me || !live ? clock : run.s, 0, run.secs)
     const c = run.crews[frame.team]
-    const crew = run.players.filter((p) => p.team === frame.team)
+    const crew = game.sharedArena
+      ? run.crews.flatMap((side) => side.members.map(({ p }) => p))
+      : run.players.filter((p) => p.team === frame.team)
     // A TV follows whoever is in front.
     const lead = me ?? crew.reduce((a, b) => (b.z > a.z ? b : a), crew[0])
     const [eye, look] = (!me && game.far?.()) || game.view(lead, run, t)
@@ -437,17 +446,6 @@ function arcadeDraw3(pen, run, clock, looks) {
     game.scene(run, frame.team, t, eye)
     const names = []
     for (const p of crew) {
-      // Only Rooftop and Wingsuit use these coordinates for runner overlap.
-      // Mech and Getaway store control positions here, not seat positions.
-      if (
-        me &&
-        p !== me &&
-        (run.k === 12 || run.k === 14) &&
-        Math.abs(p.x - me.x) < 0.85 &&
-        Math.abs(p.y - me.y) < 1.6 &&
-        (run.k === 14 || (p.z <= me.z + 1 && p.z > me.z - 3))
-      )
-        continue
       const at = game.body(run, p, looks[p.seat], p.x, p.y, p.z, t)
       if (!at) continue
       names.push([p, camera.spot(at)])
@@ -517,19 +515,28 @@ function arcadeDraw3(pen, run, clock, looks) {
       c.shownAt = c.noteAt
       if (run.sounds) tone(c.clean ? 1175 : 98, c.clean ? 0.16 : 0.3, 0.035)
     }
-    const label = (side) => crews3[side] + ' ' + arcadeCrew(run, side) + '%'
-    if (me) {
-      arcadeText(pen, label(me.team), 52, 26, 20, crewColors[me.team])
-      arcadeText(pen, label(1 - me.team), 180, 24, 14, crewColors[1 - me.team])
-    } else
-      arcadeText(
-        pen,
-        label(frame.team),
-        52,
-        frame.y + 24,
-        19,
-        crewColors[frame.team],
-      )
+    if (!game.sharedArena) {
+      const label = (side) => crews3[side] + ' ' + arcadeCrew(run, side) + '%'
+      if (me) {
+        arcadeText(pen, label(me.team), 52, 26, 20, crewColors[me.team])
+        arcadeText(
+          pen,
+          label(1 - me.team),
+          180,
+          24,
+          14,
+          crewColors[1 - me.team],
+        )
+      } else
+        arcadeText(
+          pen,
+          label(frame.team),
+          52,
+          frame.y + 24,
+          19,
+          crewColors[frame.team],
+        )
+    }
     if (me && run.done == null) arcadeStick(pen, run, clock)
     pen.restore()
   }

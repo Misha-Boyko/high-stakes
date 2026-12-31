@@ -1,11 +1,8 @@
-// Keep the original room IDs. Arcade simulation indices start at zero.
-const arcadeSeconds = [
-  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18, 28, 20, 24, 40, 24, 20, 22,
-  22, 24, 24, 25,
-]
+// Simulation indices correspond to the stable room IDs minus seven.
+const arcadeSeconds = { 5: 18, 8: 20, 9: 18, 15: 40, 20: 24 }
 const agentLead = 3
 const crewGrace = 4
-const crewGames = miniOrder
+const crewGames = partyPicks
 function shuffledCrew(values) {
   for (let i = values.length - 1; i > 0; i--) {
     const j = rand(i + 1)
@@ -33,7 +30,7 @@ function setupAgent(r) {
   r.flatOnly = false
   r.sippers = []
   if (r.practice && r.tour) {
-    const list = botTours.find((games) => games.length === r.tour) ?? miniOrder
+    const list = r.tour === phoneGames.length ? phoneGames : partyPicks
     r.lineup = [...list]
   } else if (r.practice) {
     r.lineup = [
@@ -78,10 +75,7 @@ function crewFallback(r) {
   }
   r.lineup = [...played, ...pending]
   r.crewRounds = r.lineup.length
-  // A shortened run can share its length with a 3D tour. On replay,
-  // choose a compatible tour regardless of how many games were completed.
-  if (r.tour)
-    r.tour = r.tour === miniOrder.length ? flatGames.length : phoneGames.length
+  if (r.tour) r.tour = phoneGames.length
   if (r.job >= r.crewRounds) return crewEnd(r)
   r.recentRaces = [...r.lineup]
   crewBrief(r)

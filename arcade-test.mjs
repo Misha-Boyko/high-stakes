@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 // One game: node arcade-test.mjs 15
 const only = process.argv[2] && Number(process.argv[2])
 const source = readFileSync('build.mjs', 'utf8')
-  .match(/'(?:arcade(?:3d)?|games3d\/\w+|bumper|volley|turf)\.js'/g)
+  .match(/'(?:arcade(?:3d)?|games3d\/\w+|bumper)\.js'/g)
   .map((s) => s.slice(1, -1))
   .map((name) => readFileSync(name, 'utf8'))
   .join('\n')
@@ -15,18 +15,23 @@ const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
 const kit = new Function(
   quiet +
     source +
-    '\nreturn { arcade, arcadeRun, arcadeStep, arcadeCrew, arcadeOutcome, arcadeReceive, brawlLive }',
+    '\nreturn { arcade, arcadeRun, arcadeStep, arcadeCrew, arcadeOutcome, arcadeReceive, brawlTarget }',
 )()
 const { arcade, arcadeRun, arcadeStep, arcadeCrew } = kit
 const server = readFileSync('agent.mjs', 'utf8')
-const seconds = JSON.parse(
-  server
-    .match(/arcadeSeconds = (\[[\s\S]*?\])/)[1]
-    .replace(/\/\/.*/g, '')
-    .replace(/,\s*\]/, ']'),
+const seconds = Object.fromEntries(
+  [
+    ...server
+      .match(/arcadeSeconds = (\{[^}]*\})/)[1]
+      .matchAll(/(\d+):\s*(\d+)/g),
+  ].map(([, k, n]) => [k, +n]),
 )
-assert.equal(arcade.length, 23)
-assert.equal(seconds.length, arcade.length, 'every game needs a length')
+assert.deepEqual(Object.keys(arcade), ['5', '8', '9', '15', '20'])
+assert.deepEqual(
+  Object.keys(seconds),
+  Object.keys(arcade),
+  'every game needs a length',
+)
 const team = [0, 1, 0, 1, 0, 1]
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length
 const seeds = Array.from({ length: 12 }, (_, i) => 1000 + i * 77777)
@@ -35,68 +40,20 @@ function finish(options) {
   for (let t = 0; !run.over; t += 1 / 30) arcadeStep(run, t)
   return run
 }
-// Touching an edge should select the entire tile, including the top row.
-const plateGame = {
-  k: 3,
-  seed: seeds[0],
-  secs: seconds[3],
-  team,
-  skills: Array(6).fill(1),
-}
-const plates = arcadeRun({ ...plateGame, me: 0 })
-Object.assign(plates.input, { x: 60, y: 51 })
-arcadeStep(plates, 1)
-assert(Math.hypot(plates.players[0].x - 40, plates.players[0].y - 66) < 1)
-const empty = arcadeRun({ ...plateGame, away: [0, 2, 4] })
+const testCrew = { seed: seeds[0], team, skills: Array(6).fill(1) }
+const empty = arcadeRun({
+  ...testCrew,
+  k: 5,
+  secs: seconds[5],
+  away: [0, 2, 4],
+})
 arcadeStep(empty, 4)
 assert.equal(arcadeCrew(empty, 0), 0)
-// A held rhythm needs a rest between taps. Blindly playing every
-// visible lane should also lose to playing the correct lane.
-for (const k of [0, 4, 11]) {
-  const run = arcadeRun({ ...plateGame, k, secs: seconds[k], me: 0 })
-  let next = 0
-  for (let i = 0; !run.over; i++) {
-    const t = i / 60
-    if (k === 11) {
-      if (run.world.list[next]?.at <= t) {
-        run.input.taps++
-        next++
-      }
-    } else if (i % 12 === 0) run.input.taps++
-    arcadeStep(run, t)
-  }
-  assert(
-    kit.arcadeOutcome(run, run.players[0]).score < 90,
-    run.game.name + ' should reward timing',
-  )
-}
-// Two careful teammates should not carry a player who never lets go
-// of the gate or tries to drill ten times a second.
-for (const k of [2, 7]) {
-  const run = arcadeRun({ ...plateGame, k, secs: seconds[k], me: 2 })
-  const p = run.players[2]
-  for (let i = 0; !run.over; i++) {
-    if (k === 2) run.input.down = true
-    else if (i % 6 === 0) run.input.taps++
-    arcadeStep(run, i / 60)
-  }
-  assert(arcadeCrew(run, 0) < 90, run.game.name + ' should reward pacing')
-  assert(kit.arcadeOutcome(run, p).score < 50)
-}
-const gate = arcadeRun({ ...plateGame, k: 2, secs: seconds[2], me: 0 })
-gate.input.down = true
-arcadeStep(gate, 6)
-assert(gate.players[0].slipped)
-gate.input.down = false
-arcadeStep(gate, 6.1)
-gate.input.down = true
-arcadeStep(gate, 6.2)
-assert.equal(gate.players[0].state, 3)
 // Replaying a different gesture on seat zero should change a real teammate's
 // movement without moving someone on the opposing crew.
 function drive(k, input, t) {
   const run = arcadeRun({
-    ...plateGame,
+    ...testCrew,
     k,
     secs: seconds[k],
     team: [0, 1, 0, 1],
@@ -120,28 +77,6 @@ const jump = drive(9, {}, 1.52)
 jump.input.taps++
 arcadeStep(jump, 2.21)
 assert(jump.players[2].x - drive(9, {}, 2.21).players[2].x > 15)
-assert(
-  Math.abs(
-    drive(10, { taps: 1 }, 1.45).players[2].y -
-      drive(10, {}, 1.45).players[2].y,
-  ) > 5,
-)
-assert(
-  drive(14, { stick: { x: 1, y: 0 } }, 1).players[2].x -
-    drive(14, { stick: { x: -1, y: 0 } }, 1).players[2].x >
-    1,
-)
-// Tagging the same rival gives a team bonus, puts the victim in cover
-// and cannot be scored again by replaying a trail sample.
-const duel = drive(13, {}, 0)
-duel.s = 0.5
-for (const m of duel.crews[0].members) Object.assign(m.at, { n: 1, mask: 2 })
-duel.game.resolve(duel)
-duel.game.resolve(duel)
-assert.equal(duel.crews[0].sum, 1.5)
-assert.equal(duel.players[0].assists, 1)
-assert(duel.players[1].coverUntil > duel.s)
-assert.equal(duel.players[3].coverUntil, undefined)
 // A short drag and a long drag in the same direction give different
 // impulses. Replay the actual locked vectors through the shared trail.
 function launch(distance) {
@@ -234,40 +169,65 @@ const center = drive(15, { taps: 1, x: 180, y: 213 }, 7.95)
 assert(!center.players[0].car.out)
 arcadeStep(center, 8.15)
 assert(!center.players[0].ready && center.players[0].z === 0)
-// Bar Brawl shows one coordinated move at a time. Even a slow team
-// should never be asked to hit two big targets or rescue a mate at once.
-for (const count of [2, 3, 4]) {
-  const brawl = arcadeRun({
-    k: 20,
-    seed: 721,
-    secs: seconds[20],
-    team: Array.from({ length: count * 2 }, (_, i) => i % 2),
-  })
-  const c = brawl.crews[0]
-  const big = c.goons.filter((g) => g.kind === 'big')
-  assert.equal(brawl.game.demoSeconds, brawl.secs)
-  for (let frame = 0; frame < brawl.secs * 30; frame++) {
-    const t = frame / 30
-    const targets = kit
-      .brawlLive(c.members[0].p, brawl, t)
-      .filter(({ g }) => g.kind !== 'small')
-    const rescue = brawl.world.grabs.some(
-      ({ at }) => t > at - 0.55 && t < at + 2,
-    )
-    assert(targets.length + Number(rescue) <= 1, 'Two team cues at ' + t)
+// One shared fight. Target only a nearby rival, allow team finishes, and
+// never award another point for replaying the same swing.
+const bout = (sides = team) =>
+  arcadeRun({ k: 20, secs: seconds[20], seed: 721, team: sides, me: 0 })
+{
+  const fight = bout()
+  const [a, b] = fight.crews
+  const hero = a.members[0].p,
+    foe = b.members[0].p
+  assert.equal(kit.brawlTarget(hero, fight), null)
+  a.members[1].p.x = hero.x + 0.5
+  a.members[1].p.z = hero.z
+  assert.equal(kit.brawlTarget(hero, fight), null)
+  foe.x = hero.x + 1.7
+  assert.equal(kit.brawlTarget(hero, fight), foe)
+  fight.input.taps = 1
+  arcadeStep(fight, 0.76)
+  assert.equal(foe.hp, 2)
+  assert.equal(hero.did, 1)
+  assert.equal(a.sum, 0)
+  const swing = (m, q) => {
+    m.at.n++
+    m.at.mask = q.seat + 1
+    fight.game.resolve(fight)
   }
-  const g = big[0]
-  brawl.s = g.at + 1
-  for (const [i, m] of c.members.entries()) {
-    m.at.mask = 1 << g.i
-    brawl.game.crew(c, brawl)
-    assert.equal(c.sum, i === count - 1 ? g.worth : 0)
-  }
-  brawl.game.crew(c, brawl)
-  assert.equal(c.sum, g.worth)
+  swing(a.members[0], a.members[1].p)
+  assert.equal(a.members[1].p.hp, 3)
+  swing(a.members[1], foe)
+  assert.equal(foe.hp, 1)
+  swing(a.members[2], foe)
+  assert.equal(a.sum, 1)
+  fight.game.resolve(fight)
+  assert.equal(a.sum, 1)
+  assert.equal(foe.hp, 0)
+  assert.equal(kit.brawlTarget(hero, fight), null)
+  fight.s = foe.backAt
+  swing(a.members[0], foe)
+  assert.equal(foe.hp, 3)
+  fight.s = foe.safeUntil + 0.1
+  swing(a.members[0], foe)
+  assert.equal(foe.hp, 2)
+}
+// A trade on the same tick should not depend on which crew resolves first.
+{
+  const fight = bout()
+  const [a, b] = fight.crews.map((c) => c.members[0])
+  a.p.hp = b.p.hp = 1
+  a.at.n = b.at.n = 1
+  a.at.mask = b.p.seat + 1
+  b.at.mask = a.p.seat + 1
+  fight.game.resolve(fight)
+  assert.deepEqual(
+    fight.crews.map((c) => c.sum),
+    [1, 1],
+  )
 }
 const table = []
-for (const [k, game] of arcade.entries()) {
+for (const k of Object.keys(arcade).map(Number)) {
+  const game = arcade[k]
   if (only != null && k !== only) continue
   const secs = seconds[k]
   const runs = (skills, extra) =>
@@ -356,14 +316,16 @@ for (const [k, game] of arcade.entries()) {
 console.table(table)
 for (const row of table) {
   const { game } = row
-  if (['Bumper Knockout', 'Paint Panic', 'Volley Panic'].includes(game)) {
+  if (['Bumper Knockout', 'Bar Brawl'].includes(game)) {
     // These games compete over one board. Both teams cannot ace a match.
     assert.equal(row.gap, 0, game + ' phones must agree')
-    if (game === 'Paint Panic')
-      assert(row.good > 25 && row.good < 75 && row.idle < 10)
+    if (game === 'Bar Brawl') {
+      assert.equal(row.idle, 0)
+      assert(row.good > 0 && row.two > 0 && row.four > 0)
+      assert(row.own > row.missOwn)
+    }
     if (game === 'Bumper Knockout')
       assert(row.good <= 3 && row.two <= 2 && row.four <= 4)
-    if (game === 'Volley Panic') assert(row.own > 0 && row.own > row.missOwn)
     continue
   }
   assert(row.good >= 75, `${game}: a perfect crew must do well`)

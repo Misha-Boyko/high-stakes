@@ -86,7 +86,7 @@ function bashAim(p, input, round) {
   p.z = round + 1
 }
 function drawBashArrow(pen, p, round) {
-  const { armed, angle, length } = bashArrow(p, round)
+  const { angle, length } = bashArrow(p, round)
   const size = p.me ? length : 33 + 17 * bashPower(p)
   const head = p.me ? 15 : 11
   pen.save()
@@ -105,18 +105,11 @@ function drawBashArrow(pen, p, round) {
   pen.lineWidth = 5
   pen.strokeStyle = '#241238'
   pen.stroke()
-  if (armed) {
-    pen.fillStyle = p.me ? '#dcff54' : crewColors[p.team]
-    pen.fill()
-  } else {
-    // An outline invites the first drag without arming a shot.
-    pen.lineWidth = 2
-    pen.strokeStyle = '#dcff54'
-    pen.stroke()
-  }
+  pen.fillStyle = p.me ? '#dcff54' : crewColors[p.team]
+  pen.fill()
   pen.restore()
 }
-arcade.push({
+arcade[15] = {
   name: 'Bumper Knockout',
   how: 'Drag the arrow to aim. Stretch it to hit harder. Last team on the ring wins!',
   button: 'Longer arrow = stronger shot',
@@ -524,4 +517,4 @@ arcade.push({
       235,
     )
   },
-})
+}
