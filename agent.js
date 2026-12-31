@@ -375,7 +375,7 @@ function agentKeys(e, input, down) {
 }
 document.addEventListener('keyup', (e) => {
   if (agentRun?.game.three) agentKeys(e, agentRun.input, false)
-  if (e.key === ' ') agentRelease({})
+  else if (e.key === ' ') agentRelease({})
 })
 
 // Runs with the room tick. Never remounts anything under a finger.

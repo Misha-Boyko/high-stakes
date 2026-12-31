@@ -461,6 +461,21 @@ async function perform(p, tapping = false) {
     'The result arrived',
   )
 }
+// On a keyboard, letting go of jump must not stop the run.
+{
+  const { w } = solo
+  w.eval('realNow = gameNow; gameNow = () => agentRun.startAt + 1000')
+  const press = (type, key) =>
+    w.document.dispatchEvent(new w.KeyboardEvent(type, { key, bubbles: true }))
+  press('keydown', 'w')
+  press('keydown', ' ')
+  press('keyup', ' ')
+  assert.equal(w.eval('agentRun.input.stick?.y'), 1, 'Still running')
+  assert.equal(w.eval('agentRun.input.taps'), 1)
+  press('keyup', 'w')
+  assert.equal(w.eval('agentRun.input.stick'), null)
+  w.eval('agentRun.input.taps = 0; gameNow = realNow')
+}
 await perform(solo, true)
 assert.equal(settings().phase, 'role')
 assert(!/Mole|Loyal/.test(solo.$('#app').textContent), 'The role starts hidden')
