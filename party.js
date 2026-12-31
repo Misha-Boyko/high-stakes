@@ -229,6 +229,8 @@ function editRules(g, task = 'save') {
       ) +
       `<label class="bar rule">Voting time<select id="voteSeconds">${[15, 30, 60, 0].map((n) => `<option value="${n}" ${n === (options.voteSeconds ?? 30) ? 'selected' : ''}>${n ? n + ' sec' : 'No time limit'}</option>`).join('')}</select></label>` +
       spiceRow(options.spice)
+  } else if (g === 8) {
+    content = lipsRules(options)
   } else if (g === 7) {
     content = agentRules(options)
   } else if (g === 4) {

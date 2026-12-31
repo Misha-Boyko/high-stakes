@@ -3,7 +3,7 @@ const $ = (s) => document.querySelector(s),
   modal = $('#modal'),
   messenger = $('#messenger')
 // IDs are also stored in rooms. Keep the gaps for retired games.
-const availableGames = [3, 0, 1, 4, 5, 7]
+const availableGames = [3, 0, 1, 4, 5, 7, 8]
 const names = [
     'Imposter',
     'Majority Loses',
@@ -13,6 +13,7 @@ const names = [
     'Wavelength',
     null,
     'Minigames',
+    'Loose Lips',
   ],
   colors = [
     '#bea3ff',
@@ -23,6 +24,7 @@ const names = [
     '#ff9cc7',
     '#c6ed76',
     '#ffc698',
+    '#ff9aac',
   ],
   ink = '#100f1a',
   cream = '#fff1cf'
@@ -35,6 +37,7 @@ const modes = [
   'Guess the spot',
   null,
   'Team battles',
+  'Race to five words',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -153,7 +156,10 @@ function syncPrompt() {
   if (messenger.open || modal.open) return
   const { sips, shots, forSeat, forSide } = r.roundDrinks ?? { sips: r.jobSips }
   if (!sips && !shots) return dismissPrompt()
-  const id = [r.session, r.round, r.step, r.me].join('.')
+  // Gifts can change a player's round total after the first result appears.
+  const gifting = r.g === 7 && r.phase === 'results'
+  const event = r.g === 8 ? r.board : gifting ? r.step + '-' + sips : r.step
+  const id = [r.session, r.round, event, r.me].join('.')
   if (sessionStorage.lastPrompt === id) return
   dismissPrompt()
   sessionStorage.lastPrompt = id
@@ -163,7 +169,7 @@ function syncPrompt() {
     (shots ? '1 shot' : sips + ' sip' + (sips === 1 ? '' : 's'))
   $('#roundPrompt').innerHTML =
     (shots ? shotReaction() : icon('M4 5h16l-2 16H6L4 5Zm1 6h14M13 11l2-9h5')) +
-    `<div><b>${esc(text)}</b><small>Optional</small></div>`
+    `<div><b>${esc(text)}</b><small>${gifting ? 'Round total · Optional' : 'Optional'}</small></div>`
   promptTimer = setTimeout(dismissPrompt, 2800)
 }
 for (const dialog of [messenger, modal])
@@ -236,11 +242,13 @@ function header() {
   if (r.waiting)
     return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
-    r.g === 7
-      ? 'Round ' + (r.job + 1) + '/' + r.crewRounds
-      : 'Round ' +
-        r.round +
-        ([1, 4].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
+    r.g === 8
+      ? 'Board ' + r.board
+      : r.g === 7
+        ? 'Round ' + (r.job + 1) + '/' + r.crewRounds
+        : 'Round ' +
+          r.round +
+          ([1, 4].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
   const logButton =
     r.g < 0
       ? ''
@@ -258,7 +266,7 @@ function header() {
       : r.g === 7 && r.phase === 'play'
         ? `<small>${roundLabel}</small>`
         : `<small>${room} · ${roundLabel}</small>`
-  const chat = !display && r.g > 0 && (![4, 7].includes(r.g) || r.end)
+  const chat = !display && r.g > 0 && (![4, 7, 8].includes(r.g) || r.end)
   return `<header><div class="gameTools">${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}${logButton}</div>
     <div class="title"><h2>${label}</h2>${subtitle}</div>
     ${chat ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
@@ -396,6 +404,7 @@ function myAction(state) {
       ? 'vote'
       : ''
   if (state.g === 7) return agentAction(state)
+  if (state.g === 8) return lipsAction(state)
   if (state.g === 4)
     return state.answered == null && gameNow() < state.voteDeadline
       ? 'answer'
@@ -431,6 +440,7 @@ function updateTurn(old) {
     clue: 'Give a clue out loud, then lock it in',
     guess: 'Guess the secret spot',
     ...agentPrompts,
+    ...lipsPrompts,
   }[action]
   $('#turnAnnounce').textContent = message
 }
@@ -460,7 +470,7 @@ function render() {
     ? waitingRoom()
     : r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, null, roulette, brain, wavelength, null, agent][r.g]()}${r.end ? finish() : ''}</section>`
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, null, roulette, brain, wavelength, null, agent, lips][r.g]()}${r.end ? finish() : ''}</section>`
   const log = $('#sideLog')
   const scroll =
     log?.dataset.session === r.session ? $('#sideFeed')?.scrollTop : 0
@@ -632,9 +642,14 @@ const tips = [
   ],
   null,
   [
-    'Choose games for two teams of friends. Each selected game plays once.',
-    'Check the demo, then tap Ready. The team with the higher result wins one flag. Ties give no flags.',
-    'Most flags wins the match. The losing team gets an optional sip prompt after each round if enabled.',
+    'Pick a game, build a playlist or choose Mix six. Watch the demo, then tap Ready.',
+    'The new games score each team by its average. The final round counts double. Playlists with a classic game use one flag per win instead.',
+    'Sip prompts are optional. With collectibles on, grab mugs during a game to give out sips afterwards.',
+  ],
+  [
+    'Find your five words first. Two or three players race the house. Larger groups split into two teams.',
+    'Only clue givers see the colors. Give one word and a number. The guessers tap a word to vote. A majority locks it immediately, or the leading pick locks after a short countdown.',
+    'You get one bonus guess. A wrong pick ends your turn, and the bomb loses the board. The team with more words wins when time runs out.',
   ],
 ]
 
@@ -664,7 +679,7 @@ function connectionStatus(retrying) {
 }
 
 function send(a, x, code = r?.code) {
-  const protect = !['poll', 'tv', 'chat'].includes(a)
+  const protect = !['poll', 'tv', 'chat', 'lips'].includes(a)
   if (protect && actionLock) return Promise.resolve(false)
   if (protect) actionLock = true
   const nextButton = a === 'next' && r?.g === 1 && $('.finish .primary')
@@ -699,6 +714,7 @@ function send(a, x, code = r?.code) {
 }
 function gameState(s) {
   if (!s) return ''
+  if (s.g === 8 && !s.waiting) return JSON.stringify(lipsState(s))
   // Keep the game mounted when someone's phone goes to sleep.
   let { messages, away, memberIds, waitingNames, ...game } = s
   // A new vote must not replace a choice under someone's finger.
@@ -823,7 +839,7 @@ async function request(payload) {
     )
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
-    if ([4, 7].includes(s.g) && newRound && messenger.open) chatClose()
+    if ([4, 7, 8].includes(s.g) && newRound && messenger.open) chatClose()
     const animatedMove = [
       'show',
       'peek',
@@ -873,6 +889,9 @@ async function request(payload) {
       }
       if (modal.open && $('#passPlay')) updateDealMode()
       updateTurn(old)
+    } else if (s.g === 8 && !s.waiting && s.pausedAt == null) {
+      lipsFill()
+      updateTurn(old)
     }
     if (changed || JSON.stringify(r.messages) !== JSON.stringify(old?.messages))
       digest(changed)
@@ -900,6 +919,7 @@ async function request(payload) {
 }
 function tick() {
   agentTick()
+  lipsTick()
   updateVoteClock()
   if (pending || document.hidden) return
   if (retryCode) {
@@ -916,7 +936,7 @@ function tick() {
     return
   }
   if (
-    [1, 4, 5, 7].includes(r?.g) &&
+    [1, 4, 5, 7, 8].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline
@@ -924,7 +944,7 @@ function tick() {
     send(display ? 'tv' : 'poll')
     return
   }
-  const interval = r?.g === 7 && !r.waiting && !r.end ? 450 : 850
+  const interval = [7, 8].includes(r?.g) && !r.waiting && !r.end ? 450 : 850
   if (r && !r.practice && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }
@@ -969,11 +989,11 @@ const url = new URLSearchParams(location.search),
     'wavelength',
     null,
     'agent',
+    'lips',
   ].indexOf(
-    (soloTest ? url.get('game') : url.get('play'))?.replace(
-      /^(?:crew(-rush)?|minigames)$/,
-      'agent',
-    ),
+    (soloTest ? url.get('game') : url.get('play'))
+      ?.replace(/^loose-?lips$/, 'lips')
+      .replace(/^(?:crew(-rush)?|minigames)$/, 'agent'),
   )
 home()
 if (url.has('tv')) {
@@ -984,7 +1004,8 @@ else if (retiredLink)
   history.replaceState(null, '', soloTest ? '/?play=solo' : '/')
 else if (/^[a-f0-9]{32}$/.test(url.get('pair') || '')) pairEntry()
 else if (url.get('play') === 'friends') entry(false)
-else if (soloTest && target === 7) crewPicker(url.get('race'))
+else if (soloTest && target === 7)
+  crewPicker(url.get('race') || url.get('mini'))
 else if (availableGames.includes(target)) pickGame(target)
 // Preview links show the title even when a game is saved in this tab.
 else if (sessionStorage.room && !previewMascot && !soloTest)

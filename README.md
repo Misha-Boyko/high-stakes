@@ -4,7 +4,7 @@
 
 # High Steaks
 
-Six browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play.
+Seven browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,13 +13,14 @@ Six browser party games for up to seven people. Host a room, share the QR code o
 | Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Minigames | 4–7 | Play five short team games by default. Everyone plays every round. |
+| Minigames | 4–7 | Choose from 25 games, play the five classics, or try a six-game mix. Everyone plays on a team. |
+| Loose Lips | 2–7 | Clue givers guide their crew to five words. Two or three players race the house. Larger groups play each other. |
 
 ## Round results
 
-Optional drink prompts appear briefly at the top of the affected phone after a reveal. The TV only shows public results. A shared phone identifies the player or side. The game keeps no personal score, consumption record or final tally.
+Optional drink prompts appear briefly at the top of the affected phone after a reveal. The TV only shows public results. A shared phone identifies the player or side. There is no persistent score or drink tally across matches.
 
-Roulette keeps the action budget for the current round. Minigames awards one flag per win and none on a tie. Hosts can start another round or return to the lobby from the menu.
+Roulette keeps the action budget for the current round. Minigames playlists with a classic game award one flag per win and none on a tie. A playlist made entirely from Eric’s pack uses team averages and a double-points final round when playing multiple games. Hosts can start another round or return to the lobby from the menu.
 
 ## Managing a room
 
@@ -39,21 +40,32 @@ npm ci
 npm run dev
 ```
 
-Open [the lobby](http://127.0.0.1:5173/) or [try all six games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
+Open [the lobby](http://127.0.0.1:5173/) or [try all seven games solo](http://127.0.0.1:5173/?play=solo). To simulate two players, open a room in one browser profile and join from a different profile. Tabs in the same profile share a player identity.
 
 [Try Wavelength solo](http://127.0.0.1:5173/?play=solo&game=wavelength). This High Steaks variant includes 100 original scales in `wavelength.json`. In solo play you get a written clue. In a room, the clue giver rotates each round and says an example that fits their target without naming the number. They tap **Lock in clue** when they are ready. The other players then have 30 seconds to drag the slider and lock in one guess. The target and guesses appear when everyone is in or time runs out.
 
 Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 through 53. Anyone outside the range gets a sip prompt. If every submitted guess misses, the clue giver also gets one. The host can choose **Reveal guesses early** once a guess is in and the host has finished their part.
 
-[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 5** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
+[Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). The picker groups games by type. Choose a classic and tap **Classic 5** for a match with two bot teammates against three opponents. Choose a game from Eric’s pack to try **Mix six**. **Play now** starts just the selected game.
 
 - [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Drag the arrow farther out for a stronger hit or back toward your bumper for a softer one. You can lift and adjust it until everyone launches together at zero. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
 - [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts and wider crates, stay down under red beams and drag to pull. Each 18-second race has 20 obstacles. The final six come in a fast burst. Tripping tugs the whole chain back.
 - [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
 - [Night Guard](http://127.0.0.1:5173/?play=solo&game=minigames&race=guard) rewards moving on green and lifting on yellow. Getting caught pulls the entire team back.
-- [Bar Brawl](http://127.0.0.1:5173/?play=solo&game=minigames&race=brawl) pits the two teams against each other on one rooftop. Steer with your left thumb. Tap Punch to jab the closest rival in the green ring, or hold until the button says Release and lift for a heavier hit. On a keyboard, move with WASD or the arrow keys and punch with Space. Knock rivals off the roof to eliminate them for the round. The last team standing wins. At 24 seconds, the team with more survivors wins and equal counts draw. In uneven matches, the smaller team gets slightly stronger knockback and faster recovery. The smaller side in an uneven match recovers faster between punches. The most knockouts in 24 seconds wins.
+- [Bar Brawl](http://127.0.0.1:5173/?play=solo&game=minigames&race=brawl) pits the two teams against each other on one rooftop. Steer with your left thumb. Tap Punch to jab the closest rival in the green ring, or hold until the button says Release and lift for a heavier hit. On a keyboard, move with WASD or the arrow keys and punch with Space. Knock rivals off the roof to eliminate them for the round. The last team standing wins. At 24 seconds, the team with more survivors wins and equal counts draw. In uneven matches, the smaller team gets slightly stronger knockback and faster recovery.
 
-All five games are selected by default. The host can choose a subset, choose an opener or shuffle the lineup. Four to seven people can play a live match. Optional sip prompts go to the losing team in multiplayer only. Bar Brawl requires WebGL 2. On unsupported devices the solo tour offers the other four games, and a live room uses the same 2D lineup for everyone.
+The host can stick with **Classic five**, choose individual games in order, shuffle a selection or use **Mix six**. The mix opens with Hot Potato, includes a cutting game, two duels and a wild card, and finishes with Rooftop Run. The game switches everyone to a compatible 2D selection if a player cannot use WebGL 2.
+
+### Eric’s pack
+
+- **Duels** include [Dodgeball](http://127.0.0.1:5173/?play=solo&game=minigames&race=dodgeball), Belly Bump, Word War and [Beer Pong](http://127.0.0.1:5173/?play=solo&game=minigames&race=beerpong).
+- **Word games** include Hot Potato, Kicked Out and Keep It Up. Play on the phone keyboard in the arena or use a physical keyboard.
+- **Precision** includes Copy Cat, Split the Steak, Split the Pitcher, Shape Up, Plug the Hole, Pizza Night and Just the Tip.
+- **Team action** includes Rooftop Run, Shootout, Wingsuit, Mech Fight, Bouncer Blitz and Grapple Swing. Bouncer Blitz is Eric’s crowd fight. The rooftop ring-out game is still called Bar Brawl.
+
+The host can switch off the optional sip prompts and collectible mugs. Live matches with collectibles let players give sips on the results screen. Solo practice uses bots and turns off those prompts.
+
+[Try Loose Lips solo](http://127.0.0.1:5173/?play=solo&game=lips). One player per crew can see the colors on the board and gives a one-word clue and a number. The others vote for matching words. A majority locks a choice immediately. A wrong guess ends the turn, and the bomb loses the board. The public display keeps the secret colors hidden.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 
@@ -83,3 +95,5 @@ The tests exercise game rules, multiplayer sessions, private messages, voting de
 - Edit `words.json` for Imposter categories and words.
 
 The game uses [Barlow Condensed](barlow-license), [DM Sans](dm-license) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
+
+Eric’s minigames and Loose Lips are adapted from [ericx1e’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/16). The word games use the bundled [word list](lexicon) and its [license](lexicon-license).

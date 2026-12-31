@@ -169,7 +169,8 @@ console.log(
 for (const use of w.document.querySelectorAll('.mark use')) {
   assert($(use.getAttribute('xlink:href')))
 }
-assert.equal(w.document.querySelectorAll('.tile svg').length, 6)
+assert.equal(w.document.querySelectorAll('.tile svg').length, 7)
+assert.equal($('.tile-8 strong').textContent, 'Loose Lips')
 assert.equal($('.tile-2, .tile-6'), null)
 assert.equal($('.tile-7 strong').textContent, 'Minigames')
 assert.equal($('.tile-5 strong').textContent, 'Wavelength')
@@ -828,7 +829,7 @@ async function testPracticeLauncher() {
   }
   try {
     for (const game of [0, 1, 3, 4, 5]) {
-      assert.equal(w.document.querySelectorAll('.home .tile').length, 6)
+      assert.equal(w.document.querySelectorAll('.home .tile').length, 7)
       await tap('.tile-' + game)
       assert(w.eval('r.practice'))
       assert.equal(w.eval('r.g'), game)

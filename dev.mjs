@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { packFiles } from './extras/pack.mjs'
 const db = new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_rooms.sql', 'utf8'))
 const env = {
@@ -48,6 +49,14 @@ createServer(async (req, res) => {
         'wavelength.js',
         'wavelength.css',
         'agent.css',
+        'lips.css',
+        'lips.js',
+        'lips.mjs',
+        'lips-words',
+        'lexicon',
+        'lexicon-license',
+        'extras/pack.mjs',
+        ...packFiles,
         'arcade.js',
         'arcade3d.js',
         'bumper.js',

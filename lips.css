@@ -1,0 +1,424 @@
+.game.mode-8 {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2dvh, 12px);
+  width: 100%;
+  overflow: hidden auto;
+}
+.mode-8 > * {
+  flex: none;
+  margin-block: 0;
+}
+.lipTop {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  align-items: center;
+}
+/* Your own crew comes first and gets the big clue. */
+.lipCrew {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 12px 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: left;
+  box-shadow: inset 4px 0 var(--crew);
+}
+.lipCrew:first-child {
+  grid-column: 1 / -1;
+}
+.lipName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--crew);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.lipMembers {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--soft);
+}
+.lipLeft {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.lipWins {
+  display: inline-flex;
+  gap: 4px;
+}
+.lipWins i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--crew);
+  border-radius: 50%;
+}
+.lipWins .on {
+  background: var(--crew);
+}
+.lipClue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lipClue strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    22px/1.1 Big,
+    sans-serif;
+}
+.lipClue b {
+  padding: 1px 9px;
+  border-radius: 8px;
+  background: var(--crew);
+  color: var(--ink);
+  font:
+    18px/1.2 Big,
+    sans-serif;
+}
+.lipClue small {
+  color: var(--soft);
+}
+.lipCrew:first-child .lipClue {
+  height: 42px;
+}
+.lipCrew:first-child .lipClue strong {
+  font-size: 40px;
+}
+.lipCrew:first-child .lipClue b {
+  font-size: 29px;
+}
+.lipTime {
+  position: absolute;
+  inset: auto 0 0 4px;
+  height: 4px;
+}
+.lipTime i {
+  display: block;
+  height: 100%;
+  background: var(--crew);
+  transform-origin: left;
+}
+.lipCrew.hurry .lipTime i {
+  background: #ff5d5d;
+}
+.lipCrew.bonus {
+  background: color-mix(in srgb, var(--crew) 24%, var(--panel));
+}
+.lipClock {
+  min-width: 52px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.lipClock.hurry {
+  color: #ff7d7d;
+}
+.mode-8 > .lipBoard {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  flex: 0 1 clamp(210px, 47dvh, 520px);
+  min-height: 190px;
+}
+.lipCard {
+  --card: #3a3450;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 2px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--paper);
+  touch-action: manipulation;
+  container-type: inline-size;
+}
+.lipCard:disabled {
+  opacity: 1;
+}
+.lipCard > * {
+  pointer-events: none;
+}
+.lipCard span {
+  white-space: nowrap;
+  font:
+    min(25.5cqw, 40px)/1 Big,
+    sans-serif;
+}
+.lipCard .long {
+  font-size: min(20cqw, 34px);
+}
+/* The clue giver's secret colors, then the same colors once opened. */
+.lipCard.is-0 {
+  --card: #6b5620;
+}
+.lipCard.is-1 {
+  --card: #28567a;
+}
+.lipCard.is-2 {
+  --card: #2b2838;
+}
+.lipCard.is-3 {
+  --card: #0a0910;
+  border-color: #ff5d5d;
+}
+.lipCard.ours {
+  border-color: var(--paper);
+}
+.lipCard.ours::before,
+.lipCard.is-3::before {
+  content: '★';
+  position: absolute;
+  inset: 2px auto auto 5px;
+  font-size: 12px;
+  line-height: 1;
+}
+.lipCard.is-3::before {
+  content: '💣';
+}
+.lipCard.open {
+  color: #100f1a;
+}
+.lipCard.open.is-0 {
+  --card: #ffd068;
+}
+.lipCard.open.is-1 {
+  --card: #8fd3ff;
+}
+.lipCard.open.is-2 {
+  --card: #1b1925;
+  color: #8a849c;
+}
+.lipCard.open.is-3 {
+  --card: #ff5d5d;
+}
+/* A giver only cares about what's left. */
+.lipCard.open span {
+  opacity: 0.72;
+}
+.lipCard em {
+  position: absolute;
+  inset: auto 3px 3px auto;
+  display: flex;
+  gap: 2px;
+}
+.lipCard em i {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--crew);
+  color: var(--ink);
+  font:
+    bold 11px/1 DM,
+    sans-serif;
+}
+/* A lone pick is about to lock. */
+.lipCard.fuse {
+  border-color: #ffd068;
+  animation: lipFuse 0.5s ease-in-out 8 alternate;
+}
+.lipCard.fuse-1 {
+  border-color: #8fd3ff;
+}
+@keyframes lipFuse {
+  to {
+    filter: brightness(1.35);
+  }
+}
+.lipFoot {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.lipSay {
+  margin: 0;
+  color: var(--paper);
+}
+.lipPass.picked {
+  background: var(--accent);
+  color: var(--ink);
+}
+.lipForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  max-width: 620px;
+}
+.lipForm input {
+  text-transform: uppercase;
+  font-size: 18px;
+}
+.lipForm input::placeholder {
+  text-transform: none;
+}
+.lipCount {
+  display: flex;
+  gap: 5px;
+}
+.lipCount button {
+  width: 42px;
+  padding: 0;
+  background: var(--accent);
+  color: var(--ink);
+  font:
+    24px/1 Big,
+    sans-serif;
+}
+.lipScore {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+.lipScore span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--crew);
+}
+.mode-8 > .lipBoard.small {
+  flex: none;
+  min-height: 0;
+  height: clamp(150px, 26dvh, 300px);
+  gap: 5px;
+}
+.lipBoard.small .lipCard.missed {
+  opacity: 0.6;
+}
+.lipBoard.small .lipCard:not(.missed) {
+  border-color: var(--paper);
+}
+
+/* With a phone keyboard up, only the board and the form stay. */
+.lipsTyping header,
+.lipsTyping .dock,
+.lipsTyping .lipCrew + .lipClock ~ .lipCrew,
+.lipsTyping .lipSay {
+  display: none;
+}
+.lipsTyping .game.mode-8 {
+  position: fixed;
+  z-index: 5;
+  top: var(--lips-top);
+  left: 0;
+  height: var(--lips-view);
+  padding: 6px 10px;
+  background: var(--bg);
+  gap: 6px;
+}
+.lipsTyping .mode-8 > .lipBoard {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  gap: 5px;
+}
+.lipsTyping .lipCrew:first-child {
+  grid-column: 1;
+}
+.lipsTyping .lipCrew .lipClue {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  main:has(> .mode-8) {
+    max-width: 1120px;
+  }
+  .lipTop {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .lipTop .lipCrew:first-child {
+    grid-column: auto;
+  }
+  .lipTop .lipCrew .lipClue {
+    height: 42px;
+  }
+  .lipTop .lipCrew .lipClue strong {
+    font-size: 36px;
+  }
+  .lipTop .lipCrew .lipClue b {
+    font-size: 27px;
+  }
+  .lipClock {
+    font-size: 28px;
+    min-width: 78px;
+  }
+  .mode-8 > .lipBoard {
+    flex-basis: min(56dvh, 620px);
+    gap: 10px;
+  }
+  .lipCard:enabled:hover {
+    filter: brightness(1.2);
+  }
+  .lipCard em i {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 510px) and (min-width: 510px) {
+  .lipTop {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .lipTop .lipCrew:first-child {
+    grid-column: auto;
+  }
+  .lipCrew:first-child .lipClue,
+  .lipCrew .lipClue {
+    height: 24px;
+  }
+  .lipCrew:first-child .lipClue strong {
+    font-size: 23px;
+  }
+}
+.tv .mode-8 > .lipBoard:not(.small) {
+  flex-basis: 66dvh;
+}
+.tv .lipCard:not(.small *) span {
+  font-size: min(20cqw, 64px);
+}
+.tv .lipCard .long {
+  font-size: min(16cqw, 52px);
+}
+.tv .lipName {
+  font-size: 24px;
+}
+.tv .lipTop .lipCrew .lipClue {
+  height: 58px;
+}
+.tv .lipTop .lipCrew .lipClue strong {
+  font-size: 54px;
+}
+.tv .lipTop .lipCrew .lipClue b {
+  font-size: 40px;
+}
+.tv .lipClock {
+  font-size: 44px;
+  min-width: 120px;
+}
+
+.mode-8 .lipCrew .lipClue strong.lipLong {
+  font-size: clamp(17px, 4.8vw, 30px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lipCard.fuse {
+    animation: none;
+  }
+}

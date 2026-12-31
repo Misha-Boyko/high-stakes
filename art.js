@@ -210,6 +210,18 @@ function crewRushArt() {
   </g>${glint(132, 32, 1.15)}${glint(182, 57, 0.74, '#ffce63')}`
 }
 
+function lipsArt() {
+  return `<g transform="rotate(-7 100 100)">
+    <path fill="#fff1cf" d="M103 21H168Q184 21 184 36V63Q184 78 168 78H150L132 96L131 78H103Q88 78 88 63V36Q88 21 103 21Z"/>
+    ${circle(115, 50, 5, ink)}${circle(136, 50, 5, ink)}${circle(157, 50, 5, ink)}
+    <path fill="#d8344f" d="M16 131Q44 84 71 93Q84 97 92 106Q101 97 114 93Q141 86 168 131Q141 182 92 183Q43 182 16 131Z"/>
+    <path fill="#3a1226" d="M34 131Q63 113 92 122Q121 113 150 131Q121 157 92 157Q63 157 34 131Z"/>
+    <path fill="#fffaf0" stroke-width="3.5" d="M53 125Q72 117 92 123Q112 117 131 125Q112 137 92 137Q72 137 53 125Z"/>
+    <path d="M42 113Q55 101 69 103M66 170Q80 175 96 174" stroke="#ffb3bd" fill="none" stroke-width="5"/>
+  </g>
+  ${glint(33, 62, 1)}${glint(181, 160, 0.85, '#ffca55')}`
+}
+
 function art(g) {
   const illustration = [
     imposterArt,
@@ -220,6 +232,7 @@ function art(g) {
     radioArt,
     crownArt,
     crewRushArt,
+    lipsArt,
   ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,

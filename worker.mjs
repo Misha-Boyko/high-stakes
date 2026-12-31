@@ -322,6 +322,7 @@ function lobbyState(r, imposterLobby) {
     challengeDeck: r.challengeDeck,
     cueDeck: r.cueDeck,
     scaleDeck: r.scaleDeck,
+    lipsDeck: r.lipsDeck,
     rules: r.rules,
     g: -1,
     imposterLobby,
@@ -366,12 +367,17 @@ function rulesFor(r, input = {}) {
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
     crewList: allowedPicks(v.crewList),
-    crewPick: (r.practice ? partyPicks : allowedPicks(v.crewList)).includes(
+    crewPick: (r.practice ? allPicks : allowedPicks(v.crewList)).includes(
       v.crewPick,
     )
       ? v.crewPick
       : -1,
     crewDrinks: v.crewDrinks !== false,
+    crewMix: v.crewMix === true,
+    crewOrder: v.crewOrder === true,
+    crewBeers: v.crewBeers !== false,
+    boards: [1, 2, 3].includes(v.boards) ? v.boards : 2,
+    lipsDrinks: v.lipsDrinks !== false,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
       ? v.followSeconds
@@ -479,6 +485,7 @@ function next(r) {
   if (r.g === 0) deal(r)
   if (r.g === 5) dealScale(r)
   if (r.g === 7) setupAgent(r)
+  if (r.g === 8) setupLips(r)
   if (r.g === 6) {
     if (r.round > 1) r.guide = (r.guide + 1) % n
     r.turn = r.guide
@@ -967,6 +974,7 @@ function view(r, i) {
     wheelSpice,
     cueDeck,
     scaleDeck,
+    lipsDeck,
     scaleTarget,
     answers,
     guesses,
@@ -995,7 +1003,7 @@ function view(r, i) {
     }
   }
   if (r.g === 3) rouletteView(r, i, s)
-  if ([1, 2, 4, 5, 6, 7].includes(r.g)) s.serverTime = Date.now()
+  if ([1, 2, 4, 5, 6, 7, 8].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
     // The wheel has already drawn a replacement when viewers get the spin.
@@ -1017,6 +1025,7 @@ function view(r, i) {
   }
   s.total = Object.keys(votes || {}).length
   if (r.g === 7) agentView(r, i, s)
+  if (r.g === 8) lipsView(r, i, s)
   if (r.g === 5) {
     s.clueLocked = r.end || r.voteDeadline != null
     if (r.end || i === r.turn) s.target = scaleTarget
@@ -1061,6 +1070,7 @@ const actions = new Set([
   'lockClue',
   'guess',
   'agent',
+  'lips',
   'live',
   'merge',
   'unmerge',
@@ -1084,6 +1094,21 @@ async function saveRoom(db, r, rev) {
 }
 export default {
   async fetch(req, env) {
+    if (
+      req.method === 'GET' &&
+      ['/lexicon.txt', '/lexicon-license.txt'].includes(
+        new URL(req.url).pathname,
+      )
+    ) {
+      const words = new URL(req.url).pathname === '/lexicon.txt'
+      return new Response(words ? lexicon : lexiconLicense, {
+        headers: {
+          'content-type': 'text/plain;charset=utf-8',
+          'cache-control': 'public,max-age=86400',
+          link: '</lexicon-license.txt>; rel="license"',
+        },
+      })
+    }
     if (req.method === 'GET')
       return new Response(page, {
         headers: {
@@ -1159,10 +1184,10 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 3, 4, 5, 7].includes(x?.g))
+        if (![0, 1, 3, 4, 5, 7, 8].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
-        r.p = practiceSeats(r.p[0], x.g === 7 ? 6 : 7)
+        r.p = practiceSeats(r.p[0], [7, 8].includes(x.g) ? 6 : 7)
         if (x.g === 7 && x.tour === true)
           r.tour = (x.flat ? phoneGames : partyPicks).length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
@@ -1303,7 +1328,7 @@ export default {
       }
       // The first request after the deadline settles the vote exactly once.
       if (
-        [1, 4, 5, 6, 7].includes(r.g) &&
+        [1, 4, 5, 6, 7, 8].includes(r.g) &&
         r.pausedAt == null &&
         !r.end &&
         r.voteDeadline &&
@@ -1312,6 +1337,7 @@ export default {
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 7) agentAdvance(r)
+        else if (r.g === 8) lipsAdvance(r)
         else if (r.g === 4) settleAnswers(r)
         else if (r.g === 5) settleScale(r, true)
         else if (r.g === 6) settleFollow(r)
@@ -1403,6 +1429,7 @@ export default {
           if (r.voteDeadline != null) r.voteDeadline += delay
           if (r.knockoutClose != null) r.knockoutClose += delay
           if (r.g === 3) resumeRoulette(r, delay)
+          if (r.g === 8) lipsResume(r, delay)
           if (r.g === 2 && r.spin?.at) r.spin.at += delay
           delete r.pausedAt
         } else return Response.json(view(r, i))
@@ -1535,7 +1562,11 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (a === 'start' && r.g === -1 && [0, 1, 3, 4, 5, 7].includes(x?.g)) {
+        if (
+          a === 'start' &&
+          r.g === -1 &&
+          [0, 1, 3, 4, 5, 7, 8].includes(x?.g)
+        ) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -1585,6 +1616,10 @@ export default {
         }
       }
       if (a === 'agent') agentMove(r, i, x)
+      if (a === 'lips') {
+        const wrong = lipsMove(r, i, x)
+        if (wrong) return fail(wrong)
+      }
       if (
         a == 'chat' &&
         typeof x?.body == 'string' &&
@@ -1595,7 +1630,7 @@ export default {
         if (to.length < 2 || r.g < 1)
           return fail('Open a game and pick a conversation first.')
         if (r.g === 4 && !r.end) return fail('Chat opens after the reveal.')
-        if (r.g === 7 && !r.end)
+        if ([7, 8].includes(r.g) && !r.end)
           return fail('Say it out loud. Chat opens after the reveal.')
         if (x.session && r.session !== x.session)
           return fail('That game has ended.')

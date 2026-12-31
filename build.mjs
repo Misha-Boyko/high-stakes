@@ -5,6 +5,7 @@ import {
   cpSync,
   mkdirSync,
 } from 'node:fs'
+import { packScript } from './extras/pack.mjs'
 const file = (p) => read(p, 'utf8')
 // Windows checkouts may use CRLF. A stray \r would end up inside the prompts.
 const lines = (p) => file(p).trim().split(/\r?\n/)
@@ -22,6 +23,7 @@ page = page
       'brain.css',
       'wavelength.css',
       'agent.css',
+      'lips.css',
       'imposter.css',
       'chat.css',
     ]
@@ -44,12 +46,14 @@ page = page
       'games3d/brawl.js',
 
       'minigames.js',
+      'extras',
       'crew-live.js',
       'agent.js',
+      'lips.js',
       'roulette.js',
       'app.js',
     ]
-      .map(file)
+      .map((path) => (path === 'extras' ? packScript() : file(path)))
       .join('\n'),
   )
 for (let [k, f] of Object.entries({
@@ -125,6 +129,12 @@ write(
     JSON.stringify(cues) +
     ',scaleCards=' +
     JSON.stringify(JSON.parse(file('wavelength.json'))) +
+    ',lipsLines=' +
+    JSON.stringify(lines('lips-words')) +
+    ',lexicon=' +
+    JSON.stringify(file('lexicon').replaceAll('\r\n', '\n')) +
+    ',lexiconLicense=' +
+    JSON.stringify(file('lexicon-license')) +
     ',page=' +
     JSON.stringify(page) +
     ',words=' +
@@ -135,6 +145,8 @@ write(
     file('minigames.js') +
     '\n' +
     file('agent.mjs') +
+    '\n' +
+    file('lips.mjs') +
     '\n' +
     file('worker.mjs'),
 )

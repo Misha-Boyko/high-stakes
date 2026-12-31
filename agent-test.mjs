@@ -66,6 +66,7 @@ async function ready() {
 // Retired picks and stale practice URLs cannot bring back a retired race.
 const flat = [22, 16, 12, 15]
 const active = [...flat, 27]
+const extraIds = Array.from({ length: 20 }, (_, i) => 30 + i)
 const retired = Array.from({ length: 30 }, (_, k) => k).filter(
   (k) => !active.includes(k),
 )
@@ -194,6 +195,70 @@ assert.equal((await play('next')).names.length, 6)
 console.log(
   'Teams of 4–7, timeouts, 2D fallback, movement, late players and results passed',
 )
+// The new games share IDs and timing with the picker. The server accepts
+// per-seat results only for this pack, never a teammate's forged result.
+for (const k of extraIds) {
+  const practice = await play('practice', {
+    g: 7,
+    quick: true,
+    settings: { crewPick: k, crewDrinks: false },
+  })
+  assert.equal(practice.k, k)
+  assert.equal(practice.phase, 'play')
+  assert.equal(practice.beersOn, false)
+  assert(practice.secs >= 42)
+  patch({ voteDeadline: Date.now() + 3100 })
+  const one = { score: 66, n: 2, of: 3, beers: 1 }
+  await act({ ...one, bots: seats().map(() => one) })
+  assert(load().end)
+  assert.deepEqual(load().history[0].gains, [66, 66])
+}
+await open(4, { crewMix: true })
+assert.equal(load().lineup.length, 6)
+assert.equal(load().lineup.filter((k) => k >= 46).length, 2)
+assert.equal(load().lineup.at(-1), 30)
+await open(4, { crewList: [46, 36], crewOrder: true, crewDrinks: true })
+await ready()
+const eight = [[100, 2, 2, 0, 0, 0, 0, 20]]
+await raw('live', { trail: eight, step: load().step }, 0)
+assert.deepEqual((await raw('live', { step: load().step }, 1)).live[0], eight)
+const scores = load().team.map((side) => ({
+  score: side ? 30 : 75,
+  n: 1,
+  of: 2,
+  beers: 1,
+}))
+await act(scores[0], 0)
+assert.equal(load().acts[0], undefined)
+patch({ voteDeadline: Date.now() + 59000 })
+await act({ ...scores[0], score: 101 }, 0)
+assert.equal(load().acts[0], undefined)
+for (const i of seats()) await act({ ...scores[i], bots: [] }, i)
+assert.equal(load().phase, 'results')
+assert.deepEqual(load().wins, [75, 30])
+const left = load().bank[0]
+const before = load().history[0].sips[1]
+await act({ give: 1, left }, 0)
+await act({ give: 1, left }, 0)
+assert.equal(load().bank[0], left - 1)
+assert.equal(load().history[0].sips[1], before + 1)
+await act({ continue: true }, 1)
+assert.equal(load().phase, 'results')
+await act({ continue: true }, 0)
+assert.equal(load().k, 36)
+await ready()
+patch({ voteDeadline: Date.now() + 79000 })
+for (const i of seats()) await act(scores[i], i)
+await act({ continue: true })
+assert(load().end)
+assert.deepEqual(load().wins, [225, 90])
+assert.deepEqual(
+  load().points,
+  scores.map((x) => x.score * 3),
+)
+console.log(
+  '20 solo games, live 8-field trails, gifts, scoring and the six-game mix passed',
+)
 // Simulated phones with independent browser storage and clocks.
 const errors = []
 const vc = new VirtualConsole()
@@ -257,13 +322,16 @@ try {
   assert($('.rushPicker'))
   const options = () =>
     [...$('.rushSelect select').options].map((el) => +el.value)
-  assert.deepEqual(options(), active)
+  assert.deepEqual(
+    [...options()].sort((a, b) => a - b),
+    [...active, ...extraIds].sort((a, b) => a - b),
+  )
   w.panel('Rules', w.agentRules({ crewPick: 4 }))
   w.crewOptions()
   assert.equal($('#crewPick').value, '-1')
   assert.deepEqual(
     [...$('#crewPick').options].map((el) => +el.value),
-    [-1, ...active],
+    [-1, ...active, ...extraIds],
   )
   assert.deepEqual(
     [...$('#crewPick').options]
@@ -272,7 +340,7 @@ try {
     [-1, ...active],
   )
   assert.equal($('#pickCount').textContent, '5 rounds')
-  assert.equal(w.document.querySelectorAll('.miniChoices input').length, 5)
+  assert.equal(w.document.querySelectorAll('.miniChoices input').length, 25)
   assert(!$('.crewTabs'))
   $('#crewPick').value = '27'
   $('.miniChoices input[value="27"]').click()
@@ -282,39 +350,53 @@ try {
   $('.miniChoices input[value="27"]').click()
   assert.equal($('#pickCount').textContent, '5 rounds')
   assert(!$('#crewPick option[value="27"]').disabled)
+  w.crewPreset('mix')
+  assert($('#crewMix').checked && $('#crewCatalog').hidden)
+  assert.equal($('#pickCount').textContent, '6 rounds')
+  w.crewPreset('clear')
+  assert(!$('#crewMix').checked && !$('#crewCatalog').hidden)
+  $('.miniChoices input[value="46"]').click()
+  $('.miniChoices input[value="36"]').click()
+  assert.deepEqual([...w.selectedMinis()], [46, 36])
+  assert($('#crewOrder').checked)
+  w.crewPreset('classic')
+  assert.deepEqual([...w.selectedMinis()], active)
   w.closeM()
-  assert.equal($('.rushPlay button:last-child').textContent, 'Play all 4')
+  assert.equal($('.rushPlay button:last-child').textContent, 'Classic 4')
   w.crewPicker('brawl')
   assert($('.rushPlay button').disabled)
-  tap('Play all 4')
+  tap('Classic 4')
   await wait()
   assert.equal(w.eval('r.crewRounds'), 4)
   w.leaveCrew()
   await wait()
-  w.eval('start3=()=>true')
-  for (const slug of [
-    'truck',
-    'patch',
-    'volley',
-    'relay',
-    'beam',
-    'mech',
-    'paint',
-    'grapple',
-    'shootout',
-    'wingsuit',
-    'rooftop',
-  ]) {
+  w.eval('start3=()=>true; extras.start3=()=>true')
+  for (const slug of ['truck', 'patch', 'volley', 'relay', 'beam', 'paint']) {
     w.crewPicker(slug)
     assert.equal($('.rushSelect select').value, '22')
-    assert.deepEqual(options(), active)
+    assert.deepEqual(
+      [...options()].sort((a, b) => a - b),
+      [...active, ...extraIds].sort((a, b) => a - b),
+    )
   }
+  for (const [slug, id] of [
+    ['mech', 33],
+    ['grapple', 35],
+    ['rooftop', 30],
+  ]) {
+    w.crewPicker(slug)
+    assert.equal(+$('.rushSelect select').value, id)
+  }
+  w.crewPicker('dodgeball')
+  assert.equal($('.rushSelect select').value, '46')
   $('[aria-label="Previous game"]').click()
   assert.equal($('.rushSelect select').value, '27')
-  assert.equal($('.rushPlay button:last-child').textContent, 'Play all 5')
+  assert.equal($('.rushPlay button:last-child').textContent, 'Classic 5')
   $('[aria-label="Next game"]').click()
+  assert.equal($('.rushSelect select').value, '46')
+  w.crewPicker('knockout')
   assert.equal($('.rushSelect select').value, '22')
-  tap('Play all 5')
+  tap('Classic 5')
   await wait()
   assert.equal(w.eval('r.crewRounds'), 5)
   for (let j = 0; j < active.length; j++) {
@@ -416,7 +498,35 @@ try {
   assert.equal(w.eval('r.k'), 27)
   assert.equal(w.eval('r.phase'), 'play')
   console.log(
-    'All five solo games, 3v3 bot tour, replay, fallback and one-off race passed',
+    'All five original solo games, 3v3 bot tour, replay, fallback and one-off race passed',
+  )
+  for (const k of extraIds) {
+    w.leaveCrew()
+    await wait()
+    w.crewPicker(w.eval(`crewSlugs[${k}]`))
+    assert.equal(+$('.rushSelect select').value, k)
+    tap('Play now')
+    await wait()
+    const run = w.eval('liveRun')
+    assert(run.extra)
+    assert.equal(run.k, k - 30)
+    assert.equal(run.secs, w.eval('r.secs'))
+    assert($('.raceStage .arena'))
+    w.agentTick()
+    assert.equal(w.document.querySelectorAll('.liveRanks li').length, 6)
+    for (let t = 0; t < run.secs + 3 && !run.over; t += 0.1)
+      w.eval('extras').arcadeStep(run, t)
+    assert(run.over, run.game.name)
+    Date.now = () => run.startAt + (run.secs + 3) * 1000
+    at(Date.now())
+    w.agentFinishRun()
+    await wait()
+    assert(w.eval('r.end'), run.game.name)
+    assert.equal(w.eval('r.history[0].results.length'), 6)
+    assert($('.crewFinish .raceLadder'))
+  }
+  console.log(
+    'All 20 new games launched from the picker, played against bots and settled in the worker.',
   )
 } finally {
   p.w.close()

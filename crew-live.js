@@ -16,11 +16,22 @@ const agentPlaying = (s) =>
   !s.waiting
 const crewKey = () => [r.code, r.session, r.round, r.step].join('.')
 const crewStartAt = () => r.voteDeadline - (r.voteSeconds - r.agentLead) * 1000
+const agentThumbs = () => !display && matchMedia('(pointer: coarse)').matches
+// Room IDs survive playlist changes. Each engine still uses its own indices.
+function crewRun(roomGame, options) {
+  const extra = isExtra(roomGame)
+  const k = roomGame - (extra ? 30 : 7)
+  const create = extra ? extras.arcadeRun : arcadeRun
+  const run = create({ ...options, k, thumbs: extra && agentThumbs() })
+  run.extra = extra
+  if (extra && run.game.keys) extras.loadLexicon()
+  return run
+}
 function agentStart() {
   if (liveRun?.id !== crewKey()) {
     heldKeys.clear()
-    liveRun = arcadeRun({
-      k: r.k - 7,
+    liveRun = crewRun(r.k, {
+      beers: !!r.beersOn,
       seed: r.seed,
       secs: r.secs,
       team: r.team,
@@ -41,17 +52,21 @@ function crewLooks(team, labels) {
     team: t,
   }))
 }
-function agentPen(canvas) {
+function agentPen(canvas, run) {
   const pen = canvas.getContext('2d')
   if (!pen) return null
   const width = canvas.clientWidth || arcadeW
-  const scale = (width * Math.min(2, devicePixelRatio || 1)) / arcadeW
-  const [w, h] = [arcadeW, arcadeH].map((n) => Math.round(n * scale))
+  const height = canvas.clientHeight || arcadeH
+  const units = run.extra ? (width / height) * arcadeH : arcadeW
+  run.pad = units < arcadeW + 4 ? 0 : (units - arcadeW) / 2
+  const viewWidth = arcadeW + 2 * run.pad
+  const scale = (width * Math.min(2, devicePixelRatio || 1)) / viewWidth
+  const [w, h] = [viewWidth, arcadeH].map((n) => Math.round(n * scale))
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
-  pen.setTransform(scale, 0, 0, scale, 0, 0)
+  pen.setTransform(scale, 0, 0, scale, run.pad * scale, 0)
   return pen
 }
 
@@ -60,12 +75,14 @@ function crewFrame(canvas) {
   if (!agentPlaying(r) || liveRun?.id !== crewKey()) return
   const run = liveRun
   const now = agentClockNow(run)
-  if (now >= 0) arcadeStep(run, now)
+  if (now >= 0) (run.extra ? extras.arcadeStep : arcadeStep)(run, now)
   agentShare()
   agentFinishRun()
-  const pen = agentPen(canvas)
+  const pen = agentPen(canvas, run)
   if (!pen) return
-  arcadeDraw(pen, run, Math.max(0, now), crewLooks(r.team, r.names))
+  const draw = run.extra ? extras.arcadeDraw : arcadeDraw
+  draw(pen, run, Math.max(0, now), crewLooks(r.team, r.names))
+  if (run.extra) return extraRaceHud(pen, run, now)
   if (
     now < 0 ||
     (!run.game.ownClock &&
@@ -88,6 +105,75 @@ function crewFrame(canvas) {
     } else arcadeText(pen, 'Time!', 180, 210, 60, '#fff2d9')
   }
 }
+function extraRaceHud(pen, run, now) {
+  if (now < 0) {
+    pen.fillStyle = '#100f1ab0'
+    pen.fillRect(-run.pad, 0, arcadeW + 2 * run.pad, arcadeH)
+    const { name, button, pc = button, stand } = run.game
+    arcadeText(pen, name, 180, 130, 46, '#fff2d9', 328)
+    arcadeText(
+      pen,
+      run.thumbs ? button : pc,
+      180,
+      172,
+      21,
+      '#ffd068',
+      332 + 2 * run.pad,
+    )
+    if (stand) arcadeText(pen, 'LAST ONE STANDING', 180, 74, 22, '#ff8fa6')
+    arcadeText(
+      pen,
+      String(Math.ceil(-now)),
+      180,
+      300,
+      100 + (-now % 1) * 45,
+      '#8df07f',
+    )
+  } else if (now < 0.7) arcadeText(pen, 'GO!', 180, 230, 90, '#8df07f')
+  else if (run.done != null) {
+    const last = r.names[run.winner]
+    const [text, color] = last
+      ? [
+          [...last].slice(0, 9).join('') + ' SURVIVES!',
+          crewColors[r.team[run.winner]],
+        ]
+      : run.won < 0
+        ? ['DEAD HEAT!', '#fff2d9']
+        : [crews[run.won] + ' WIN!', crewColors[run.won]]
+    const slam = Math.max(0, 0.2 - (now - run.done)) * 220
+    const size = Math.min(68, 660 / text.length)
+    arcadeText(pen, text.toUpperCase(), 180, 205, size + slam, color, 336)
+    if (last) arcadeText(pen, 'LAST ONE STANDING', 180, 240, 24, '#fff2d9')
+    if (!run.cheered) {
+      run.cheered = true
+      if (display || run.won === r.team[r.me]) fanfare()
+      else tone(147, 0.5, 0.05)
+    }
+  } else if (run.ended == null && now >= run.secs)
+    arcadeText(pen, 'TIME!', 180, 205, 84, '#ffd068')
+  const left = run.secs - now
+  if (
+    now >= 0 &&
+    left > 0 &&
+    left <= 5 &&
+    run.ended == null &&
+    run.second !== Math.ceil(left)
+  ) {
+    run.second = Math.ceil(left)
+    tone(880, 0.07, 0.04)
+  }
+  const beat = Math.ceil(-now)
+  if (now < 1 && run.beat !== beat && beat <= 3) {
+    run.beat = beat
+    tone(beat > 0 ? 520 : 880, beat > 0 ? 0.08 : 0.25, 0.05)
+  }
+  if (now >= 0 && r.phase === 'play') {
+    const [a, b] = [0, 1].map((t) => extras.arcadeCrew(run, t))
+    const share = 0.5 + clamp((a - b) / 60, -0.44, 0.44)
+    const bar = $('.tug i')
+    if (bar) bar.style.width = share * 100 + '%'
+  }
+}
 function agentFinishRun() {
   const run = liveRun
   if (
@@ -101,6 +187,12 @@ function agentFinishRun() {
   if (pending || actionLock || retryCode || Date.now() < (run.retry ?? 0))
     return
   run.retry = Date.now() + 700
+  if (run.extra) {
+    const outcome = extras.arcadeOutcome(run, run.players[r.me])
+    if (r.practice)
+      outcome.bots = run.players.map((p) => extras.arcadeOutcome(run, p))
+    return agentSend(outcome)
+  }
   agentSend(
     r.practice
       ? { teams: [arcadeCrew(run, 0), arcadeCrew(run, 1)] }
@@ -108,34 +200,42 @@ function agentFinishRun() {
   )
 }
 function crewDemoFrame(canvas) {
-  const k = Number(canvas.dataset.demo) - 1
+  const roomGame = Number(canvas.dataset.demo) + 6
+  const extra = isExtra(roomGame)
   const now = performance.now() / 1000
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (
     crewDemo?.canvas !== canvas ||
+    crewDemo.roomGame !== roomGame ||
     crewDemo.over ||
-    now - crewDemo.from > 16
+    now - crewDemo.from > (extra ? 12 : 16)
   ) {
     const team = r?.team ?? [0, 1, 0, 1, 0, 1]
     const names = r?.names ?? ['You', 'Alex', 'Sam', 'Jake', 'Zoe', 'Maya']
-    crewDemo = arcadeRun({
-      k,
+    crewDemo = crewRun(roomGame, {
       seed: 721,
-      secs: arcade[k].demoSeconds ?? 16,
+      secs: extra ? 12.5 : (arcade[roomGame - 7].demoSeconds ?? 16),
+      beers: !!r?.beersOn,
       team,
       skills: team.map((_, j) => 0.68 + (j % 4) * 0.1),
     })
+    crewDemo.roomGame = roomGame
     crewDemo.from = now
-    crewDemo.focus = r?.me >= 0 ? r.me : 0
+    if (!extra || crewDemo.game.stand) crewDemo.focus = r?.me >= 0 ? r.me : 0
     crewDemo.canvas = canvas
     crewDemo.looks = crewLooks(team, names)
   }
   const run = crewDemo
   if ((still && run.painted) || now - run.painted < 1 / 24) return
-  const pen = agentPen(canvas)
+  const pen = agentPen(canvas, run)
   if (!pen) return
   run.painted = now
   const t = still ? 1.5 : now - run.from + 0.6
+  if (run.extra) {
+    extras.arcadeStep(run, t)
+    extras.arcadeDraw(pen, run, t, run.looks)
+    return
+  }
   arcadeStep(run, t)
   const focus = run.players[run.focus]
   focus.me = true
@@ -185,7 +285,8 @@ async function agentShare() {
     })
     const s = await res.json()
     if (liveRun !== run) return
-    if (s.step === step) arcadeReceive(run, s.live)
+    if (s.step === step && s.live)
+      (run.extra ? extras.arcadeReceive : arcadeReceive)(run, s.live)
     // The room has moved on. Catch up on the next tick.
     else if (r?.step === step) lastPoll = 0
   } catch {
@@ -198,11 +299,23 @@ async function agentShare() {
 // One thumb runs every game. Listen on touch, not on release.
 const arenaPoint = (canvas, e) => {
   const box = canvas.getBoundingClientRect()
+  const pad = liveRun?.pad ?? 0
+  // A contained canvas can have letterboxing on tall phones.
+  if (liveRun?.extra && box.width && box.height) {
+    const scale = Math.min(
+      box.width / (arcadeW + 2 * pad),
+      box.height / arcadeH,
+    )
+    return {
+      x: (e.clientX - box.left - box.width / 2) / scale + arcadeW / 2,
+      y: (e.clientY - box.top - box.height / 2) / scale + arcadeH / 2,
+    }
+  }
   return {
     x: ((e.clientX - box.left) / (box.width || 1)) * arcadeW,
     y:
       ((e.clientY - box.top) / (box.height || 1)) * arcadeH -
-      (liveRun?.k === 3 ? crewPanelY : 0),
+      (!liveRun?.extra && liveRun?.k === 3 ? crewPanelY : 0),
   }
 }
 const agentControls = () =>
@@ -223,6 +336,10 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId)
   if (liveRun.game.three) return agentTouch(e, canvas, input)
+  if (liveRun.extra && liveRun.game.keys) {
+    if (liveRun.thumbs) agentType(extras.bombKeyAt(arenaPoint(canvas, e)))
+    return
+  }
   if (liveRun.game.tug) {
     // A drag mustn't jump under a low beam. A second finger can jump
     // independently while the first one keeps pulling.
@@ -241,6 +358,7 @@ document.addEventListener('pointerdown', (e) => {
   input.down = true
   input.finger = e.pointerId
   Object.assign(input, arenaPoint(canvas, e))
+  if (liveRun.extra) input.from = [input.x, input.y]
   input.originX = input.x
   input.originY = input.y
 })
@@ -254,6 +372,12 @@ document.addEventListener('pointermove', (e) => {
   if (input?.down && input.finger === e.pointerId)
     Object.assign(input, arenaPoint($('.arena'), e))
 })
+function agentType(key) {
+  if (!key) return
+  const run = liveRun
+  run.input.typed = (run.input.typed ?? '') + key
+  Object.assign(run.players[run.focus], { pressed: key, pressedAt: run.clock })
+}
 // The 3D games take two thumbs. One steers or aims, the other jumps or fires.
 function agentTouch(e, canvas, input) {
   const { stick, aim } = liveRun.game
@@ -318,6 +442,7 @@ function agentLift(e, input) {
     input.down = input.holders.size > 0 || heldKeys.has(' ')
   }
   if (
+    !liveRun.extra &&
     liveRun.game.hold &&
     !input.down &&
     (e.type === 'blur' || e.type === 'pointercancel')
@@ -350,7 +475,7 @@ function agentRelease(e) {
   if (
     input?.finger === e.pointerId &&
     input &&
-    liveRun.game.whole &&
+    (liveRun.game.whole || (liveRun.extra && !liveRun.game.three)) &&
     input.down &&
     e.type === 'pointerup' &&
     agentControls()
@@ -373,10 +498,36 @@ function agentRelease(e) {
 }
 for (const type of ['pointerup', 'pointercancel', 'blur'])
   window.addEventListener(type, agentRelease)
+function extraPuzzleKeys(e, input) {
+  if (liveRun.game.keys) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const key =
+      { Enter: '>', Backspace: '<' }[e.key] ??
+      (/^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : '')
+    // Backspace goes back a page in some browsers, and space scrolls.
+    if (key || e.key === ' ') e.preventDefault()
+    return agentType(key)
+  }
+  // Some puzzles have a key for everything you can click.
+  const { press, hold } = liveRun.game
+  const key = e.key.toLowerCase()
+  if (key === ' ' && hold) {
+    if (!e.repeat) input.taps++
+    input.down = true
+  } else {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const me = liveRun.players[liveRun.focus]
+    const spot = press?.(key, liveRun, me)
+    if (!spot) return
+    if (!e.repeat) (input.presses ??= []).push(spot)
+  }
+  e.preventDefault()
+}
 document.addEventListener('keydown', (e) => {
   const input = agentControls()
   if (!input || !$('.arena') || modal.open || agentClockNow(liveRun) < 0) return
   if (liveRun.game.three) return agentKeys(e, input, true)
+  if (liveRun.extra) return extraPuzzleKeys(e, input)
   if (liveRun.game.tug && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault()
     heldKeys.add(e.key)
@@ -416,14 +567,14 @@ function agentKeys(e, input, down) {
       else heldKeys.delete(name)
       input.down = down || !!input.holders?.size
     }
-  } else if (known && liveRun.game.stick) {
+  } else if (known && (liveRun.game.stick || liveRun.extra)) {
     if (down) heldKeys.add(name)
     else heldKeys.delete(name)
     const on = (...keys) => +keys.some((k) => heldKeys.has(k))
     const x = on('d', 'arrowright') - on('a', 'arrowleft')
     const y = on('w', 'arrowup') - on('s', 'arrowdown')
     const fromX = liveRun.game.stick === 'left' ? 74 : 180
-    if (input.stick?.id == null)
+    if (liveRun.game.stick && input.stick?.id == null)
       input.stick = x || y ? { fromX, fromY: 345, x, y } : null
   } else return
   e.preventDefault()
