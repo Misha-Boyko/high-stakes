@@ -47,14 +47,20 @@ Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 
 
 [Play Minigames with bots](http://127.0.0.1:5173/?play=solo&game=minigames). **Play all 4** starts a match with two bot teammates against three opponents. **Play now** starts just the selected game.
 
-- [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six launches. Tap a rival or drag to aim. Allies cushion collisions. Your crew scores the percentage of rivals knocked out across the launches.
+- [Bumper Knockout](http://127.0.0.1:5173/?play=solo&game=minigames&race=knockout) gives everyone six seconds to aim. Everyone launches together. Survivors aim again from their landing spots. Players knocked out watch the rest of that game. The ring closes on turn five if both teams are still in.
 - [Chain Run](http://127.0.0.1:5173/?play=solo&game=minigames&race=chain) lets you pull teammates sideways. Tap to jump orange posts, stay down under red beams and drag to pull. Tripping tugs the whole chain back.
 - [Balance the Safe](http://127.0.0.1:5173/?play=solo&game=minigames&race=balance) combines everyone's lean. Drag against the wind to keep the safe centered.
 - [Night Guard](http://127.0.0.1:5173/?play=solo&game=minigames&race=guard) rewards moving on green and lifting on yellow. Getting caught pulls the entire team back.
+- [Volley Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=volley) puts your team on one goal. Slide to block, angle returns with the edge of your paddle, and watch for the second ball.
+- [Paint Panic](http://127.0.0.1:5173/?play=solo&game=minigames&race=paint) rewards covering different parts of the floor and painting over your opponents. Pick up the roller for a wider trail.
 
-The host can choose the opener and match length. **Party picks** plays only these four games. **All games** draws from the wider collection of 16, including [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15). To practice the rest, choose a title under **More games** in the solo picker. There are 13 Canvas 2D games and three that require WebGL 2. Shootout pits the teams against each other. Vent Squad and Wingsuit use tethers that pull teammates along. Optional sip prompts go to the losing crew in multiplayer only.
+The first four are selected by default. The host can toggle any of the six games and choose an opener or shuffle the lineup. Each selected game plays once. Four to seven people can join a live match. Optional sip prompts go to the losing crew in multiplayer only.
+
+[Development picker](http://127.0.0.1:5173/?play=solo&game=minigames&lab=1) includes the older experiments from [Eric Xie’s contribution](https://github.com/Misha-Boyko/high-stakes/pull/15) for solo testing. These cannot appear in a live room. This test tour includes all 18 games, or 15 with no WebGL 2.
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
+
+When the host enables shot prompts for Same Brain, the affected phone shows a short animated glass. To substitute a supplied silent clip, use a compact GIF at `media/shot.gif` before building. Reduced-motion mode keeps a static glass. The room display never shows the reaction.
 
 [Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10 rounds and 30 seconds per vote. Only a split with a minority triggers a sip prompt for the majority. Ties, unanimous votes and missed votes give no prompt.
 

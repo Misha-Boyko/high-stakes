@@ -1574,7 +1574,10 @@ function arcadeStep(run, to) {
   }
   advanceCrews(run, to)
   // The shared part runs a beat behind, so let it catch up before scoring.
-  if (run.done == null && to >= run.secs + run.delay + 0.7) {
+  if (
+    run.done == null &&
+    (run.finishedAt != null || to >= run.secs + run.delay + 0.7)
+  ) {
     const [a, b] = [0, 1].map((side) => arcadeCrew(run, side))
     run.won = a === b ? -1 : +(b > a)
     run.done = to
@@ -2067,7 +2070,7 @@ function arcadeDraw(pen, run, clock, looks) {
     return
   }
   const left = run.secs - clock
-  if (left > 0 && left <= 5) {
+  if (!game.ownClock && left > 0 && left <= 5) {
     if (game.whole)
       arcadeText(pen, Math.ceil(left) + 's', 180, 399, 26, '#ff987f')
     else arcadeText(pen, String(Math.ceil(left)), 330, 42, 36, '#ff7a6b')

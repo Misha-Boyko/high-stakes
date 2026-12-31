@@ -7,7 +7,14 @@ import assert from 'node:assert/strict'
 // One game: node arcade-test.mjs 15
 const only = process.argv[2] && Number(process.argv[2])
 const names3d = readFileSync('build.mjs', 'utf8').match(/games3d\/\w+\.js/g)
-const source = ['arcade.js', 'arcade3d.js', ...names3d, 'bumper.js']
+const source = [
+  'arcade.js',
+  'arcade3d.js',
+  ...names3d,
+  'bumper.js',
+  'volley.js',
+  'turf.js',
+]
   .map((name) => readFileSync(name, 'utf8'))
   .join('\n')
 const quiet = 'const buzz = () => {}, tone = buzz, fanfare = buzz\n'
@@ -24,7 +31,7 @@ const seconds = JSON.parse(
     .replace(/\/\/.*/g, '')
     .replace(/,\s*\]/, ']'),
 )
-assert.equal(arcade.length, 13 + names3d.length)
+assert.equal(arcade.length, 15 + names3d.length)
 assert.equal(seconds.length, arcade.length, 'every game needs a length')
 const team = [0, 1, 0, 1, 0, 1]
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length
@@ -141,25 +148,40 @@ assert.equal(duel.crews[0].sum, 1.5)
 assert.equal(duel.players[0].assists, 1)
 assert(duel.players[1].coverUntil > duel.s)
 assert.equal(duel.players[3].coverUntil, undefined)
-// Check all six locks and respawns with one player's aim explicitly set.
+// A player can change direction late, then each shot is committed at 6s.
 const arena = drive(15, {}, 0)
-for (let i = 0; i < 6; i++) {
-  arcadeStep(arena, 4 * i + 0.5)
-  const player = arena.players[0]
-  assert.equal(player.car.round, i)
-  assert.equal(player.car.out, false)
-  Object.assign(arena.input, { taps: 1, x: 180, y: 213 })
-  arcadeStep(arena, 4 * i + 2.65)
-  assert.equal(player.n, i + 1)
-  const direction = [player.x, player.y]
-  Object.assign(arena.input, { taps: 1, x: 0, y: 0 })
-  arcadeStep(arena, 4 * i + 3.1)
-  assert.deepEqual([player.x, player.y], direction)
-  assert(player.car.launched)
-}
-arcadeStep(arena, 27)
-assert.equal(arena.world.doneRound.length, 6)
-assert(arena.crews.some((c) => c.sum > 0))
+const hero = arena.players[0]
+Object.assign(arena.input, { taps: 1, x: 180, y: 213 })
+arcadeStep(arena, 5.65)
+assert.equal(hero.n, 0)
+Object.assign(arena.input, { taps: 1, x: hero.car.x + 110, y: hero.car.y })
+arcadeStep(arena, 6.05)
+assert.equal(hero.n, 1)
+assert(hero.x > 0.99)
+Object.assign(arena.input, { taps: 1, x: 180, y: 213 })
+arcadeStep(arena, 6.35)
+assert(hero.x > 0.99 && hero.car.launched)
+arcadeStep(arena, 7.96)
+assert(hero.car.out)
+const snapshot = arena.players.map((p) => [p.car.x, p.car.y, p.car.out])
+arcadeStep(arena, 9)
+assert.equal(arena.world.round, 1)
+assert.deepEqual(
+  arena.players.map((p) => [p.car.x, p.car.y, p.car.out]),
+  snapshot,
+)
+Object.assign(arena.input, { taps: 1, x: 60, y: 120 })
+arcadeStep(arena, 14.5)
+assert.equal(hero.n, 1)
+assert(!hero.car.launched)
+arcadeStep(arena, 42)
+assert(
+  arena.finishedAt <= 40 && arena.crews.some((c) => !arcadeCrew(arena, c.team)),
+)
+const center = drive(15, { taps: 1, x: 180, y: 213 }, 7.95)
+assert(!center.players[0].car.out)
+arcadeStep(center, 8.15)
+assert(!center.players[0].ready && center.players[0].z === 0)
 const table = []
 for (const [k, game] of arcade.entries()) {
   if (only != null && k !== only) continue
@@ -250,11 +272,14 @@ for (const [k, game] of arcade.entries()) {
 console.table(table)
 for (const row of table) {
   const { game } = row
-  if (game === 'Bumper Knockout') {
-    // Scores come from eliminating opponents, so both teams cannot ace a match.
-    assert(row.good > 0 && row.two > 0 && row.four > 0)
-    assert.equal(row.idle, 0)
-    assert.equal(row.gap, 0)
+  if (['Bumper Knockout', 'Paint Panic', 'Volley Panic'].includes(game)) {
+    // These games compete over one board. Both teams cannot ace a match.
+    assert.equal(row.gap, 0, game + ' phones must agree')
+    if (game === 'Paint Panic')
+      assert(row.good > 25 && row.good < 75 && row.idle < 10)
+    if (game === 'Bumper Knockout')
+      assert(row.good <= 3 && row.two <= 2 && row.four <= 4)
+    if (game === 'Volley Panic') assert(row.own > 0 && row.own > row.missOwn)
     continue
   }
   assert(row.good >= 75, `${game}: a perfect crew must do well`)

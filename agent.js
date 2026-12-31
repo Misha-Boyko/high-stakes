@@ -63,7 +63,8 @@ function agentTick() {
 }
 const crewGroups = [
   ['Party picks', partyPicks],
-  ['More games', miniOrder.slice(partyPicks.length)],
+  ['New games', partyOptions.slice(partyPicks.length)],
+  ['Solo testing', miniOrder.slice(partyOptions.length)],
 ]
 const crewSlugs = [
   'tug',
@@ -82,52 +83,52 @@ const crewSlugs = [
   'shootout',
   'wingsuit',
   'knockout',
+  'volley',
+  'paint',
 ]
-function crewChoices(pick) {
+function crewChoices(pick, testing) {
   return crewGroups
+    .slice(0, testing ? 3 : 2)
     .map(
       ([name, ids]) =>
         `<optgroup label="${name}">${ids.map((k) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${agentJobs[k].name}</option>`).join('')}</optgroup>`,
     )
     .join('')
 }
+// Hand-drawn miniatures stay legible even on a small room settings sheet.
+const crewArt = {
+  22: `<g transform="rotate(-12 22 22)"><ellipse cx="22" cy="23" rx="18" ry="15" fill="#b46143"/><ellipse cx="22" cy="20" rx="18" ry="15" fill="#ff9365"/><ellipse cx="22" cy="20" rx="12" ry="10" fill="#9874f2"/><path d="m8 12 5 3m13-9-1 4m11 17-5-3M17 30l-1 4" stroke="#fff3d4" stroke-width="4"/><circle cx="24" cy="18" r="6" fill="#ffd068"/><path d="M21 17h3" stroke="white"/></g>`,
+  16: `<g transform="rotate(42 22 22)"><rect x="14" y="1" width="16" height="24" rx="8" fill="#98dfff"/><rect x="19" y="6" width="6" height="14" rx="3" fill="#262443"/><rect x="14" y="19" width="16" height="24" rx="8" fill="#ffc25c"/><rect x="19" y="24" width="6" height="14" rx="3" fill="#262443"/><path d="M22 15v13" stroke-width="6"/><path d="M22 15v13" stroke="white" stroke-width="2.5"/></g>`,
+  12: `<g transform="rotate(7 22 22)"><path d="M17 39l5-10 6 10Z" fill="#ff797a"/><rect x="8" y="4" width="28" height="26" rx="5" fill="#7895c9"/><rect x="12" y="8" width="20" height="18" rx="2" fill="#394969"/><circle cx="22" cy="17" r="6" fill="#ffca5a"/><path d="M22 11v4M3 31h38" stroke-width="3"/></g>`,
+  15: `<path d="M5 13 20 6l17 6-2 12Q21 46 8 26Z" fill="#9667c0"/><path d="M7 16Q22 25 37 16l-2 11Q19 39 7 25Z" fill="#2a203b"/><path d="M5 15Q1 8 22 5q18 0 18 9L22 20Z" fill="#135b8a"/><path d="M16 9h10l-5 7Z" fill="#ffcb65"/><path d="m13 21 5 3m12-3-5 3" stroke="#ff8470" stroke-width="4"/>`,
+  23: `<circle cx="22" cy="22" r="18" fill="#fff1cf"/><path d="M4 22Q9 8 20 12q-5-6-1-8C9 6 4 12 4 22Z" fill="#ff7977"/><path d="M20 12Q35 8 39 23q-5 10-14 13 5-19-5-24Z" fill="#8ad9ff"/><path d="M20 12Q6 27 19 39 2 36 5 20Z" fill="#ffc75e"/><circle cx="20" cy="12" r="4" fill="white"/>`,
+  24: `<g transform="rotate(24 22 22)"><path d="M22 32v-9h14v-12h-5" stroke="#8fd3ff" fill="none" stroke-width="4"/><rect x="7" y="5" width="26" height="13" rx="4" fill="#ffac34"/><path d="M9 11h22" stroke="#ffc96a"/><path d="M9 15v7q2 4 5 0v-4h6" fill="#ffac34"/><rect x="18" y="26" width="8" height="15" rx="3" fill="#48d1ed"/></g>`,
+}
 function agentRules(options) {
-  return (
-    `<label class="bar rule">Match<select id="crewMix" onchange="crewOptions()">${[
-      [3, 'Party picks'],
-      [0, 'All games'],
-      [1, '2D only'],
-      [2, '3D only'],
-    ]
-      .map(
-        ([i, n]) =>
-          `<option value="${i}" ${i === options.crewMix ? 'selected' : ''}>${n}</option>`,
-      )
-      .join('')}</select></label>
-  <label class="bar rule">Opener<select id="crewPick"><option value="-1">Shuffle</option>${crewChoices(options.crewPick)}</select></label>` +
-    optionRow('Rounds', 'crewRounds', [1, 3, 4, 5], options.crewRounds ?? 4) +
-    `<label class="bar rule">Optional sip for the losing crew<input id="crewDrinks" type="checkbox" ${options.crewDrinks === false ? '' : 'checked'}></label>`
+  const chosen = allowedPicks(options.crewList)
+  return `<div class="bar crewCaption"><b>Pick your games</b><output id="pickCount"></output></div>
+    <div class="miniChoices" role="group" aria-label="Games to play">${partyOptions.map((k) => `<label><input type="checkbox" value="${k}" ${chosen.includes(k) ? 'checked' : ''} onchange="crewOptions()"><svg viewBox="0 0 44 44" aria-hidden="true" stroke="#100f1a" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round">${crewArt[k]}</svg><span>${agentJobs[k].name}</span></label>`).join('')}</div>
+    <label class="bar rule">Play first<select id="crewPick"><option value="-1">Shuffle</option>${partyOptions.map((k) => `<option value="${k}" ${k === options.crewPick ? 'selected' : ''}>${agentJobs[k].name}</option>`).join('')}</select></label>
+    <label class="bar rule">Optional sip for losing team<input id="crewDrinks" type="checkbox" ${options.crewDrinks === false ? '' : 'checked'}></label>`
+}
+function selectedMinis() {
+  return Array.from(
+    modal.querySelectorAll('.miniChoices input:checked'),
+    (el) => +el.value,
   )
 }
 function crewOptions() {
-  const mix = +$('#crewMix').value
-  const first = $('#crewPick')
-  for (const el of first.options) {
-    const k = +el.value
-    el.disabled = el.hidden =
-      k >= 0 &&
-      (mix === 1
-        ? needs3D(k)
-        : mix === 2
-          ? !needs3D(k)
-          : mix === 3 && !partyPicks.includes(k))
-  }
-  if (first.selectedOptions[0]?.disabled) first.value = -1
-  const rounds = $('#crewRounds')
-  const limit = mix === 2 ? 3 : mix === 3 ? partyPicks.length : 5
-  for (const el of rounds.options)
-    el.disabled = el.hidden = Number(el.value) > limit
-  if (+rounds.value > limit) rounds.value = limit
+  const picks = selectedMinis(),
+    first = $('#crewPick')
+  if (!picks.includes(+first.value)) first.value = '-1'
+  for (const el of first.options)
+    el.disabled = el.hidden = +el.value !== -1 && !picks.includes(+el.value)
+  first.closest('label').hidden = picks.length <= 1
+  $('#pickCount').textContent = picks.length
+    ? picks.length + (picks.length === 1 ? ' round' : ' rounds')
+    : 'Pick at least one'
+  const action = $('#applyRules')
+  if (action) action.disabled = !picks.length
 }
 function crewCanvas(k, demo = false) {
   return `<canvas width="360" height="420" aria-label="${agentJobs[k].name}${demo ? ' preview' : ''}" class="arena" ${demo ? 'data-demo="' + (k - 6) + '"' : ''}></canvas>`
@@ -146,9 +147,14 @@ function crewPicker(slug) {
   if (r || !soloTest) return
   const requested = 7 + crewSlugs.indexOf(slug)
   const k = miniOrder.includes(requested) ? requested : miniOrder[0]
-  const featured = partyPicks.includes(k)
-  const capable = !featured && !!start3()
-  const choices = featured ? partyPicks : capable ? miniOrder : flatGames
+  const testing = url.get('lab') === '1' || !partyOptions.includes(k)
+  const capable = testing && !!start3()
+  const choices = testing ? (capable ? miniOrder : flatGames) : partyOptions
+  const list = testing
+    ? choices
+    : partyPicks.includes(k)
+      ? partyPicks
+      : partyOptions
   app.style.setProperty('--accent', colors[7])
   const available = !needs3D(k) || capable
   const next = (n) =>
@@ -156,25 +162,24 @@ function crewPicker(slug) {
   app.innerHTML = `<header>${iconBtn('All games', icon('M15 5l-7 7 7 7'), 'home()')}<div class="title"><h2>Minigames</h2><small>You + 2 bots vs 3 bots</small></div><span></span></header>
   <section class="game mode-7 rushPicker">
   <div class="rushSelect">${iconBtn('Previous game', icon('M15 5l-7 7 7 7'), next(-1))}
-  <select aria-label="Choose a game" onchange="crewPicker(crewSlugs[+this.value - 7])">${crewChoices(k)}</select>
+  <select aria-label="Choose a game" onchange="crewPicker(crewSlugs[+this.value - 7])">${crewChoices(k, testing)}</select>
   ${iconBtn('Next game', icon('M9 5l7 7-7 7'), next(1))}</div>
   <div class="crewMedia">${crewPreview(k)}</div>
   <p class="rushGoal">${agentJobs[k].rule}</p>
-  <div class="rushPlay">${primary('Play now', `crewPractice(${k})`, !available)}${btn('Play all ' + choices.length, featured ? 'crewPractice(-1,true)' : 'crewPractice(-1)')}</div>
+  <div class="rushPlay">${primary('Play now', `crewPractice(${k})`, !available)}${btn('Play all ' + list.length, `crewPractice(-1,${testing ? 0 : list === partyPicks ? 3 : 4})`)}</div>
   </section>`
   liveAnimate()
 }
-function crewPractice(k, featured = false) {
+function crewPractice(k, mix = 0) {
   if (actionLock || !soloTest || r) return
   send('practice', {
     g: 7,
     quick: k >= 0,
     tour: k < 0,
-    flat: k < 0 && !featured && !start3(),
+    flat: k < 0 && !mix && !start3(),
     settings: {
       crewPick: k,
-      crewRounds: k < 0 ? 5 : 1,
-      crewMix: featured ? 3 : 0,
+      crewMix: mix,
       crewDrinks: false,
     },
   })
@@ -186,7 +191,7 @@ function crewResult() {
   const prev = r.history.at(-1)
   if (!prev) return ''
   const status = prev.winner < 0 ? 'Tie' : crews[prev.winner] + ' win'
-  return `<div class="rushResult" role="status"><div>${status} · Nuts ${prev.gains[0]}% / Bolts ${prev.gains[1]}%</div></div>`
+  return `<div class="rushResult" role="status"><div>${status} · Nuts ${miniScore(prev.k, prev.gains[0])} / Bolts ${miniScore(prev.k, prev.gains[1])}</div></div>`
 }
 function agent() {
   const k = r.k,
@@ -200,12 +205,12 @@ function agent() {
   if (r.end) {
     const winner = r.result.winner
     const title = winner < 0 ? 'Dead heat' : crews[winner] + ' win!'
-    return `<div class="crewFinish"><h3 class="crew-${winner}">${winner < 0 ? '' : crewPin(winner)}${title}</h3>${crewBar(false)}${r.crewRounds > 5 ? '<small>Last five rounds · Full results in Log</small>' : ''}
+    return `<div class="crewFinish"><h3 class="crew-${winner}">${winner < 0 ? '' : crewPin(winner)}${title}</h3>${crewBar(false)}${r.crewRounds > 6 ? '<small>Last six rounds · Full results in Log</small>' : ''}
     <div class="raceResults">${r.history
-      .slice(-5)
+      .slice(-6)
       .map(
         (row) =>
-          `<div><b class="crew-0">${row.gains[0]}%</b><span>${agentJobs[row.k].name}</span><b class="crew-1">${row.gains[1]}%</b></div>`,
+          `<div><b class="crew-0">${miniScore(row.k, row.gains[0])}</b><span>${agentJobs[row.k].name}</span><b class="crew-1">${miniScore(row.k, row.gains[1])}</b></div>`,
       )
       .join('')}</div></div>`
   }

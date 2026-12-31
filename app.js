@@ -120,6 +120,28 @@ function grid() {
     '</div>'
   )
 }
+// Optional, silent local reaction supplied with the game.
+const shotGif = '__SHOT_GIF__'
+function shotReaction() {
+  if (
+    shotGif &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  )
+    return `<img class="shotReaction" src="${shotGif}" alt="">`
+  return `<svg class="shotReaction" viewBox="0 0 68 44" aria-hidden="true">
+  <g stroke="#151326" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="34" cy="39" rx="14" ry="2.5" opacity=".4" fill="#151326" stroke="none"/>
+    <g class="shotGlass">
+      <path d="M19 9h30l-4 27Q34 41 23 36Z" fill="#dcf7fa"/>
+      <path d="M21 16q6 4 26 0l-3 16q-10 4-20 0Z" fill="#ff7151" stroke-width="1.8"/>
+      <ellipse cx="34" cy="16" rx="12" ry="2.5" fill="#ffa74c" stroke="none"/>
+      <ellipse cx="34" cy="8" rx="15" ry="3.5" fill="#c0e3fb"/>
+      <path d="M25 13l2 15" stroke="white" stroke-width="3"/>
+    </g>
+    <path class="shotSpark" d="m8 8 1.7 4.3L14 14l-4.3 1.7L8 20l-1.7-4.3L2 14l4.3-1.7Zm48 14 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff4ce" stroke-width="1.5"/>
+  </g>
+ </svg>`
+}
 // Remember just the latest event ID in this tab. Never count or store drinks.
 let promptTimer
 function dismissPrompt() {
@@ -140,7 +162,7 @@ function syncPrompt() {
     (who ? who + ' · ' : '') +
     (shots ? '1 shot' : sips + ' sip' + (sips === 1 ? '' : 's'))
   $('#roundPrompt').innerHTML =
-    icon('M4 5h16l-2 16H6L4 5Zm1 6h14M13 11l2-9h5') +
+    (shots ? shotReaction() : icon('M4 5h16l-2 16H6L4 5Zm1 6h14M13 11l2-9h5')) +
     `<div><b>${esc(text)}</b><small>Optional</small></div>`
   promptTimer = setTimeout(dismissPrompt, 2800)
 }
@@ -610,7 +632,7 @@ const tips = [
   ],
   null,
   [
-    'Play the four party picks in teams. Choose the opener or shuffle the order.',
+    'Choose games for two teams of friends. Each selected game plays once.',
     'Check the demo, then tap Ready. The team with the higher result wins one flag. Ties give no flags.',
     'Most flags wins the match. The losing team gets an optional sip prompt after each round if enabled.',
   ],

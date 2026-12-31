@@ -365,20 +365,12 @@ function rulesFor(r, input = {}) {
     timerVersion: 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
-    crewMix: [0, 1, 2, 3].includes(v.crewMix) ? v.crewMix : 3,
-    crewPick: crewGames.includes(v.crewPick) ? v.crewPick : -1,
-    crewRounds: [1, 3, 4, 5].includes(v.crewRounds)
-      ? Math.min(
-          v.crewRounds,
-          v.crewMix === 2
-            ? 3
-            : [0, 1].includes(v.crewMix)
-              ? 5
-              : partyPicks.length,
-        )
-      : v.crewMix === 2
-        ? 3
-        : partyPicks.length,
+    crewList: allowedPicks(v.crewList),
+    crewPick: (r.practice ? miniOrder : allowedPicks(v.crewList)).includes(
+      v.crewPick,
+    )
+      ? v.crewPick
+      : -1,
     crewDrinks: v.crewDrinks !== false,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
@@ -1175,9 +1167,11 @@ export default {
           r.tour =
             x.settings?.crewMix === 3
               ? partyPicks.length
-              : x.flat
-                ? flatGames.length
-                : miniOrder.length
+              : x.settings?.crewMix === 4
+                ? partyOptions.length
+                : x.flat
+                  ? flatGames.length
+                  : miniOrder.length
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
         if (x.g === 7 && x.quick === true && r.rules.crewPick === r.k)
           crewStart(r)
@@ -1320,7 +1314,8 @@ export default {
         r.pausedAt == null &&
         !r.end &&
         r.voteDeadline &&
-        Date.now() >= r.voteDeadline &&
+        (Date.now() >= r.voteDeadline ||
+          (r.g === 7 && Date.now() >= (r.knockoutClose ?? Infinity))) &&
         (i >= 0 || a === 'tv')
       ) {
         if (r.g === 7) agentAdvance(r)
@@ -1413,6 +1408,7 @@ export default {
           // Shift the original clock, including a job's lead-in or a live spin.
           const delay = Math.max(0, now - r.pausedAt)
           if (r.voteDeadline != null) r.voteDeadline += delay
+          if (r.knockoutClose != null) r.knockoutClose += delay
           if (r.g === 3) resumeRoulette(r, delay)
           if (r.g === 2 && r.spin?.at) r.spin.at += delay
           delete r.pausedAt

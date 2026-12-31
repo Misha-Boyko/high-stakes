@@ -1,6 +1,6 @@
 // Keep the original room IDs. Arcade simulation indices start at zero.
 const arcadeSeconds = [
-  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18, 28, 20, 20, 24,
+  16, 20, 17, 20, 19, 18, 18, 15, 20, 18, 18, 18, 28, 20, 20, 40, 24, 20,
 ]
 const agentLead = 3
 const crewGrace = 4
@@ -28,43 +28,35 @@ function setupAgent(r) {
   r.history = []
   r.step = 0
   r.crewVersion = 1
-  r.crewRounds = r.rules.crewRounds
   r.crewDrinks = r.rules.crewDrinks
   r.flatOnly = false
-  r.lineup = []
   r.sippers = []
   if (r.practice && r.tour) {
-    r.lineup = [
-      ...(r.tour === partyPicks.length
+    const list =
+      r.tour === partyPicks.length
         ? partyPicks
-        : r.tour === flatGames.length
-          ? flatGames
-          : miniOrder),
+        : r.tour === partyOptions.length
+          ? partyOptions
+          : r.tour === flatGames.length
+            ? flatGames
+            : miniOrder
+    r.lineup = [...list]
+  } else if (r.practice) {
+    r.lineup = [
+      crewGames.includes(r.rules.crewPick) ? r.rules.crewPick : partyPicks[0],
     ]
-    r.crewRounds = r.lineup.length
-    return crewBrief(r)
+  } else {
+    // Build live rounds from an allowlist, including rematches from older rooms.
+    r.lineup = shuffledCrew([...allowedPicks(r.rules.crewList)])
+    const first = r.lineup.indexOf(r.rules.crewPick)
+    if (first > 0) r.lineup.unshift(...r.lineup.splice(first, 1))
   }
-  const mix = r.rules.crewMix
-  const pool =
-    mix === 3
-      ? partyPicks
-      : miniOrder.filter((k) => mix === 0 || needs3D(k) === (mix === 2))
-  r.crewRounds = Math.min(r.crewRounds, pool.length)
-  if (pool.includes(r.rules.crewPick)) r.lineup.push(r.rules.crewPick)
-  const recent = r.recentRaces ?? []
-  const add = (list) => {
-    const unused = list.filter((k) => !r.lineup.includes(k))
-    const fresh = unused.filter((k) => !recent.includes(k))
-    if (unused.length) r.lineup.push(pick(fresh.length ? fresh : unused))
-  }
-  if (!r.lineup.length) add(pool)
-  if (r.crewRounds >= 3 && mix === 0 && !needs3D(r.lineup[0]))
-    add(pool.filter(needs3D))
-  while (r.lineup.length < r.crewRounds) add(pool)
+  r.crewRounds = r.lineup.length
   r.recentRaces = [...r.lineup]
   crewBrief(r)
 }
 function crewPhase(r, phase, seconds) {
+  delete r.knockoutClose
   r.phase = phase
   r.step++
   r.acts = {}
@@ -89,7 +81,7 @@ function crewFallback(r) {
     r.tour = flatGames.length
     if (r.job >= r.crewRounds) return crewEnd(r)
   } else {
-    const candidates = flatGames
+    const candidates = r.practice ? flatGames : partyOptions
     const pool = shuffledCrew(candidates.filter((k) => !r.lineup.includes(k)))
     for (let n = r.job; n < r.lineup.length; n++)
       if (needs3D(r.lineup[n])) r.lineup[n] = pool.pop()
@@ -136,10 +128,9 @@ function agentSettleJob(r) {
     'Round ' +
       (r.job + 1) +
       ' · Nuts ' +
-      gains[0] +
-      '% · Bolts ' +
-      gains[1] +
-      '%',
+      miniScore(r.k, gains[0]) +
+      ' · Bolts ' +
+      miniScore(r.k, gains[1]),
   )
   delete r.bots
   if (r.history.length < r.crewRounds) return crewBrief(r)
@@ -165,19 +156,24 @@ function agentMove(r, i, x) {
   } else if (r.phase === 'play') {
     const elapsed =
       Date.now() - r.voteDeadline + (r.voteSeconds - agentLead) * 1000
-    if (elapsed < r.secs * 1000) return
-    const percent = (n) => Number.isInteger(n) && n >= 0 && n <= 100
+    // Knockout ends on the last ring-out. Other games always run to time.
+    if (elapsed < (r.k === 22 ? 6 : r.secs) * 1000) return
+    const validScore = (n) =>
+      Number.isInteger(n) && n >= 0 && n <= (r.k === 22 ? 4 : 100)
     if (r.practice) {
       if (
         !Array.isArray(v?.teams) ||
         v.teams.length !== 2 ||
-        !v.teams.every(percent)
+        !v.teams.every(validScore)
       )
         return
       r.acts[i] = { teams: v.teams }
     } else {
-      if (!percent(v?.crew)) return
+      if (!validScore(v?.crew)) return
       r.acts[i] = v.crew
+      // Don't leave everybody waiting for a disconnected phone after a win.
+      if (r.k === 22 && Object.keys(r.acts).length > r.p.length / 2)
+        r.knockoutClose ??= Date.now() + 2200
     }
   } else return
   const waiting = indices(r.p).some(

@@ -305,6 +305,10 @@ function applyRules(g, task) {
     if (!el.disabled)
       values[el.id] = el.type === 'checkbox' ? el.checked : Number(el.value)
   }
+  if (g === 7) {
+    values.crewList = selectedMinis()
+    if (!values.crewList.length) return
+  }
   if (g === 0) values.categories = categoryPool()
   closeM()
   if (task === 'save') return send('rules', values)

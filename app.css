@@ -1559,6 +1559,46 @@ dialog > .bar + .stack {
   flex: none;
   transform: rotate(-9deg);
 }
+#roundPrompt .shotReaction {
+  width: 68px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shotGlass {
+    transform-origin: 34px 21px;
+    animation: cheers 1s 0.22s ease-in-out 2;
+  }
+  .shotSpark {
+    transform-origin: 34px 22px;
+    animation: shotSpark 1s 0.22s ease-out 2;
+  }
+  @keyframes cheers {
+    25% {
+      transform: translateY(1px) rotate(-9deg);
+    }
+    49% {
+      transform: translateY(-1px) rotate(54deg);
+    }
+    70% {
+      transform: rotate(-6deg);
+    }
+  }
+  @keyframes shotSpark {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+  }
+}
 #roundPrompt b {
   display: block;
   font-size: 18px;

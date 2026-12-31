@@ -2,14 +2,16 @@
 // simulated once on the shared clock from the same latched inputs.
 const bashX = 180,
   bashY = 213,
-  bashPeriod = 4,
-  bashLock = bashPeriod - 1.4,
-  bashGo = bashLock + 0.15
-const bashRadius = (round) => 151 - Math.max(0, round - 2) * 12
-function bashStart(p, run, round) {
-  const radius = bashRadius(round) * 0.71
+  bashPeriod = 8,
+  bashLock = 6,
+  bashGo = bashLock + 0.16,
+  bashRest = 7.35
+const bashRadius = (round) => 151 - Math.min(round, 4) * 9
+const bashAlive = (crew) => crew.members.filter((m) => !m.p.car.out).length
+function bashStart(p, run) {
+  const radius = bashRadius(0) * 0.71
   const angle =
-    run.world.turns[round] +
+    run.world.angle +
     p.team * Math.PI +
     ((p.idx - (p.size - 1) / 2) * Math.PI) / Math.max(3, p.size)
   return {
@@ -17,7 +19,7 @@ function bashStart(p, run, round) {
     y: bashY + Math.sin(angle) * radius,
     vx: 0,
     vy: 0,
-    round,
+    round: 0,
     out: false,
     hit: -2,
   }
@@ -25,35 +27,42 @@ function bashStart(p, run, round) {
 const bashRound = (t) => Math.floor((t + 1e-6) / bashPeriod)
 arcade.push({
   name: 'Bumper Knockout',
-  how: 'Tap a rival or drag to aim. Knock them off the ring! Your team cushions hits.',
-  button: 'Drag to aim · Tap a rival',
+  how: 'Drag or tap to aim. Everyone fires at zero. Last team on the ring wins.',
+  button: 'Aim for 6s · Auto-fire at zero',
   did: 'launches survived',
   roast: 'went flying.',
   whole: true,
-  demoSeconds: 24,
+  demoSeconds: 40,
+  ownClock: true,
   linked: true,
   unit: 1000,
   make(random, secs) {
     return {
-      turns: Array.from({ length: secs / bashPeriod }, () =>
-        between(random, -0.56, 0.56),
-      ),
+      turns: Math.floor(secs / bashPeriod),
+      angle: between(random, -0.56, 0.56),
+      radius: bashRadius(0),
       round: 0,
     }
   },
   init(p, run) {
     p.x = p.y = p.did = 0
-    p.of = run.world.turns.length
-    p.car = bashStart(p, run, 0)
+    p.of = run.world.turns
+    p.car = bashStart(p, run)
   },
   guest(p, run) {
     const i = bashRound(run.t)
-    if (i >= p.of || run.t - i * bashPeriod < 0.82 + p.idx * 0.09) return {}
+    if (
+      p.car.out ||
+      run.finishedAt != null ||
+      i >= p.of ||
+      run.t - i * bashPeriod < 1.25 + p.idx * 0.35
+    )
+      return {}
     if (p.planRound !== i) {
-      const rivals = run.crews[1 - p.team].members
+      const rivals = run.crews[1 - p.team].members.filter((m) => !m.p.car.out)
       if (!rivals.length) return {}
       const target = rivals[Math.floor(p.random() * rivals.length)].p
-      const at = bashStart(target, run, i)
+      const at = target.car
       // Intercept the rival on their approach instead of aiming at
       // the empty pad they leave behind.
       const error = guestNails(p, i) ? 12 + 20 * (1 - p.skill) : 135
@@ -67,23 +76,24 @@ arcade.push({
   },
   step(p, run, dt, input) {
     const i = bashRound(run.t)
-    if (i >= p.of || p.n > i) return
+    if (p.car.out || run.finishedAt != null || i >= p.of || p.n > i) return
     if (p.aimRound !== i) {
       p.aimRound = i
-      p.x = p.y = 0
+      p.x = p.y = p.z = 0
       p.ready = false
     }
+    // A stale touch or a held finger from the last launch can't aim again.
+    if (input.taps) p.touchRound = i
     if (
       input.x != null &&
       (!p.me ||
-        input.down ||
         input.taps ||
-        input.x !== p.prevX ||
-        input.y !== p.prevY)
+        (p.touchRound === i &&
+          (input.down || input.x !== p.prevX || input.y !== p.prevY)))
     ) {
       p.prevX = input.x
       p.prevY = input.y
-      const pad = bashStart(p, run, i)
+      const pad = p.car
       let x = input.x - (input.originX ?? input.x),
         y = input.y - (input.originY ?? input.y)
       if (Math.hypot(x, y) <= 10) {
@@ -95,34 +105,46 @@ arcade.push({
         p.x = x / d
         p.y = y / d
         p.ready = true
+        p.z = i + 1
       }
     }
     if (run.t + 1e-6 >= i * bashPeriod + bashLock) {
       p.n = i + 1
-      p.z = p.ready ? 1 : 0
+      p.z = p.ready ? i + 1 : 0
     }
   },
   crew() {},
   resolve(run, dt) {
     const w = run.world
-    const i = bashRound(run.s)
-    if (i >= w.turns.length) return
+    if (run.finishedAt != null) return
+    // Leave enough time after the last physics tick for the shared trail
+    // buffer on live phones. All six seconds of aiming are playable.
+    const i = bashRound(run.s + run.delay)
+    if (i >= w.turns) return
     w.seats ??= run.crews.flatMap((c) => c.members)
     if (w.round !== i) {
       w.round = i
-      for (const { p } of w.seats) p.car = bashStart(p, run, i)
+      for (const { p } of w.seats) {
+        const b = p.car
+        b.round = i
+        b.launched = false
+        b.vx = b.vy = 0
+      }
     }
     const age = run.s - i * bashPeriod
-    if (age + 1e-6 < bashGo) return
-    const radius = bashRadius(i)
+    if (age + 1e-6 < bashGo || w.settled === i) return
+    const final = i === w.turns - 1
+    // The rim only moves during play. No one disappears while aiming.
+    const radius = (w.radius = final
+      ? bashRadius(i) * (1 - clamp((age - bashGo - 0.52) / 0.65, 0, 1))
+      : bashRadius(i) - 9 * clamp((age - bashGo) / 0.95, 0, 1))
     if (w.fired !== i) {
       w.fired = i
       if (run.sounds) tone(510, 0.11, 0.08)
       for (const { p, at } of w.seats) {
         const b = p.car
-        if (at.n !== i + 1 || at.z < 0.5) continue
-        const scale =
-          (335 + radius * 0.47) / Math.max(0.01, Math.hypot(at.x, at.y))
+        if (b.out || at.n !== i + 1 || at.z < i + 0.5) continue
+        const scale = (330 + i * 9) / Math.max(0.01, Math.hypot(at.x, at.y))
         b.vx = at.x * scale
         b.vy = at.y * scale
         b.launched = true
@@ -135,7 +157,7 @@ arcade.push({
       for (const { p } of w.seats) {
         const b = p.car
         if (b.out) continue
-        const pull = (b.launched ? 218 : 255) / radius
+        const pull = (b.launched ? 110 : 181) / bashRadius(i)
         b.vx += h * ((b.x - bashX) * pull - 2.5 * b.vx)
         b.vy += h * ((b.y - bashY) * pull - 2.5 * b.vy)
         b.x += b.vx * h
@@ -182,25 +204,32 @@ arcade.push({
           }
         }
       }
-      for (const { p, share } of w.seats) {
+      for (const { p } of w.seats) {
         const b = p.car
-        if (b.out || Math.hypot(b.x - bashX, b.y - bashY) <= radius) continue
+        if (
+          b.out ||
+          (radius > 0 && Math.hypot(b.x - bashX, b.y - bashY) <= radius)
+        )
+          continue
         b.out = run.s
-        const score = run.crews[1 - p.team]
-        // Drifting off on an untouched board should leave both crews at zero.
-        if (!score.members.some((m) => m.p.car.launched)) continue
-        score.sum += share
-        score.bonusAt = run.s
+        b.vx = b.vy = 0
+        run.crews[1 - p.team].bonusAt = run.s
         if (p.me && run.sounds) buzz(32)
       }
+      if (run.crews.some((c) => bashAlive(c) === 0)) {
+        run.finishedAt = run.s
+        break
+      }
     }
-    if (age >= bashPeriod - dt - 1e-6 && !w.doneRound?.[i]) {
-      w.doneRound ??= []
-      w.doneRound[i] = true
-      for (const { p } of w.seats) if (p.car.launched && !p.car.out) p.did++
+    if (run.finishedAt != null || age >= bashRest - 1e-6) {
+      w.settled = i
+      for (const { p } of w.seats) {
+        if (p.car.launched && !p.car.out) p.did++
+        p.car.vx = p.car.vy = 0
+      }
     }
   },
-  result: (c, run) => (100 * c.sum) / run.world.turns.length,
+  result: bashAlive,
   place(p, run) {
     const b = p.car
     if (b.out || !run.crews[p.team].members.some((m) => m.p === p))
@@ -210,10 +239,10 @@ arcade.push({
   draw(pen, run, crew, clock) {
     const w = run.world,
       i = w.round,
-      r = bashRadius(i)
+      r = Math.max(18, w.radius)
     const me = run.players[run.focus]
     const seats = w.seats ?? run.crews.flatMap((c) => c.members)
-    const aiming = w.fired !== i
+    const aiming = w.fired !== i && run.finishedAt == null
     const left = Math.max(0, i * bashPeriod + bashLock - clock)
     const pulse = calmArcade() ? 0 : Math.sin(clock * 6)
     const disc = (x, y, size, color) => {
@@ -241,7 +270,7 @@ arcade.push({
       roundBox(pen, x, y, 8 + (n % 19), 3 + (n % 3), 2)
       if (n % 3 === 0) arc(x + 12, y + 8, 3 + (n % 7), '#acf6ff52', 1.5)
     }
-    const rim = i >= 4 ? '#ff6955' : '#ff9350'
+    const rim = i === w.turns - 1 ? '#ff6955' : '#ff9350'
     disc(bashX, bashY + 16, r + 9, '#0628587a')
     disc(bashX, bashY + 10, r + 6, '#512753')
     disc(bashX, bashY + 7, r + 5, '#cd3955')
@@ -265,7 +294,7 @@ arcade.push({
     for (let n = 0; n < 12; n++) {
       pen.rotate(Math.PI / 6)
       pen.fillStyle = '#fff6ff30'
-      roundBox(pen, -2, r - 34, 4, 12, 2)
+      roundBox(pen, -2, Math.max(0, r - 34), 4, 12, 2)
     }
     pen.beginPath()
     for (let n = 0; n < 16; n++) {
@@ -284,8 +313,7 @@ arcade.push({
       for (const { p } of seats) {
         if (!p.me && me?.team !== p.team) continue
         const b = p.car
-        const ready =
-          Math.hypot(p.x, p.y) > 0.5 && (p.me ? p.aimRound === i : p.n >= i)
+        const ready = !b.out && p.z >= i + 0.5 && Math.hypot(p.x, p.y) > 0.5
         if (!ready) continue
         const size = p.me ? 74 + pulse * 2 : 50
         pen.save()
@@ -368,55 +396,62 @@ arcade.push({
         19,
         tint,
       )
-      arcadeText(
-        pen,
-        Math.round(this.result(c, run)) + '%',
-        x + 35,
-        29,
-        15,
-        '#fff',
-        34,
-      )
+      arcadeText(pen, String(bashAlive(c)), x + 36, 30, 21, '#161135', 34)
     }
-    arcadeText(pen, i + 1 + ' / ' + w.turns.length, 180, 29, 21, '#fff')
+    const final = i === w.turns - 1
+    arcadeText(
+      pen,
+      final ? 'FINAL' : 'TURN ' + (i + 1),
+      180,
+      30,
+      20,
+      '#fff',
+      80,
+    )
     if (aiming) {
       const width = (312 * left) / bashLock
       pen.fillStyle = '#21123a'
       roundBox(pen, 20, 46, 320, 9, 5)
-      pen.fillStyle = left > 0.5 ? '#b5ff83' : '#ffcb55'
+      pen.fillStyle = left > 1 ? '#b5ff83' : '#ffcb55'
       roundBox(pen, 24, 48, Math.max(5, width), 5, 3)
     }
-    const label = aiming
-      ? left > 0
-        ? 'DRAG TO AIM'
-        : 'LOCKED!'
-      : me?.car.out
-        ? 'OUT!'
-        : run.s - i * bashPeriod - bashGo < 0.44
-          ? 'GO!'
-          : i === w.turns.length - 1
-            ? 'FINAL!'
-            : i >= 2
-              ? 'RING SHRINKS'
-              : 'BUMP!'
-    if (run.done == null) {
-      pen.fillStyle = '#1a1338'
-      roundBox(pen, 28, 378, 119, 33, 16)
-      arcadeText(pen, label, 87, 401, 18, '#fff', 105)
-      arcadeText(
-        pen,
-        aiming
-          ? left > 0
-            ? 'TAP A RIVAL'
-            : 'READY?'
-          : run.s - me?.car.saved < 0.35
-            ? 'SOFT BUMP!'
-            : seats.filter(({ p }) => p.car.out).length + ' OUT',
-        279,
-        402,
-        19,
-        '#fff',
-      )
-    }
+    const status =
+      run.finishedAt != null
+        ? bashAlive(run.crews[0])
+          ? 'GOLD WINS!'
+          : bashAlive(run.crews[1])
+            ? 'BLUE WINS!'
+            : 'DRAW!'
+        : aiming
+          ? left <= 0
+            ? 'LOCKED!'
+            : (me?.car.out
+                ? 'OUT · WATCHING'
+                : !me
+                  ? 'AUTO-FIRE'
+                  : me.z >= i + 0.5
+                    ? 'AIM SET · FIRE'
+                    : 'AIM · AUTO-FIRE') +
+              ' IN ' +
+              Math.ceil(left) +
+              's'
+          : run.s - i * bashPeriod - bashGo < 0.4
+            ? 'GO!'
+            : final
+              ? 'SUDDEN DEATH'
+              : me?.car.out
+                ? 'OUT · WATCHING'
+                : 'HOLD ON!'
+    pen.fillStyle = '#171635'
+    roundBox(pen, 51, 376, 258, 37, 19)
+    arcadeText(
+      pen,
+      status,
+      180,
+      402,
+      22,
+      aiming && left <= 1 ? '#ffbb58' : '#fff2d9',
+      235,
+    )
   },
 })

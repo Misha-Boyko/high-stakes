@@ -1,5 +1,6 @@
 import {
   readFileSync as read,
+  existsSync,
   writeFileSync as write,
   cpSync,
   mkdirSync,
@@ -43,6 +44,8 @@ page = page
       'games3d/shootout.js',
       'games3d/wingsuit.js',
       'bumper.js',
+      'volley.js',
+      'turf.js',
       'minigames.js',
       'crew-live.js',
       'agent.js',
@@ -93,6 +96,10 @@ page = page.replace("'__FEED_TITLE__'", () =>
   JSON.stringify(file('logos/feed-zach.svg')),
 )
 page = page.replace("'__SNACKS__'", () => JSON.stringify(menu))
+const shotGif = existsSync('media/shot.gif')
+  ? 'data:image/gif;base64,' + read('media/shot.gif').toString('base64')
+  : ''
+page = page.replace("'__SHOT_GIF__'", () => JSON.stringify(shotGif))
 const words = JSON.parse(file('words.json'))
 page = page.replace("'__CATEGORY_LIST__'", () =>
   JSON.stringify(Object.keys(words)),

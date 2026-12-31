@@ -66,7 +66,7 @@ function crewFrame(canvas) {
   const pen = agentPen(canvas)
   if (!pen) return
   arcadeDraw(pen, run, Math.max(0, now), crewLooks(r.team, r.names))
-  if (now < 0 || now >= run.secs) {
+  if (now < 0 || (!run.game.ownClock && now >= run.secs)) {
     pen.fillStyle = '#100f1ab5'
     pen.fillRect(0, 0, arcadeW, arcadeH)
     if (now < 0) {
@@ -106,7 +106,11 @@ function crewDemoFrame(canvas) {
   const k = Number(canvas.dataset.demo) - 1
   const now = performance.now() / 1000
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (crewDemo?.canvas !== canvas || now - crewDemo.from > 13) {
+  if (
+    crewDemo?.canvas !== canvas ||
+    crewDemo.over ||
+    now - crewDemo.from > 16
+  ) {
     const team = r?.team ?? [0, 1, 0, 1, 0, 1]
     const names = r?.names ?? ['You', 'Alex', 'Sam', 'Jake', 'Zoe', 'Maya']
     crewDemo = arcadeRun({
