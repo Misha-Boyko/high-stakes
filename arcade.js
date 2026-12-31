@@ -339,11 +339,66 @@ const arcade = {
     speed: 190,
     make(random, secs) {
       const list = []
-      for (let at = 1.8; at < secs - 0.75;) {
-        const high = list.length > 1 && random() < 0.3
-        list.push({ at, high })
-        at += between(random, 0.92, 1.6 - 0.5 * (at / secs))
+      // Jump flight lasts 0.70 s. Keep enough space to land between jumps,
+      // but a low beam can follow much closer to catch an extra tap.
+      const sequence = (start, beat, pattern) => {
+        let at = start
+        for (const [i, kind] of pattern.entries()) {
+          const high = kind === 'beam'
+          const wide = kind === 'crate'
+          if (i) {
+            const duck = high || list.at(-1).high
+            at += (duck ? beat * 0.67 : beat) + between(random, -0.02, 0.02)
+          }
+          if (at > secs - 0.8) return
+          list.push({
+            at,
+            high,
+            radius: wide ? 29 : 17,
+            height: wide ? 44 : 30,
+          })
+        }
       }
+      const pick = (...patterns) =>
+        patterns[Math.floor(random() * patterns.length)]
+      sequence(1.8, 1.05, ['post', 'post', 'beam'])
+      sequence(
+        4.65,
+        0.94,
+        pick(
+          ['crate', 'post', 'beam'],
+          ['post', 'beam', 'crate'],
+          ['crate', 'beam', 'post'],
+        ),
+      )
+      sequence(
+        7.25,
+        0.9,
+        pick(
+          ['post', 'beam', 'post', 'crate'],
+          ['crate', 'post', 'beam', 'post'],
+          ['post', 'post', 'beam', 'crate'],
+        ),
+      )
+      sequence(
+        10.45,
+        0.85,
+        pick(
+          ['post', 'crate', 'beam', 'post'],
+          ['post', 'beam', 'crate', 'post'],
+          ['crate', 'beam', 'post', 'post'],
+        ),
+      )
+      sequence(
+        13.55,
+        0.8,
+        pick(
+          ['post', 'post', 'beam', 'crate', 'beam', 'post'],
+          ['crate', 'beam', 'post', 'post', 'beam', 'crate'],
+          ['post', 'beam', 'crate', 'beam', 'post', 'post'],
+          ['post', 'beam', 'post', 'crate', 'beam', 'post'],
+        ),
+      )
       return { list }
     },
     init(p, run) {
@@ -379,14 +434,14 @@ const arcade = {
       // Where this obstacle stands, measured from the player.
       const gap = (next.at - run.t) * this.speed - (p.x - 150)
       if (
-        Math.abs(gap) < 17 &&
+        Math.abs(gap) < next.radius &&
         !p.tripped &&
-        (next.high ? p.y > 34 : p.y < 30)
+        (next.high ? p.y > 34 : p.y < next.height)
       ) {
         p.tripped = true
         hurt(p, run, 0.65)
       }
-      if (gap < -17) {
+      if (gap < -next.radius) {
         if (!p.tripped) good(p, p.next)
         p.tripped = false
         p.next++
@@ -431,16 +486,35 @@ const arcade = {
     },
     result: crewShare,
     draw(pen, run, c, t) {
-      arcadeFloor(pen, t * 190, frameH, floorY, scenes.hall)
-      for (const { at, high } of run.world.list) {
-        const x = 150 + (at - t) * 190
+      arcadeFloor(pen, t * this.speed, frameH, floorY, scenes.hall)
+      for (const { at, high, radius, height } of run.world.list) {
+        const x = 150 + (at - t) * this.speed
         if (x < -30 || x > arcadeW + 30) continue
         if (high) {
           pen.fillStyle = '#3a3350'
           pen.fillRect(x - 5, 0, 10, floorY - 95)
           glow(pen, '#ff4d6d', () => pen.fillRect(x - 13, floorY - 98, 26, 40))
-        } else
-          glow(pen, '#ff9d3c', () => pen.fillRect(x - 6, floorY - 30, 12, 30))
+        } else {
+          const half = radius - 11
+          const top = floorY - height
+          glow(pen, '#ff9d3c', () =>
+            roundBox(pen, x - half, top, half * 2, height, 3),
+          )
+          if (half > 6) {
+            pen.fillStyle = '#bd4c20'
+            pen.fillRect(x - half + 3, top + 6, half * 2 - 6, height - 10)
+            pen.strokeStyle = '#ff932e'
+            pen.lineWidth = 5
+            pen.beginPath()
+            pen.moveTo(x - half + 4, top + 6)
+            pen.lineTo(x + half - 4, floorY - 4)
+            pen.moveTo(x + half - 4, top + 6)
+            pen.lineTo(x - half + 4, floorY - 4)
+            pen.stroke()
+          }
+          pen.fillStyle = '#ffe19b'
+          pen.fillRect(x - half + 1, top + 1, half * 2 - 2, 3)
+        }
       }
       drawLinks(
         pen,
@@ -451,17 +525,31 @@ const arcade = {
       )
       const mine = c.members.find((m) => m.p.me)?.p
       const next = run.world.list[mine?.next]
-      if (next && mine.y === 0) {
-        const eta = next.at - t - (mine.x - 150) / this.speed
-        if (eta < 0.5 && eta > 0.16)
+      // The next beam can be on screen before we land. Keep its warning
+      // above the jump arc, clear of names, and give it priority over streaks.
+      if (mine) {
+        const eta = next && next.at - t - (mine.x - 150) / this.speed
+        const warn =
+          next &&
+          !mine.tripped &&
+          (next.high
+            ? eta < 0.5 && eta > -0.06
+            : mine.y === 0 &&
+              // The whole crate has to pass while the runner's feet are clear.
+              (next.height > 30
+                ? eta < 0.46 && eta > 0.25
+                : eta < 0.5 && eta > 0.16))
+        if (warn)
           arcadeText(
             pen,
             next.high ? 'STAY LOW' : 'JUMP!',
             mine.x,
-            138,
-            20,
+            32,
+            22,
             next.high ? '#ff899b' : '#ffce75',
           )
+        else if (mine.popAt < 0.32 && mine.streak >= 3)
+          arcadeText(pen, mine.pop, mine.x, 32, 18, '#ffd068')
       }
       // The stripe follows the chain's real displacement. The notch at
       // center stays fixed so the pull is legible against a moving floor.
@@ -933,7 +1021,7 @@ function arcadeHero(pen, run, p, x, y, look, named, mood) {
       p.me ? 34 : 50,
     )
   p.popAt += run.beat60 / 60
-  if (!p.me || p.popAt > 0.45 || textY < 44) return
+  if (!p.me || run.game.tug || p.popAt > 0.45 || textY < 44) return
   const hot = p.streak > 2
   arcadeText(
     pen,

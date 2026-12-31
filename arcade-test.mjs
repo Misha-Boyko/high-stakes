@@ -77,6 +77,41 @@ const jump = drive(9, {}, 1.52)
 jump.input.taps++
 arcadeStep(jump, 2.21)
 assert(jump.players[2].x - drive(9, {}, 2.21).players[2].x > 15)
+// Every Chain Run finishes with a burst, without requiring a midair jump.
+// A wide crate needs better timing than the first orange post.
+const layouts = new Set()
+for (const seed of seeds) {
+  const run = arcadeRun({ ...testCrew, seed, k: 9, secs: seconds[9] })
+  const { list } = run.world
+  const first = list[0],
+    crate = list.find((o) => o.height > first.height)
+  assert.equal(list.length, 20)
+  assert(crate.radius > first.radius)
+  assert(list.at(-1).at + 0.8 <= run.secs)
+  assert(list.at(-1).at - list.at(-6).at < 3.2)
+  layouts.add(
+    list
+      .map((o) => (o.high ? 'B' : o.height === first.height ? 'P' : 'C'))
+      .join(''),
+  )
+  arcadeStep(run, run.secs + 3)
+  assert(run.players.every((p) => p.n === list.length))
+}
+assert(layouts.size > 1)
+const clearAt = (wide, lead) => {
+  const run = drive(9, {}, 0)
+  const { list } = run.world
+  const obstacle = wide ? list.find((o) => o.height > 30) : list[0]
+  run.world.list = [{ ...obstacle, at: 1.8 }]
+  const crossing = 1.8 - (run.players[0].home - 150) / run.game.speed
+  arcadeStep(run, crossing - lead)
+  run.input.taps++
+  arcadeStep(run, 2.15)
+  return run.players[0].n === 1
+}
+assert(clearAt(false, 0.21))
+assert(!clearAt(true, 0.21))
+assert(clearAt(true, 0.34))
 // A short drag and a long drag in the same direction give different
 // impulses. Replay the actual locked vectors through the shared trail.
 function launch(distance) {
