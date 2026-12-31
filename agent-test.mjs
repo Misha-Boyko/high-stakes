@@ -355,6 +355,28 @@ await job()
 assert.equal(load().history[0].drinks, null)
 await ready()
 assert.equal(load().phase, 'pick')
+// With moles off it is only the games: no warm-up, roles, captains or accusing.
+s = await open(6, { mole: 0 })
+assert.equal(s.phase, 'pick')
+assert(!('mole' in s) && !s.moleOn)
+assert.deepEqual(load().moles, [])
+const phases = new Set()
+for (let k = 0; k < 40 && !load().end; k++) {
+  phases.add(load().phase)
+  if (load().phase === 'play') {
+    unlock()
+    for (const i of seats()) await act(report(load().team[i] ? 40 : 90), i)
+    const { drinks } = load().history.at(-1)
+    assert.equal(drinks.loser, 1)
+    assert.equal(load().team[drinks.give], 0, 'The best winner gives')
+  } else await ready()
+}
+assert.deepEqual([...phases], ['pick', 'play', 'reveal', 'drink'])
+assert.deepEqual(
+  load().result.pay,
+  load().team.map((t) => (t ? 0 : 300)),
+)
+assert(load().result.sips.every((n) => n === 0))
 console.log('Double Agent crews, secrets, scoring, payouts and timeouts passed')
 
 // Real phones, driven by hand.
@@ -467,8 +489,16 @@ for (let guard = 0; guard < 60 && !solo.w.eval('r.end'); guard++) {
         solo.w.document.querySelectorAll('.reveal .crewRow').length,
         7,
       )
-    else assert.match(solo.$('.drinkTime').textContent, /Drink!|safe|Hand/)
-    solo.$('.game .primary').click()
+    else {
+      const { sips } = settings().history.at(-1).drinks
+      assert.equal(
+        solo.w.document.querySelectorAll('.glass').length,
+        sips.filter((n) => n).length,
+        'Every screen names everybody who drinks',
+      )
+    }
+    assert(!solo.$('.game .primary'), 'Nobody has to press a button')
+    solo.$('.skip').click()
   }
   await solo.wait()
 }
@@ -488,7 +518,7 @@ for (const [i, p] of party.entries()) {
 }
 await host.sync()
 host.$('.tile-6').click()
-for (const id of ['driller', 'talkSeconds', 'agentDrinks'])
+for (const id of ['driller', 'talkSeconds', 'agentDrinks', 'mole'])
   assert(host.$('#' + id))
 host.$('#applyRules').click()
 await host.wait()

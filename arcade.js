@@ -814,8 +814,12 @@ const arcade = [
     },
     step(p, run, dt, input) {
       if (!input.taps) return
-      p.n += input.taps
       p.kick = 1
+      // A mouse clicks faster than a thumb taps. Past this speed the extra
+      // taps do nothing, so phones and computers drill the same.
+      if (run.t < (p.free ?? 0)) return
+      p.free = run.t + 0.14
+      p.n++
       if (p.me) tone(180 + (p.n % 4) * 25, 0.04, 0.04)
     },
     guest(p, run) {

@@ -429,3 +429,18 @@
 .tv .mode-6 .reveal h4 {
   font-size: 6vh;
 }
+
+/* Who drinks has to be readable from across the table. */
+.drinkTime .glasses {
+  margin: 10px 0;
+}
+.drinkTime .glass b {
+  color: #fff;
+  font-size: 28px;
+}
+.drinkTime .glass.own {
+  outline: 4px solid #2b1703;
+}
+.tv .drinkTime .glass b {
+  font-size: 5vh;
+}

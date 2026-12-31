@@ -372,7 +372,8 @@ function rulesFor(r, input = {}) {
         : 1,
     goal: [1000, 1500, 2500].includes(v.goal) ? v.goal : 1500,
     driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
-    talkSeconds: [10, 20, 40].includes(v.talkSeconds) ? v.talkSeconds : 20,
+    talkSeconds: [10, 15, 30].includes(v.talkSeconds) ? v.talkSeconds : 15,
+    mole: v.mole === 0 ? 0 : 1,
     agentDrinks: [0, 1, 2].includes(v.agentDrinks) ? v.agentDrinks : 1,
   }
 }

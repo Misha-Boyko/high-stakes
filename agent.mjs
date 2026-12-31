@@ -5,8 +5,10 @@
 // A match moves through phases. Each one ends when everybody has finished or
 // when its time runs out:
 // warmup > role > six jobs of (pick > play > reveal > [drink]) > accuse > end
+// The host can turn moles off. Then it's only the games, with no warm-up, roles,
+// captains or accusing.
 const agentPay = { win: 300, tie: 150, name: 200, wrong: 100, mole: 600 }
-const agentSeconds = { role: 25, pick: 16, reveal: 10, accuse: 30 }
+const agentSeconds = { role: 25, pick: 16, reveal: 7, accuse: 30 }
 // How long each arcade game runs, in the order arcade.js lists them.
 const arcadeSeconds = [
   // The flat games in arcade.js.
@@ -47,7 +49,9 @@ function setupAgent(r) {
   // A guaranteed mole on a crew of two would be obvious to the other player.
   r.sureMoles = seats.length >= 6
   r.moles = [0, 1].flatMap((t) =>
-    r.sureMoles || Math.random() < 0.6 ? [pick(agentCrew(r, t))] : [],
+    r.rules.mole && (r.sureMoles || Math.random() < 0.6)
+      ? [pick(agentCrew(r, t))]
+      : [],
   )
   r.idle = seats.map(() => 0)
   r.depth = [0, 0]
@@ -67,6 +71,7 @@ function setupAgent(r) {
   r.lineup = [...agentShuffle([...deep, ...flat]), agentParkour]
   r.warm = null
   r.step = 0
+  if (!r.rules.mole) return agentNextJob(r)
   // Everyone warms up on the finale, before anybody has a reason to miss.
   // That puts an honest score on record for the job worth double.
   r.finale = r.lineup[agentJobs - 1]
@@ -98,9 +103,12 @@ function agentGame(r, phase, lead) {
 }
 function agentNextJob(r) {
   r.job++
-  if (r.job >= agentJobs) return agentPhase(r, 'accuse')
+  if (r.job >= agentJobs)
+    return r.rules.mole ? agentPhase(r, 'accuse') : agentFinish(r)
   r.k = r.lineup[r.job]
   r.drillers = [null, null]
+  // Without moles, just show the next game for a moment.
+  if (!r.rules.mole) return agentPhase(r, 'pick', 8)
   // Skip a missing captain so a dead phone never stalls its crew.
   r.captains = [0, 1].map((t) => {
     const crew = agentCrew(r, t)
@@ -189,7 +197,12 @@ function agentDrinks(r, results, gains, boost) {
         (+(r.team[j] === loser) + +(worst.length < 3 && worst.includes(j)))
       : 0,
   )
-  const star = loser < 0 ? null : r.drillers[1 - loser]
+  // Without a Driller, the winning crew's best player gives.
+  const best = here
+    .filter((j) => r.team[j] === 1 - loser)
+    .sort((a, b) => results[b].score - results[a].score)[0]
+  const star =
+    loser < 0 ? null : r.rules.mole ? r.drillers[1 - loser] : (best ?? null)
   const give = star != null && results[star].score >= 75 ? star : null
   sips.forEach((n, j) => (r.sips[j] += n))
   return {
@@ -201,9 +214,9 @@ function agentDrinks(r, results, gains, boost) {
   }
 }
 function agentFinish(r) {
-  const named = r.p.map((_, j) => r.acts[j] ?? null)
+  const named = r.p.map((_, j) => (r.rules.mole ? r.acts[j] : null) ?? null)
   for (const j of indices(r.p)) {
-    if (!agentBot(r, j)) continue
+    if (!agentBot(r, j) || !r.rules.mole) continue
     // Guests suspect whoever has scored worst while drilling.
     const doubt = (i) =>
       Math.random() * 60 +
@@ -267,7 +280,8 @@ function agentAdvance(r) {
     r.warm = agentResults(r)
     agentPhase(r, 'role')
   } else if (r.phase === 'pick') {
-    r.drillers = r.drillers.map((j, t) => j ?? pick(agentChoices(r, t)))
+    if (r.rules.mole)
+      r.drillers = r.drillers.map((j, t) => j ?? pick(agentChoices(r, t)))
     agentGame(r, 'play', 5)
   } else if (r.phase === 'play') agentSettleJob(r)
   else if (r.phase === 'reveal' && r.history.at(-1).drinks)
@@ -280,7 +294,7 @@ function agentMove(r, i, x) {
   if (r.g !== 6 || r.end || !x || x.step !== r.step) return
   const { v } = x
   const t = r.team[i]
-  if (r.phase === 'pick') {
+  if (r.phase === 'pick' && r.rules.mole) {
     const captain = i === r.captains[t] && r.drillers[t] == null
     if (captain) {
       if (!agentChoices(r, t).includes(v)) return
@@ -316,10 +330,12 @@ function agentView(r, i, s) {
   s.away = indices(r.p).filter((j) => agentAway(r, j))
   s.locked = Object.keys(r.acts).map(Number)
   s.total = s.locked.length
-  if (r.phase === 'pick') s.choices = [0, 1].map((t) => agentChoices(r, t))
+  s.moleOn = !!r.rules.mole
+  if (r.phase === 'pick' && r.rules.mole)
+    s.choices = [0, 1].map((t) => agentChoices(r, t))
   if (i < 0) return
   s.mine = r.acts[i] == null ? null : r.phase === 'accuse' ? r.acts[i] : true
-  if (r.phase !== 'warmup' && !r.end) s.mole = isMole(r, i)
+  if (s.moleOn && r.phase !== 'warmup' && !r.end) s.mole = isMole(r, i)
   if (r.practice && ['warmup', 'play'].includes(r.phase)) s.bots = r.bots
 }
 

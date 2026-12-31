@@ -501,7 +501,7 @@ const tips = [
   [
     'Two crews play six live games. Run rooftops, shoot straight, fly together. Every game needs the whole crew.',
     'Each job has a Driller who counts extra. A mole may be tripping on purpose, but so might your clumsy mate.',
-    'After each job the losing crew drinks. The deepest crew wins $300 each. Naming your mole at the end pays $200. Drinks are optional.',
+    'After each job the losing crew drinks. The deepest crew wins $300 each. Naming your mole at the end pays $200. Moles and drinks can be turned off.',
   ],
 ]
 

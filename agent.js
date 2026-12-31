@@ -20,7 +20,9 @@ const agentPlaying = (s) => ['warmup', 'play'].includes(s.phase)
 function agentAction(s) {
   const t = s.team[s.me]
   if (s.phase === 'pick')
-    return s.captains[t] === s.me && s.drillers[t] == null ? 'pick' : ''
+    return s.moleOn && s.captains[t] === s.me && s.drillers[t] == null
+      ? 'pick'
+      : ''
   if (s.mine != null) return ''
   if (agentPlaying(s)) return 'play'
   return ['role', 'accuse'].includes(s.phase) ? s.phase : ''
@@ -485,15 +487,21 @@ function agentFlip() {
   render()
 }
 const agentRoleButton = () =>
-  display ? '' : btn('Check my role', "panel('Your role',agentRole())", 'quiet')
+  display || !r.moleOn
+    ? ''
+    : btn('Check my role', "panel('Your role',agentRole())", 'quiet')
+// Nobody has to press anything after a game. The clock moves everyone on.
+const agentSkip = (label = 'Skip') =>
+  display || r.mine != null ? '' : btn(label, agentTap(true), 'quiet skip')
 function agentPickView() {
   const mine = agentAction(r) === 'pick'
   const game = arcade[r.k]
+  const next = `<div class="nextUp">${demoCanvas()}<div><small>Next up</small><h3>${game.name}</h3><p>${game.how}</p></div></div>`
+  if (!r.moleOn)
+    return `${next}${agentColumns((j) => agentRow(j, r.history.length ? 'Average ' + agentAverage(j) : ''))}${agentSkip('Ready')}`
   const best = (j) => {
-    const scores = r.history.map((h) => h.results[j].score)
-    return scores.length
-      ? 'Average ' +
-          Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+    return r.history.length
+      ? 'Average ' + agentAverage(j)
       : 'Warm-up ' + r.warm[j].score
   }
   const lines = agentColumns((j, t) => {
@@ -519,8 +527,13 @@ function agentPickView() {
         : `${agentName(r.drillers[t])} drill${r.drillers[t] === r.me ? '' : 's'} for the ${crews[t]}.`
   const ready =
     r.practice && !mine ? primary('Start the game', agentTap(true)) : ''
-  return `<div class="nextUp">${demoCanvas()}<div><small>Next up</small><h3>${game.name}</h3><p>${game.how}</p></div></div><p>${line}</p>${lines}${ready}${agentRoleButton()}`
+  return `${next}<p>${line}</p>${lines}${ready}${agentRoleButton()}`
 }
+const agentAverage = (j) =>
+  Math.round(
+    r.history.reduce((sum, h) => sum + h.results[j].score, 0) /
+      r.history.length,
+  )
 function agentReveal(fresh) {
   const { k, results, drillers, gains, boost } = r.history.at(-1)
   // Drillers flip last.
@@ -530,7 +543,8 @@ function agentReveal(fresh) {
   const table = agentColumns(
     (j) => {
       const x = results[j]
-      const warm = r.job === 5 ? `<br>Warm-up ${r.warm[j].score}` : ''
+      const warm =
+        r.job === 5 && r.moleOn ? `<br>Warm-up ${r.warm[j].score}` : ''
       return agentRow(
         j,
         agentStat(k, x) + warm,
@@ -541,14 +555,7 @@ function agentReveal(fresh) {
     },
     crews.map((name, t) => `${name} ${gains[t] / boost}%`),
   )
-  const next =
-    display || r.mine != null
-      ? ''
-      : primary(
-          r.history.at(-1).drinks ? 'Who drinks?' : 'Next',
-          agentTap(true),
-        )
-  return `<div class="reveal${fresh ? ' fresh' : ''}"><h3>${arcade[k].name}</h3>${table}</div>${next}<small class="agentWait"></small>`
+  return `<div class="reveal${fresh ? ' fresh' : ''}"><h3>${arcade[k].name}</h3>${table}</div>${agentSkip()}`
 }
 // A break with one clear instruction for everybody.
 function agentGlasses(sips) {
@@ -558,15 +565,26 @@ function agentGlasses(sips) {
     .sort((a, b) => b[0] - a[0])
     .map(
       ([n, j]) =>
-        `<div class="glass" style="--av:${playerColor(j)}"><b>${agentName(j)}</b><span aria-hidden="true">${'🍺'.repeat(Math.min(n, 6))}</span><small>${sipsText(n)}</small></div>`,
+        `<div class="glass${j === r.me ? ' own' : ''}" style="--av:${playerColor(j)}"><b>${agentName(j)}</b><span aria-hidden="true">${'🍺'.repeat(Math.min(n, 6))}</span><small>${sipsText(n)}</small></div>`,
     )
     .join('')}</div>`
 }
 function agentDrink() {
   const { sips, loser, worst, give, amount } = r.history.at(-1).drinks
   const own = display ? null : sips[r.me]
-  const title =
-    display || own ? 'Drink!' : give === r.me ? 'Hand them out!' : 'You’re safe'
+  // Every screen names everybody who drinks, so nobody gets away with it.
+  const anyone = sips.some((n) => n)
+  const title = !anyone
+    ? 'Nobody drinks'
+    : loser < 0
+      ? 'Drink!'
+      : `${crews[loser]} drink!`
+  const you =
+    display || !anyone
+      ? ''
+      : own
+        ? `<strong>You: ${sipsText(own)}</strong>`
+        : '<strong>You’re safe</strong>'
   const why = [
     loser < 0
       ? 'A tie, so neither crew drinks.'
@@ -579,11 +597,7 @@ function agentDrink() {
     give == null
       ? ''
       : `<p class="gift">⛏ ${give === r.me ? 'You carried your crew. Give' : esc(r.names[give]) + ' carried the crew and gives'} out <b>${sipsText(amount)}</b>. Say who!</p>`
-  const next =
-    display || r.mine != null
-      ? ''
-      : primary(own ? 'Done. Next job' : 'Next job', agentTap(true))
-  return `<div class="drinkTime${own === 0 ? ' safe' : ''}"><h3>${title}</h3>${own ? `<strong>${sipsText(own)}</strong>` : ''}<p>${why.join(' ')}</p></div>${agentGlasses(sips)}${gift}${next}<small>Optional · Any drink · <span class="agentWait"></span></small>${agentRoleButton()}`
+  return `<div class="drinkTime${anyone ? '' : ' safe'}"><h3>${title}</h3>${agentGlasses(sips)}${you}<p>${why.join(' ')}</p></div>${gift}<small>Optional · Any drink</small>${agentSkip()}${agentRoleButton()}`
 }
 function agentAccuse() {
   if (display)
@@ -627,7 +641,7 @@ function agentVerdict() {
         ? 'Dead heat!'
         : 'Out-drilled!'
   const gain = (pay[r.me] > 0 ? '+' : '') + cash(pay[r.me])
-  return [title, `${race} · <b>${gain}</b>`]
+  return [r.moleOn || !won ? title : 'You win!', `${race} · <b>${gain}</b>`]
 }
 // Their lowest score, beside what they did before they had a reason to miss.
 function agentChoke(j) {
@@ -640,7 +654,7 @@ function agentChoke(j) {
 function agentEnd() {
   const { moles, caught, named, pay, sips } = r.result
   const [title, detail] = agentVerdict()
-  const unmasked = crews
+  const unmasked = (r.moleOn ? crews : [])
     .map((name, t) => {
       const mole = moles.find((j) => r.team[j] === t)
       return `<div class="unmasked crew-${t}">${mole == null ? `<b>${name}: no mole</b><small>They missed all by themselves.</small>` : `<b>${name} mole: ${agentName(mole)} · ${caught.includes(mole) ? 'Caught' : 'Not caught'}</b>${agentChoke(mole)}`}</div>`
@@ -648,13 +662,15 @@ function agentEnd() {
     .join('')
   const table = agentColumns((j) => {
     const who = named[j]
-    const note = moles.includes(j)
-      ? 'Mole'
-      : who == null
-        ? 'Named no one'
-        : who < 0
-          ? 'Said nobody'
-          : 'Named ' + (who === r.me ? 'you' : esc(r.names[who]))
+    const note = !r.moleOn
+      ? 'Average ' + agentAverage(j)
+      : moles.includes(j)
+        ? 'Mole'
+        : who == null
+          ? 'Named no one'
+          : who < 0
+            ? 'Said nobody'
+            : 'Named ' + (who === r.me ? 'you' : esc(r.names[who]))
     return agentRow(
       j,
       note + (sips?.[j] ? ` · <em>🍺 ${sipsText(sips[j])}</em>` : ''),
@@ -665,7 +681,7 @@ function agentEnd() {
     !display && sips?.[r.me]
       ? `<p class="gift">🍺 Last drink: <b>${sipsText(sips[r.me])}</b>${moles.includes(r.me) ? ' for getting caught' : ' for getting fooled'}. Optional, any drink.</p>`
       : ''
-  return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div>${agentRace()}${unmasked}${last}${table}`
+  return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div>${agentRace()}${unmasked}${sips?.some((n) => n) ? `<div class="drinkTime"><h3>Last drinks!</h3>${agentGlasses(sips)}</div>` : ''}${last}${table}`
 }
 function agent() {
   const id = r.session + '.' + r.round + '.' + r.step
@@ -711,6 +727,8 @@ document.addEventListener('visibilitychange', () => {
 function agentImpact(s) {
   const { winner, moles, caught, pay } = s.result
   const names = moles.map((j) => s.names[j]).join(' & ')
+  if (display && !s.moleOn)
+    return impact('bang', winner < 0 ? 'Dead heat!' : crews[winner] + ' win!')
   if (display)
     return impact('bang', moles.length ? 'Unmasked!' : 'No moles!', names)
   const gain = pay[s.me]
@@ -729,7 +747,16 @@ function agentRules(options) {
   const choice = (label, id, values, current) =>
     `<label class="bar rule">${label}<select id="${id}">${values.map(([n, text]) => `<option value="${n}" ${n === current ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`
   return (
-    '<small>Two crews play six live teamwork games. A mole trips on purpose. With 6 or 7 players each crew has one. With 4 or 5 it might not.</small>' +
+    '<small>Two crews play six live teamwork games. With moles on, a traitor trips on purpose. With 6 or 7 players each crew has one. With 4 or 5 it might not.</small>' +
+    choice(
+      'Secret moles',
+      'mole',
+      [
+        [1, 'On'],
+        [0, 'Off, just the games'],
+      ],
+      options.mole ?? 1,
+    ) +
     choice(
       'Drinks',
       'agentDrinks',
@@ -741,16 +768,16 @@ function agentRules(options) {
       options.agentDrinks ?? 1,
     ) +
     choice(
-      'Driller counts',
+      'Driller counts (with moles)',
       'driller',
       [2, 3, 4].map((n) => [n, '×' + n]),
       options.driller ?? 3,
     ) +
     choice(
-      'Time to drink and argue',
+      'Time to drink',
       'talkSeconds',
-      [10, 20, 40].map((n) => [n, n + ' sec']),
-      options.talkSeconds ?? 20,
+      [10, 15, 30].map((n) => [n, n + ' sec']),
+      options.talkSeconds ?? 15,
     )
   )
 }
