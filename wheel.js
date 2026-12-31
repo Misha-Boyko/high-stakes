@@ -13,10 +13,15 @@ function advanceWheel() {
   updateTurn(null)
 }
 function watchWheelSpin(state) {
-  // Start the animation on the newly rendered disc without holding up chat.
-  animateWheel(null, state, true).catch(() => {
-    if (state.spin.id === landedSpin?.id) render()
-  })
+  // Keep the result private until the wheel has actually landed.
+  dismissPrompt()
+  animateWheel(null, state, true)
+    .catch(() => {
+      if (state.spin.id === landedSpin?.id) render()
+    })
+    .finally(() => {
+      if (r?.spin?.id === state.spin.id) syncPrompt()
+    })
 }
 function clearLanding() {
   if (!landedSpin) return
@@ -24,16 +29,14 @@ function clearLanding() {
   render()
 }
 function wheelMessage(item, late = false) {
-  if (/^Jackpot/.test(item)) return 'Jackpot! You win 4 points.'
-  if (/^\+/.test(item)) return 'Win ' + item.slice(1) + '.'
-  if (/^[−-]/.test(item)) return 'Lose ' + item.slice(1) + '.'
   if (item === 'Extra pass')
-    return late ? 'No more turns. Take 1 point instead.' : 'Get one extra pass.'
-  if (item === 'Swap scores with the next player')
-    return 'Swap points with the next player.'
-  if (item === 'Optional sip or water')
-    return 'Take a sip of any drink, or skip it.'
-  if (item === 'Lose a pass') return 'Lose your passes.'
+    return late ? 'Last turn. You’re safe.' : 'Get one extra pass.'
+  if (item === 'Safe') return 'You’re in the clear.'
+  if (item === 'Next player sips')
+    return 'The next player gets an optional sip.'
+  if (item === 'Everyone else sips')
+    return 'Everyone except you gets an optional sip.'
+  if (item === 'Take a sip') return 'One optional sip.'
   return item
 }
 function wheelCopy(title, detail) {
@@ -48,28 +51,23 @@ function wheelOutcome(state, spin) {
   const challenge = { dare: 'Dare', wild: 'Wild', forfeit: 'Penalty' }[kind]
   if (challenge)
     return wheelCopy(actor + ' landed on ' + challenge + ' · Optional', spin.s)
-  if (spin.s === 'Swap scores with the next player') {
-    const other = (seat + 1) % state.names.length
-    const who =
-      other === state.me && !state.sharedWheel ? 'you' : state.names[other]
+  if (spin.s === 'Next player sips') {
+    const next = (seat + 1) % state.names.length
     return wheelCopy(
-      actor + ' landed on Swap',
-      'Swapped points with ' + who + '.',
+      actor + ' · Next player',
+      (state.me === next && !state.sharedWheel ? 'You' : state.names[next]) +
+        ' · 1 optional sip',
     )
   }
-  if (spin.s === 'Extra pass')
-    return wheelCopy(
-      actor + ' landed on +1 Pass',
-      (spin.cashedIn ?? state.log[0]?.includes('cashed in'))
-        ? 'Last turn bonus · +1 pt'
-        : 'One more pass available.',
-    )
-  if (spin.s === '−1 pt')
-    return wheelCopy(actor + ' · −1 pt', '1 sip · Optional')
-  const jackpot = /^Jackpot/.test(spin.s)
+  if (spin.s === 'Take a sip')
+    return wheelCopy(actor + ' · Sip', '1 optional sip')
+  if (spin.s === 'Everyone else sips')
+    return wheelCopy(actor + ' · Safe', 'Everyone else · 1 optional sip')
+  if (spin.s === 'Extra pass' && !spin.safe)
+    return wheelCopy(actor + ' · Extra pass', 'Use it on a future turn.')
   return wheelCopy(
-    actor + ' landed on ' + (jackpot ? 'Jackpot' : spin.s),
-    (jackpot ? '+4 pts · ' : '') + pointCount(state.score[seat]) + ' total',
+    actor + ' · Safe',
+    spin.safe ? 'Last turn. No pass needed.' : 'Nothing to do this turn.',
   )
 }
 function previewWedge(index) {
@@ -84,7 +82,10 @@ function previewWedge(index) {
   }
   $('.wheelInfo').innerHTML = wheelCopy(
     wheelLabels(r.wheel, r.wheelKinds)[index] + ' · If you land here',
-    wheelMessage(r.wheel[index], r.spinsLeft <= r.names.length),
+    wheelMessage(
+      r.wheel[index],
+      r.spinsLeft <= (r.practice ? 1 : r.names.length),
+    ),
   )
 }
 document.addEventListener('click', (event) => {
@@ -94,35 +95,25 @@ document.addEventListener('click', (event) => {
 function wheel() {
   const mine = r.turn === r.me
   const online = !r.sharedWheel && !r.practice
-  const high = Math.max(...r.score)
-  const winners = r.names.filter((_, i) => r.score[i] === high)
   const done = r.end && !landedSpin
   const active = landedSpin ? landedSpin.name : r.names[r.turn]
   const title = done
-    ? winners.length === 1
-      ? winners[0] + ' wins!'
-      : 'Tie game'
+    ? 'Round complete'
     : landedSpin
-      ? online
-        ? (landedSpin.player === r.me
-            ? 'Your spin'
-            : landedSpin.name + '’s spin') +
-          ' · ' +
-          (8 - r.spinsLeft) +
-          ' of 8'
-        : 'Points'
+      ? (landedSpin.player === r.me && !r.sharedWheel
+          ? 'Your spin'
+          : landedSpin.name + '’s spin') +
+        ' · ' +
+        (8 - r.spinsLeft) +
+        ' of 8'
       : mine
         ? 'Your spin'
         : active + ' to spin'
-  const amount =
-    display || (online && landedSpin)
-      ? ''
-      : ' · ' + pointCount(done ? high : r.score[r.me])
   const top = r.sharedWheel
-    ? sharedWheelStatus(winners)
+    ? sharedWheelStatus()
     : done || landedSpin
-      ? `<div class="turn">${esc(title + amount)}</div>`
-      : turnLabel(esc(title + amount), esc(title))
+      ? `<div class="turn">${esc(title)}</div>`
+      : turnLabel(esc(title), esc(title))
   if (done) return top + `<p class="wheelRecap">${esc(r.log[0] || '')}</p>`
   const latest = online && r.spin && !r.lastPass
   let info, controls
@@ -145,39 +136,20 @@ function wheel() {
     }
   } else if (mine) {
     const passes = r.passes[r.me]
-    const affordable = r.score[r.me] >= r.passCost
-    const tip = !passes
-      ? ''
-      : !affordable
-        ? 'Need ' + pointCount(r.passCost) + ' to pass.'
-        : r.practice
-          ? 'Pass lets ' + r.names[1] + ' take the spin.'
-          : passes + ' pass' + (passes === 1 ? '' : 'es') + ' left.'
     info = latest
       ? wheelOutcome(r, r.spin)
-      : r.lastPass
-        ? wheelCopy(
-            r.lastPass.name +
-              ' paid ' +
-              pointCount(r.lastPass.cost) +
-              ' to pass',
-            'Your turn · Tap a slice to preview it.',
-          )
-        : wheelCopy(
-            r.spinsLeft === 1
+      : wheelCopy(
+          r.lastPass
+            ? r.lastPass.name + ' passed'
+            : r.spinsLeft === 1
               ? 'Last spin!'
-              : r.spinsLeft + ' spins left · Most points win',
-            (tip ? tip + ' ' : '') + 'Tap a slice to preview it.',
-          )
+              : r.spinsLeft + ' spins left',
+          'Tap a slice to preview it.',
+        )
     controls =
       primary('Spin', act('spin')) +
       (passes
-        ? btn(
-            'Pass · ' + pointCount(r.passCost),
-            act('pass'),
-            'wheelPass',
-            !affordable,
-          )
+        ? btn('Pass · ' + passes + ' left', act('pass'), 'wheelPass')
         : '')
   } else {
     info = latest
@@ -189,8 +161,8 @@ function wheel() {
               (r.spinsLeft === 1 ? ' spin left' : ' spins left'),
             r.log[0],
           )
-        : wheelCopy('Most points win', 'Eight spins. Dares refresh when hit.')
-    controls = `<small>${display ? r.spinsLeft + ' spins left' : 'Your points · ' + pointCount(r.score[r.me])}</small>`
+        : wheelCopy('Eight spins', 'Dares refresh when hit.')
+    controls = `<small>${r.spinsLeft} ${r.spinsLeft === 1 ? 'spin' : 'spins'} left</small>`
   }
   const items = landedSpin?.before ?? r.wheel
   return (
@@ -206,21 +178,17 @@ function wheel() {
   )
 }
 
-function sharedWheelStatus(winners) {
-  const scores = r.names
+function sharedWheelStatus() {
+  const players = r.names
     .map((name, index) => {
       const active = landedSpin
         ? landedSpin.name === name
         : !r.end && index === r.turn
       const caption = esc(name) + (active && !landedSpin ? '’s turn' : '')
-      return `<div${active ? ' class="takingSpin" aria-current="step"' : ''}><span>${caption}</span><b>${pointCount(r.score[index])}</b></div>`
+      return `<div${active ? ' class="takingSpin" aria-current="step"' : ''}><span>${caption}</span></div>`
     })
     .join('')
-  const result =
-    !r.end || landedSpin
-      ? ''
-      : `<h3>${winners.length > 1 ? 'Tie game' : esc(winners[0]) + ' wins!'}</h3>`
-  return `${result}<div class="duoScores" role="status" aria-atomic="true">${scores}</div>`
+  return `<div class="duoPlayers" role="status" aria-atomic="true">${players}</div>`
 }
 
 async function animateWheel(old, s, watching = false) {

@@ -126,8 +126,35 @@ function grid() {
     '</div>'
   )
 }
+// Remember just the latest event ID in this tab. Never count or store drinks.
+let promptTimer
+function dismissPrompt() {
+  clearTimeout(promptTimer)
+  $('#roundPrompt').replaceChildren()
+}
+function syncPrompt() {
+  if (!r || r.waiting || r.pausedAt != null || display) return dismissPrompt()
+  if (messenger.open || modal.open || $('.spinWheel.spinning')) return
+  const { sips, shots, forSeat, forSide } = r.roundDrinks ?? { sips: r.jobSips }
+  if (!sips && !shots) return dismissPrompt()
+  const id = [r.session, r.round, r.spin?.id, r.step, r.me].join('.')
+  if (sessionStorage.lastPrompt === id) return
+  dismissPrompt()
+  sessionStorage.lastPrompt = id
+  const who = forSide ?? r.names[forSeat]
+  const text =
+    (who ? who + ' · ' : '') +
+    (shots ? '1 shot' : sips + ' sip' + (sips === 1 ? '' : 's'))
+  $('#roundPrompt').innerHTML =
+    icon('M4 5h16l-2 16H6L4 5Zm1 6h14M13 11l2-9h5') +
+    `<div><b>${esc(text)}</b><small>Optional</small></div>`
+  promptTimer = setTimeout(dismissPrompt, 2800)
+}
+for (const dialog of [messenger, modal])
+  dialog.addEventListener('close', syncPrompt)
 const titleArt = '__TITLE_ART__'
 function home() {
+  dismissPrompt()
   app.style.removeProperty('--accent')
   const mascot = previewMascot || 'cow'
   const title = titleArt[mascot]
@@ -168,7 +195,7 @@ function help(g, play = false) {
         ? [
             tips[4][0],
             'Match each other to stay safe. Different answers get an optional drink prompt.',
-            'Three misses end the game. Try to beat your best streak.',
+            'The host chooses how many rounds to play.',
           ]
         : tips[g]
     )
@@ -177,9 +204,7 @@ function help(g, play = false) {
       (g === 3
         ? `<small>? Hidden · ✓ Clear · ${cartridge} Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>`
         : '') +
-      (g === 1
-        ? ''
-        : '<small class="pointRules">Drink prompts are optional. At the end, every 10 points counts as a shot, then every 2 left counts as a sip. Negative points count double.</small>') +
+      '<small>All drink prompts are optional.</small>' +
       (play
         ? primary('Play', 'launch(' + g + ')')
         : primary('Got it', 'closeM()')),
@@ -189,11 +214,9 @@ function header() {
   if (r.waiting)
     return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
-    (r.g === 1 && r.over) || r.finished
-      ? 'Game over'
-      : 'Round ' +
-        r.round +
-        ([1, 6].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
+    'Round ' +
+    r.round +
+    ([1, 4, 6].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
   const logButton =
     r.g < 0
       ? ''
@@ -238,11 +261,7 @@ function roomMenu() {
           )
         : '') +
       (playing
-        ? btn('How to play', 'help(r.g)') +
-          (r.g === 1
-            ? btn('Leaderboard', 'showMajorityRanks()')
-            : btn('Scores', 'historyView()')) +
-          btn('Turn log', 'turnLog()')
+        ? btn('How to play', 'help(r.g)') + btn('Turn log', 'turnLog()')
         : '') +
       (host && canRevealSpot()
         ? btn('Reveal guesses early', 'confirmSpotReveal()')
@@ -264,19 +283,9 @@ function roomMenu() {
         ? btn('Choose another game', "closeM();send('lobby')")
         : '') +
       btn('Sound ' + (sound ? 'on' : 'off'), 'toggle()') +
-      (canFinishGame()
-        ? btn('Finish game · Final tally', 'confirmTally()')
+      (playing && host && !r.sharedWheel && !r.practice
+        ? btn('Back to lobby', "closeM();send('lobby')")
         : '') +
-      (playing && host && r.g === 1 && !r.over && (r.end || r.round > 1)
-        ? btn('Finish game', 'confirmTally()')
-        : playing && host && !r.sharedWheel && !r.practice
-          ? btn(
-              (r.g === 1 && r.over) || r.finished
-                ? 'Back to lobby'
-                : 'End without tally',
-              "closeM();send('lobby')",
-            )
-          : '') +
       btn(
         r.practice || r.sharedWheel ? 'All games' : 'Leave room',
         'exitRoom()',
@@ -306,8 +315,9 @@ function turnLog() {
   refreshLog()
 }
 function refreshLog() {
-  const feed = $('#turnFeed')
-  if (!modal.open || !feed) return
+  if (!r || r.g < 0 || r.waiting) return
+  const feeds = document.querySelectorAll('#sideFeed, #modal[open] #turnFeed')
+  if (!feeds.length) return
   // A spin is recorded by the server before the wheel stops on the phones.
   const spinning = r.g === 2 && landedSpin && !r.practice && !r.sharedWheel
   const turns = (r.activity ?? []).slice(spinning ? 1 : 0)
@@ -336,57 +346,12 @@ function refreshLog() {
       <div>${entry.name ? '<b>' + esc(entry.name) + '</b>' : ''}<span>${esc(entry.text)}</span></div>
     </div>`)
   }
-  const offset = feed.scrollTop
-  const height = feed.scrollHeight
-  feed.innerHTML = rows.join('')
-  if (offset > 0) feed.scrollTop = offset + feed.scrollHeight - height
-}
-function historyView() {
-  panel(
-    'Scores',
-    scoreboard() +
-      (r.sharedTallies && !r.finished
-        ? r.sharedTallies
-            .map(
-              ({ now }, j) =>
-                `<small>${esc(r.names[j])} · ${drinkCount(now)} this round</small>`,
-            )
-            .join('')
-        : '') +
-      (r.end && r.playDrinks && !r.sharedTallies
-        ? `<small>Suggested during play · ${drinkCount(r.playDrinks)}</small>`
-        : '') +
-      (canFinishGame()
-        ? primary('Show final tally', "closeM();send('finishGame')")
-        : '') +
-      (r.result?.contracts
-        ?.map(
-          (j, k) =>
-            `<div class="history">${esc(r.names[k])} targeted ${esc(r.names[j])}${r.result.hits.includes(j) ? ' +1' : ''}</div>`,
-        )
-        .join('') || '') +
-      btn('Turn log', 'turnLog()') +
-      btn('Done', 'closeM()'),
-  )
-}
-function scoreboard() {
-  if (r.g === 5 && r.names.length === 2)
-    return '<strong>Team · ' + pointCount(r.score[0]) + '</strong>'
-  let ids = r.names
-    .map((_, j) => j)
-    .filter((j) => r.score[j] != null)
-    .sort((a, b) => r.score[b] - r.score[a])
-  if (!ids.length) return '<small>Balances are private.</small>'
-  return (
-    '<div>' +
-    ids
-      .map(
-        (j) =>
-          `<div class="bar line"><span>${esc(r.names[j])}${j === r.me && !r.sharedWheel ? ' (you)' : ''}</span><b>${pointCount(r.score[j])}</b></div>`,
-      )
-      .join('') +
-    '</div>'
-  )
+  for (const feed of feeds) {
+    const offset = feed.scrollTop
+    const height = feed.scrollHeight
+    feed.innerHTML = rows.join('')
+    if (offset > 0) feed.scrollTop = offset + feed.scrollHeight - height
+  }
 }
 function lobby() {
   if (r.imposterLobby) return imposterLobby()
@@ -478,7 +443,6 @@ function pauseView() {
 }
 function render() {
   if (!r) return home()
-  const ranked = r.g === 1 && !r.waiting
   app.style.setProperty(
     '--accent',
     colors[r.g] || (r.imposterLobby ? colors[0] : 'var(--signal)'),
@@ -491,50 +455,26 @@ function render() {
     ? waitingRoom()
     : r.g < 0
       ? lobby()
-      : r.finished
-        ? endScreen()
-        : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow, agent][r.g]()}${r.end ? finish() : ''}</section>`
-  app.innerHTML = header() + (ranked ? majorityTable(content) : content)
-  if (ranked) refreshMajorityRanks()
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow, agent][r.g]()}${r.end ? finish() : ''}</section>`
+  const log = $('#sideLog')
+  const scroll =
+    log?.dataset.session === r.session ? $('#sideFeed')?.scrollTop : 0
+  const showLog = r.g >= 0 && !r.waiting
+  app.innerHTML =
+    header() +
+    content +
+    (showLog
+      ? `<aside id="sideLog" data-session="${esc(r.session)}" aria-label="Turn log">
+    <h3>Turn log</h3><div id="sideFeed" tabindex="0"></div>
+  </aside>`
+      : '')
   updateBadge()
   updateVoteClock()
   refreshLog()
+  if (showLog && scroll) $('#sideFeed').scrollTop = scroll
   if (retryCode) connectionStatus(true)
 }
-function canFinishGame() {
-  return (
-    r.g >= 0 &&
-    r.g !== 1 &&
-    !r.finished &&
-    r.end &&
-    !r.waiting &&
-    (r.me === 0 || r.sharedWheel) &&
-    (r.g !== 0 || r.result.side) &&
-    !landedSpin
-  )
-}
-function drinkCount({ sips, shots }) {
-  return (
-    [
-      shots && (shots === 1 ? '1 shot' : shots + ' shots'),
-      sips && (sips === 1 ? '1 sip' : sips + ' sips'),
-    ]
-      .filter(Boolean)
-      .join(' + ') || '0 sips'
-  )
-}
-function endScreen() {
-  const host = r.sharedWheel || r.me === 0
-  const actions = host
-    ? primary('Play again', act('replayGame')) +
-      (r.practice || r.sharedWheel
-        ? btn('All games', 'exitRoom()')
-        : btn('Lobby', act('lobby')))
-    : '<small>Waiting for the host</small>'
-  return `<section class="game gameTally">${finalTally()}${display ? '' : `<div class="finish">${actions}</div>`}</section>`
-}
 function finish() {
-  if (r.g === 1) return majorityFinish()
   if (r.g === 2 && landedSpin) return ''
   const host = r.sharedWheel || r.me === 0
   if (display)
@@ -546,23 +486,21 @@ function finish() {
       ? `<div class="judgeSide"><b>Who won?</b><div class="row">${btn('Crew', act('scoreImposter', 'crew'))}${btn('Imposters', act('scoreImposter', 'spies'))}</div></div>
       <div class="finish">${primary('Deal again', act('next'))}${btn('Rules', "editRules(0,'next')")}</div>`
       : '<small>Waiting for the host to mark the winner</small>'
-  const final = r.over || r.g === 7
-  const next = host
-    ? final
-      ? primary('Final tally', act('finishGame'))
-      : primary(r.g === 0 ? 'Deal again' : 'Next round', act('next'))
-    : '<small>Waiting for the host</small>'
-  const count = r.sharedTallies ? 'Group scores' : drinkCount(r.roundDrinks)
-  const note = r.g === 2 ? 'Round' : 'Optional'
-  const total = r.sharedTallies
-    ? 'View tally'
-    : pointCount(r.score[r.me]) + ' ›'
-  const status = btn(
-    `<b>${count}</b><small>${r.sharedTallies ? '' : note + ' · '}${total}</small>`,
-    'historyView()',
-    'drinkResult',
-  )
-  return `<div class="finish">${next}${status}</div>`
+  const next = !host
+    ? '<small>Waiting for the host</small>'
+    : r.over
+      ? primary('Play again', act('replayGame'))
+      : primary(
+          r.g === 0 ? 'Deal again' : r.g === 7 ? 'Play again' : 'Next round',
+          act('next'),
+        )
+  const exit =
+    host && (r.over || r.g === 7)
+      ? r.practice
+        ? btn('All games', 'exitRoom()')
+        : btn('Lobby', act('lobby'))
+      : ''
+  return `<div class="finish">${next}${exit}</div>`
 }
 function pairEntry() {
   panel(
@@ -667,42 +605,42 @@ const tips = [
   [
     'Check your card privately. Imposters get no word and may get a category hint.',
     'Go around the room. Say one clue out loud without saying the word.',
-    'Guess out loud. After the reveal, the host marks the winning side. Each winner earns 1 point.',
+    'Guess out loud. After the reveal, the host marks the winning side. The other side gets a sip prompt.',
   ],
   [
-    'Vote in secret. Gain 2 in the minority or lose 1 in the majority. Ties, unanimous votes and missed votes leave scores unchanged.',
-    'Between rounds, send a sip for 1 point or a shot for 5. Each friend can receive one offer per round.',
-    'At the end, count 1 shot per 10 points, then 1 sip per 2 left. Below zero counts double. For example, −6 and +12 both mean 1 shot and 1 sip. Drinks are optional.',
+    'Pick the minority. Talk it out, then vote in secret.',
+    'The smaller side wins. The majority gets a sip prompt.',
+    'A tie, a unanimous vote or a missed vote means you’re safe.',
   ],
   [
-    'Start with 1 point. Tap a slice to preview it. Spin for free or spend a pass and 1 point to skip.',
+    'Tap any slice to preview it. Spin or use one of your passes.',
     'All eight slices stay. Land on a dare and it gets a new prompt for the next spin. Dares are optional.',
-    'Most points after eight spins wins. A last-turn pass earns 1 point.',
+    'Play eight spins. If an extra pass comes too late to use, you’re safe.',
   ],
   [
-    'Two chambers are loaded. Score a point for staying clear. With contracts on, score another if your target gets hit.',
+    'Two chambers are loaded. Keep yours clear. With contracts on, try to get your target hit.',
     'Make one move per turn. No skipping. Reveal one chamber to everyone, peek privately, swap two players’ chambers or rotate right by one or two seats.',
     'The center counts players out of action points. At 3/3 the chambers are revealed and the round ends.',
   ],
   [
     'Fill in the blank and tap Lock it in before time runs out. Chat opens after the reveal.',
-    'Exactly two matching answers are safe and earn 1 point each. Solo or 3+ get an optional drink prompt. Missed answers are neutral.',
-    'Capitalization, periods and simple plurals don’t matter. The party leader can merge two answers that mean the same. First to the goal wins.',
+    'Exactly two matching answers are safe. A solo answer or a group of three or more gets a drink prompt.',
+    'Capitalization, periods and simple plurals don’t matter. The host can merge answers that mean the same thing.',
   ],
   [
     'Only the clue giver sees the target. Say an example out loud without giving away the number, then tap Lock in clue.',
     'Everyone else has 30 seconds to lock in a guess. The target appears when everyone guesses or time runs out.',
-    'Guess within 3 on either side for 3 points. Farther guesses earn 0. The clue giver earns the average points of everyone who guessed. Missed guesses don’t count. Two players share a score.',
+    'Land within 3 of the target to stay safe. If everyone who guessed misses, the clue giver also gets a sip prompt.',
   ],
   [
-    'One player leads the whole game. The host can choose a leader or let the game pick one.',
+    'The host picks the first leader or chooses Random. The crown moves to the next player every round.',
     'The leader takes as long as they need to pick A or B in secret. That starts the timer for everyone else to guess.',
-    'Your first tap locks in your pick. Each correct guess earns 1 point. The leader earns 1 if anyone matches.',
+    'Match the leader to stay safe. If nobody matches, the leader gets a sip prompt too.',
   ],
   [
     'Check your secret role. Help your crew drill the farthest or quietly hold them back as the mole.',
-    'Play six jobs. The captain chooses a Driller whose score counts extra. The last job counts double.',
-    'Win 3 points for your crew or 1 for a tie. Identifying the mole earns 2. A false accusation costs 1. A mole who stays hidden and makes their crew lose earns 6.',
+    'Race to repair three panels. Speed and accuracy count. Your Driller has extra weight. Each mole can secretly delay their crew once.',
+    'The crew that drills less in a job gets a sip prompt. After the race, name the mole. A majority can catch them.',
   ],
 ]
 
@@ -738,7 +676,7 @@ function send(a, x, code = r?.code) {
   const nextButton = a === 'next' && r?.g === 1 && $('.finish .primary')
   const nextLabel = nextButton?.textContent
   if (nextButton) {
-    nextButton.textContent = r.round >= r.voteRounds ? 'Counting…' : 'Dealing…'
+    nextButton.textContent = 'Dealing…'
     nextButton.setAttribute('aria-busy', 'true')
   }
   let payload = {
@@ -776,6 +714,9 @@ function gameState(s) {
   if (s.g === 7 || myAction(s) === 'answer') {
     delete game.total
     delete game.locked
+    delete game.progress
+    delete game.myTaps
+    delete game.jamUsed
   }
   return JSON.stringify(game)
 }
@@ -883,9 +824,7 @@ async function request(payload) {
       ((s.g < 0 || s.waiting) && rosterChanged)
     if (
       modal.open &&
-      ((newRound && ($('#drinkPicker') || $('.confirmKick'))) ||
-        (s.finished && !old?.finished) ||
-        (s.g === 1 && s.over && !old?.over))
+      ((newRound && $('.confirmKick')) || (s.over && !old?.over))
     )
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
@@ -944,7 +883,6 @@ async function request(payload) {
     if (newRound) handoff = ''
     if (newRound || s.cursor !== old?.cursor || s.end) openRole = false
     r = s
-    if (s.g === 1 || old?.g === 1) queueDrinkNotices(old, s)
     if (rosterChanged) refreshPlayers()
     // Count from the visible handoff, after the previous move's animation.
     if (s.practice && s.g === 3 && s.turn !== s.me) lastPoll = Date.now()
@@ -953,6 +891,24 @@ async function request(payload) {
     if (newUI) {
       render()
       if (watchSpin) watchWheelSpin(s)
+      else syncPrompt()
+      if (
+        s.g === 6 &&
+        !s.waiting &&
+        !s.end &&
+        s.voteDeadline &&
+        (newRound || !old?.voteDeadline)
+      ) {
+        respond(
+          $('.pickReady h3'),
+          [
+            { transform: 'scale(.92)', opacity: 0.35 },
+            { transform: 'scale(1.04)', offset: 0.6 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          350,
+        )
+      }
       if (
         [1, 6].includes(s.g) &&
         newRound &&
@@ -968,7 +924,6 @@ async function request(payload) {
         respond($('.outcome'), [{ opacity: 0.15 }, { opacity: 1 }], 250, 65)
       }
       if (modal.open && $('#passPlay')) updateDealMode()
-      if (modal.open && $('#drinkPicker')) enableDrinks()
       updateTurn(old)
     }
     if (changed || JSON.stringify(r.messages) !== JSON.stringify(old?.messages))
@@ -1025,7 +980,14 @@ function tick() {
   const waitingForSpin = r?.g === 2 && !r.end && !landedSpin && r.turn !== r.me
   const interval =
     waitingForSpin || (r?.g === 7 && !r.waiting && !r.end) ? 450 : 850
-  if (r && !r.practice && !r.sharedWheel && Date.now() - lastPoll >= interval)
+  const practicingRace =
+    r?.practice && r.g === 7 && r.phase === 'play' && isRace(r.k)
+  if (
+    r &&
+    (!r.practice || practicingRace) &&
+    !r.sharedWheel &&
+    Date.now() - lastPoll >= interval
+  )
     send(display ? 'tv' : 'poll')
 }
 window.addEventListener('online', () => {
@@ -1075,6 +1037,8 @@ if (url.has('tv')) {
 else if (url.has('join')) openInvitation(url.get('join'))
 else if (url.get('play') === 'duo') send('duo')
 else if (url.get('play') === 'friends') entry(false)
+else if (soloTest && target === 7 && raceLinks.includes(url.get('race')))
+  demoIntro(raceLinks.indexOf(url.get('race')) + 4)
 else if (target >= 0) pickGame(target)
 // Preview links show the title even when a game is saved in this tab.
 else if (sessionStorage.room && !previewMascot && !soloTest)

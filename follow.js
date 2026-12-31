@@ -1,8 +1,7 @@
-// A guide holds the crown for the entire game, independently of who hosts.
+// The crown moves clockwise each round. The party host stays in seat zero.
 function followSummary() {
   const { guide, result, names, me } = r
-  if (result.pick == null)
-    return ['Time’s up', 'The leader missed the timer. No points.']
+  if (result.pick == null) return ['Time’s up', 'No pick this round.']
   const won =
     result.matches.length && (me === guide || result.matches.includes(me))
   const pick =
@@ -11,10 +10,7 @@ function followSummary() {
   const winners = [guide, ...result.matches].map((j) =>
     j === me ? 'You' : esc(names[j]),
   )
-  return [
-    won ? 'You win together! +1' : pick,
-    winners.join(', ') + ' · +1 each',
-  ]
+  return [won ? 'You win together!' : pick, winners.join(', ')]
 }
 
 function follow() {
@@ -27,7 +23,7 @@ function follow() {
     ? ''
     : '<div class="voteStatus"><div class="voteTimer" role="timer"><b></b><span class="timeTrack"><i></i></span></div></div>'
   const role = leading ? 'You’re the leader' : 'Leader · ' + name
-  const badge = `<div class="followBar"><span>${art(6)}${role}</span>${end ? (display ? '' : `<b>${pointCount(r.score[me])}</b>`) : timer}</div>`
+  const badge = `<div class="followBar"><span>${art(6)}${role}</span>${end ? '' : timer}</div>`
   const [title, detail] = end
     ? followSummary()
     : choosing
@@ -40,13 +36,15 @@ function follow() {
       : locked
         ? [
             display
-              ? 'Picks are secret'
+              ? name + ' locked in!'
               : voted == null
                 ? 'Time’s up'
-                : 'Locked in · ' + 'AB'[voted],
+                : leading
+                  ? 'You locked in!'
+                  : 'Locked in · ' + 'AB'[voted],
             `${total} of ${names.length} locked in`,
           ]
-        : [`What did ${name} pick?`, 'Match the leader to win together.']
+        : [`${name} locked in!`, 'What did they pick? Tap A or B.']
   const cards = r.q
     .map((text, i) => {
       const picked = voted === i
@@ -65,5 +63,5 @@ function follow() {
       return `<button class="${winning ? 'crowned' : picked ? 'picked' : ''}" ${locked ? 'disabled' : `onclick="${act('vote', i)}"`}><strong>${'AB'[i]}</strong><span>${esc(text)}</span><small>${label}</small></button>`
     })
     .join('')
-  return `${badge}<div class="followPrompt" role="status"><h3>${title}</h3><p>${detail}</p></div><div class="duel">${cards}</div>`
+  return `${badge}<div class="followPrompt${!end && !choosing && (leading || voted == null) ? ' pickReady' : ''}" role="status"><h3>${title}</h3><p>${detail}</p></div><div class="duel">${cards}</div>`
 }

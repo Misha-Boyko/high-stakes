@@ -251,7 +251,7 @@ async function spinWheel(phone, design, pass = false, slot = null) {
     pass ? '.wheelActions button:nth-child(2)' : '.wheelActions .primary',
   )
   assert(button && !button.disabled)
-  if (pass) assert.match(button.textContent, /Pass · 1 pt/)
+  if (pass) assert.match(button.textContent, /Pass · 1 left/)
   // Force each slot once in the first shared round so all three
   // replacement paths run even when other spins land on points.
   const random = Math.random
@@ -368,8 +368,8 @@ async function watchWheel() {
       }
     })
     const pass = $('.wheelActions button:nth-child(2)')
-    assert.match(pass.textContent, /Pass · 1 pt/)
-    assert.equal(w.eval('r.passCost'), 1)
+    assert.match(pass.textContent, /Pass · 1 left/)
+    assert(!w.eval('r.passCost'))
     pass.click()
     await wait()
     await tickAt(now + 1000)
@@ -377,7 +377,7 @@ async function watchWheel() {
       const state = w.eval('r')
       assert.equal(state.turn, 1)
       assert.equal(state.passes[0], 0)
-      assert.equal(state.score[0], 0)
+      assert(!state.score)
       assert.equal(state.spinsLeft, 8)
       assert.equal(state.spin, null)
     }
@@ -429,7 +429,7 @@ async function watchWheel() {
 }
 await watchWheel()
 console.log(
-  'Two phones and TV watched all eight landings once, including a paid pass and mid-spin chat',
+  'Two phones and TV watched all eight landings once, including a pass and mid-spin chat',
 )
 await repeatWheel(host, onlineDesign)
 assert(await w.send('lobby'))
@@ -701,14 +701,6 @@ for (let round = 1; round <= 5; round++) {
 }
 console.log('Three phones finished five rounds of Roulette')
 
-function checkMyPoints({ w, $ }, location = '.mode-1 .turn') {
-  const expected = String(w.eval('r.score[r.me]')).replace('-', '−')
-  const counter = $(location + ' .majorityScore')
-  assert.equal(counter.querySelector('span').textContent, 'Your points')
-  assert.equal(counter.querySelector('strong').textContent, expected)
-  assert.equal($('.voteHelp .majorityScore, .outcome .majorityScore'), null)
-}
-
 assert(await w.send('lobby'))
 assert(await w.send('start', { g: 1, settings: { voteRounds: 5 } }))
 {
@@ -724,9 +716,7 @@ assert(await w.send('start', { g: 1, settings: { voteRounds: 5 } }))
 for (let round = 1; round <= 5; round++) {
   await Promise.all([alex, sam].map(sync))
   assert($('header small').textContent.includes('Round ' + round + '/5'))
-  checkMyPoints(host)
-  assert.equal($('.voteRules .wonVote').textContent, '+2')
-  assert.equal($('.voteRules .lostVote').textContent, '−1')
+  assert(!$('.majorityScore, .majorityBoard'))
   assert.doesNotMatch($('.voteHelp').textContent, /pts?\b|points/i)
   const cards = $('.duel')
   const text = cards.textContent
@@ -746,7 +736,6 @@ for (let round = 1; round <= 5; round++) {
   for (const other of [alex, sam]) {
     other.$('.duel button:last-child').click()
     await other.wait()
-    checkMyPoints(other)
     assert.match(other.$('.voteHelp').textContent, /B locked/)
     await sync(host)
     assert.equal($('header'), header)
@@ -758,138 +747,22 @@ for (let round = 1; round <= 5; round++) {
   await sync(alex)
   assert.equal(w.eval('r.result.counts.join()'), '1,2')
   assert($('.duel .picked'))
-  assert.match($('.outcome').textContent, /You picked A.*\+2 pts/)
-  assert.match(alex.$('.outcome').textContent, /You picked B.*−1 pt/)
-  assert.equal(alex.w.eval('r.score[r.me]'), -round)
-  assert($('.voteSplit'))
-  checkMyPoints(host)
-  checkMyPoints(alex)
-  assert(alex.$('.sendSips').disabled && alex.$('.sendShot').disabled)
-  assert.equal($('.sendSips').disabled, false)
-  assert.equal($('.sendShot').disabled, w.eval('r.score[r.me]') < 5)
-  assert.match($('.sendSips').textContent, /1 pt each/)
-  assert.match($('.sendShot').textContent, /5 pts/)
-  if (round === 1 || round === 3) {
-    assert.equal(w.eval('r.score[0]'), round === 1 ? 2 : 5)
-    $(round === 1 ? '.sendSips' : '.sendShot').click()
-    checkMyPoints(host, '.pickerSummary')
-    const confirm = $('#drinkPicker button')
-    assert(confirm.disabled)
-    if (round === 3) {
-      $('#drinkPicker input[value="2"]').click()
-      assert.equal(confirm.textContent, 'Send shot · 5 pts')
-    }
-    $('#drinkPicker input[value="1"]').click()
-    assert.equal(
-      w.document.querySelectorAll('#drinkPicker input:checked').length,
-      1,
-    )
-    assert(!confirm.disabled)
-    confirm.click()
-    await wait()
-    const kind = round === 1 ? 'Sip' : 'Shot'
-    assert($('.drinkSent').textContent.startsWith(kind))
-    assert.equal(w.eval('r.score[0]'), round === 1 ? 1 : 0)
-    checkMyPoints(host)
-    if (round === 1) {
-      assert.match($('.sendSips').textContent, /Send more/)
-      assert(!$('.sendShot'))
-      $('.sendSips').click()
-      assert.equal($('#drinkPicker input[value="1"]'), null)
-      assert($('#drinkPicker input[value="2"]'))
-      assert(!$('.giveShot'))
-      w.closeM()
-    } else assert(!$('.sendSips, .sendShot'))
-    await sync(alex)
-    assert(alex.$('.drinkOffer b').textContent.startsWith(kind))
-    assert.equal(
-      alex.w.document.querySelectorAll('.drinkOffer button').length,
-      1,
-    )
-    assert.equal(alex.$('.drinkOffer button').textContent, 'Got it')
-    if (round === 1) {
-      alex.$('.drinkOffer button').click()
-      await alex.wait()
-      assert(!alex.$('.drinkOffer'))
-      assert.equal(alex.w.eval('r.score[r.me]'), -1)
-    }
-  }
-  if (round === 4) {
-    $('.sendSips').click()
-    const targets = Array.from(
-      w.document.querySelectorAll('#drinkPicker input'),
-    )
-    assert.equal(targets.length, 2)
-    for (const target of targets) target.click()
-    assert.equal($('.giveSip').textContent, 'Send 2 sips · 2 pts')
-    assert(!$('.giveShot'))
-    targets[0].click()
-    assert.equal($('.giveSip').textContent, 'Send sip · 1 pt')
-    targets[0].click()
-    $('.giveSip').click()
-    await wait()
-    assert.equal($('.drinkSent').textContent, '2 sips sent')
-    assert.equal(w.eval('r.score[0]'), 0)
-    checkMyPoints(host)
-    assert(!$('.sendSips, .sendShot'))
-    for (const phone of [alex, sam]) {
-      await sync(phone)
-      assert.match(phone.$('.drinkOffer b').textContent, /^Sip/)
-      phone.$('.drinkOffer button').click()
-      await phone.wait()
-      assert(!phone.$('.drinkOffer'))
-    }
-  }
+  assert.match($('.outcome').textContent, /You picked A.*Minority/)
+  assert.match(alex.$('.outcome').textContent, /You picked B.*Majority/)
+  assert(!$('#roundPrompt').textContent)
+  assert.match(alex.$('#roundPrompt').textContent, /1 sip/)
   assert.equal(
     $('.finish .primary').textContent,
-    round === 5 ? 'Final tally' : 'Next round',
+    round === 5 ? 'Play again' : 'Next round',
   )
   $('.finish .primary').click()
   await wait()
-  if (round === 3) {
-    await sync(alex)
-    assert.match(alex.$('.drinkOffer b').textContent, /^Shot/)
-    alex.$('.drinkOffer button:last-child').click()
-    await alex.wait()
-    assert(!alex.$('.drinkOffer'))
-    assert(!alex.$('.duel button').disabled)
-  }
-  if (round < 5) assert.equal(w.eval('r.round'), round + 1)
+  await sync(alex)
+  assert(!alex.$('#roundPrompt').textContent)
 }
-assert.equal(w.eval('r.over'), true)
-assert.equal($('.drinkTotals').textContent, '0 shots1 sip')
-assert.equal($('.sendSips, .sendShot'), null)
-for (const phone of [alex, sam]) {
-  await sync(phone)
-  assert.equal(phone.$('.drinkTotals').textContent, '1 shot0 sips')
-  assert.match(
-    phone.$('.finalTally small').textContent,
-    /Below zero counts double/,
-  )
-  assert.equal(phone.$('.finish button'), null)
-}
-assert.equal($('.finish .primary').textContent, 'Play again')
-$('.finish .primary').click()
-await wait()
 assert.equal(w.eval('r.round'), 1)
-assert.equal(w.eval('r.score[0]'), 0)
-assert(!$('.finalTally'))
-for (const other of [alex, sam]) {
-  await sync(other)
-  await other.w.send('vote', 1)
-}
-await w.send('vote', 0)
-w.roomMenu()
-Array.from(w.document.querySelectorAll('#modal button'))
-  .find((b) => b.textContent === 'Finish game')
-  .click()
-$('#modal .primary').click()
-await wait()
-assert.equal($('.drinkTotals').textContent, '0 shots1 sip')
-assert.match($('.finalTally p').textContent, /1 round$/)
-console.log(
-  'Five Majority rounds, private tallies, fresh replay and early finish passed',
-)
+assert(!w.eval('r.score || r.leaderboard || r.priorPrompts'))
+console.log('Five Majority rounds, private prompts and replay passed')
 async function testVoteTimer() {
   const clocks = new Map(
     [Date, ...party.map((p) => p.w.Date)].map((clock) => [clock, clock.now]),
@@ -918,7 +791,6 @@ async function testVoteTimer() {
     assert(await w.send('start', { g: 1 }))
     await Promise.all(party.map(sync))
     const deadline = w.eval('r.voteDeadline')
-    const balance = w.eval('r.score[0]')
     assert.equal(w.eval('r.voteSeconds'), 30)
     assert.equal($('.voteTimer').textContent, '0:30 left')
     await setTimer(15)
@@ -945,16 +817,15 @@ async function testVoteTimer() {
     now = deadline
     w.updateVoteClock()
     assert.match($('.turn').textContent, /Voting closed/)
-    checkMyPoints(host)
     assert.equal(w.document.querySelectorAll('.duel button:disabled').length, 2)
     // Simulate an in-flight vote arriving a fraction too late.
     assert(await w.send('vote', 1))
     assert(w.eval('r.end'))
     assert.equal(w.eval('r.voted'), null)
     assert.equal(w.eval('r.result.counts.join()'), '1,1')
-    assert.equal(w.eval('r.score[0]'), balance)
+    assert(!w.eval('r.roundDrinks'))
     assert.match($('.voteSplit').textContent, /1 missed/)
-    assert.match($('.outcome p').textContent, /No vote · No change/)
+    assert.match($('.outcome p').textContent, /No vote/)
     $('.finish .primary').click()
     await wait()
     assert.equal(w.eval('r.voteDeadline'), now + 15000)
@@ -1080,15 +951,12 @@ for (let round = 1; round <= 5; round++) {
   const start = shared.w.eval('r')
   assert.equal(start.spinsLeft, 8)
   const pass = shared.$('.wheelActions button:nth-child(2)')
-  if (start.score[start.turn] >= start.passCost) {
-    assert.match(pass.textContent, /Pass · 1 pt/)
+  if (start.passes[start.turn]) {
+    assert.match(pass.textContent, /Pass · 1 left/)
     pass.click()
     await shared.wait()
     assert.equal(shared.w.eval('r.turn'), 1 - start.turn)
-    assert.equal(
-      shared.w.eval('r.score')[start.turn],
-      start.score[start.turn] - 1,
-    )
+    assert.equal(shared.w.eval('r.passes')[start.turn], 0)
   } else assert(!pass || pass.disabled)
   assert.equal(shared.w.eval('r.spinsLeft'), 8)
   assert.deepEqual(shared.w.eval('r.wheel'), start.wheel)
@@ -1306,7 +1174,7 @@ async function testPracticeLauncher() {
           const phone = { w, $, wait }
           const design = wheelDesign(phone)
           assert.equal(w.eval('r.spinsLeft'), 8)
-          const canPass = w.eval('r.score[0] >= r.passCost')
+          const canPass = w.eval('r.passes[0]>0')
           const labels = new Set()
           for (let i = 0; i < 8; i++) {
             const forcePenalty = round === 1 && i < 4
@@ -1358,15 +1226,18 @@ async function testPracticeLauncher() {
             $('.tuner output').textContent,
             String(w.eval('r.result.target')),
           )
-          assert.equal(w.document.querySelectorAll('.spotResults li').length, 7)
+          assert.equal(w.document.querySelectorAll('.spotResults li').length, 6)
           assert.equal($('.lockSpot'), null)
         } else if (game === 6) {
-          assert(w.eval('r.guide > 0 && r.voteSeconds === 30'))
-          assert($('.followBar svg') && $('.voteTimer b'))
+          assert(w.eval('r.voteSeconds===30'))
+          assert(
+            $('.followBar svg') &&
+              !!$('.voteTimer b') === w.eval('r.guide!==0'),
+          )
           await tap('.duel button:nth-child(' + round + ')')
           assert.equal(w.eval('r.voted'), round - 1)
           assert($('.duel .crowned'))
-          assert(w.eval('r.end && r.score[r.guide] >= r.score[0]'))
+          assert(w.eval('r.end && !r.score'))
         } else {
           for (let i = 0; i < 4 && !w.eval('r.end'); i++) {
             assert($('.current.mineSeat'))
@@ -1632,90 +1503,26 @@ async function testMajorityBoard() {
     const everyone = [...phones, tv]
     const pollAll = () => Promise.all(everyone.map(sync))
     await pollAll()
-    for (const phone of everyone) {
-      assert.equal(
-        phone.w.document.querySelectorAll('.majorityBoard .rankRow').length,
-        4,
-      )
-      assert.equal(
-        phone.w.eval(
-          'r.leaderboard.every(row=>row.rank===1 && row.points===0)',
-        ),
-        true,
-      )
-      assert(!phone.$('.drinkPop'))
-    }
-    const bystander = phones[3]
-    bystander.$('.openRanks').click()
-    assert(bystander.$('#rankSheet'))
-    for (let i = 0; i < 4; i++) {
-      assert(await phones[i].w.send('vote', i === 0 ? 0 : 1))
-      if (i === 1) {
-        await sync(tv)
-        assert(tv.w.eval('r.leaderboard.every(row=>row.points===0)'))
-        assert(!tv.w.eval('r.votes'))
-      }
-    }
+    for (const [i, p] of phones.entries())
+      await p.w.send('vote', Number(i === 0))
     await pollAll()
-    for (const phone of everyone) {
-      assert.equal(
-        phone.w.eval('r.leaderboard.map(row=>row.rank).join()'),
-        '1,2,2,2',
-      )
-      assert.equal(phone.$('.majorityBoard .rankPoints').textContent, '2')
-      assert.equal(phone.$('.negativeRank').textContent, '−1')
+    for (const [i, phone] of everyone.entries()) {
+      assert(!phone.$('.majorityBoard, .rankRow, .drinkOffer'))
+      assert.equal(!!phone.$('#roundPrompt').textContent, i > 0 && phone !== tv)
+      phone.w.dismissPrompt()
+      phone.w.syncPrompt()
+      assert(!phone.$('#roundPrompt').textContent)
     }
-    assert.equal(bystander.$('#rankSheet .rankPoints').textContent, '2')
-    assert(await host.w.send('giveDrink', { to: [1, 2], cost: 1 }))
+    await host.w.send('next')
     await pollAll()
-    for (const phone of everyone) {
-      assert.equal(phone.$('.drinkPop b').textContent, 'Alex')
-      assert.match(phone.$('.drinkPop').textContent, /1 sip/)
-      assert.equal(phone.$('.majorityBoard .rankPoints').textContent, '0')
-      assert.equal(
-        phone.w.document.querySelectorAll('.majorityBoard .rankDrink').length,
-        2,
-      )
-      assert(!phone.$('.mode-1 .drinkFlash'))
-      assert.equal(phone.w.eval('drinkQueue.length'), 1)
-      assert(
-        !phone.w.eval(
-          'r.activity.find(entry=>entry.drink).drink.from !== undefined',
-        ),
-      )
-    }
-    assert.equal(bystander.$('#modal .drinkPop b').textContent, 'Alex')
-    assert(!tv.w.eval('r.incomingDrink || r.sentDrinks || r.drinks'))
-    assert(!bystander.w.eval('r.incomingDrink'))
-    assert(await phones[1].w.send('clearDrink', 1))
-    await sync(tv)
-    assert.equal(tv.w.eval('drinkQueue.length'), 1)
-    assert.equal(tv.w.document.querySelectorAll('.rankDrink').length, 2)
-    const lateTV = makePhone('?tv=' + host.w.eval('r.code'))
-    await lateTV.wait()
-    assert(!lateTV.$('.drinkPop'))
-    lateTV.w.close()
-    bystander.w.closeM()
-    assert(await host.w.send('next'))
+    for (const [i, p] of phones.entries()) await p.w.send('vote', i % 2)
     await pollAll()
-    assert(!host.$('.rankDrink'))
-    const cards = host.$('.duel')
-    await new Promise((resolve) => setTimeout(resolve, 1550))
-    assert.equal(host.$('.drinkPop b')?.textContent, 'Sam')
-    assert.equal(host.$('.duel'), cards)
-    await new Promise((resolve) => setTimeout(resolve, 2400))
-    await sync(host)
-    assert(!host.$('.drinkPop'))
-    assert.equal(host.$('.duel'), cards)
-    assert(await host.w.send('lobby'))
-    assert(!host.$('.majorityBoard'))
+    for (const p of everyone) assert(!p.$('#roundPrompt').textContent)
     tv.w.close()
   } finally {
     phones.forEach((phone) => phone.w.close())
   }
-  console.log(
-    'Majority ranks, ties, live modal, multi-recipient notices, TV and no popup replays passed',
-  )
+  console.log('Majority private prompts, ties, TV and no popup replays passed')
 }
 await testMajorityBoard()
 
@@ -1768,6 +1575,7 @@ async function testFollowPhones() {
     await syncAll()
     const card = host.$('.duel button')
     assert(!card.disabled)
+    assert.match(host.$('.pickReady h3').textContent, /Alex locked in!/)
     for (const phone of phones) {
       assert.match(phone.$('.voteTimer').textContent, /0:(30|29) left/)
       assert.equal(get(phone, 'r.voteDeadline'), get(guide, 'r.voteDeadline'))
@@ -1786,24 +1594,34 @@ async function testFollowPhones() {
     await host.wait()
     await syncAll()
     for (const viewer of phones) {
-      assert.equal(get(viewer, 'r.score.join()'), '1,1,0')
+      assert.equal(!!viewer.$('#roundPrompt').textContent, viewer === friend)
       assert.equal(get(viewer, 'r.result.pick'), 0)
       assert(viewer.$('.duel button:first-child.crowned'))
       assert.equal(!!viewer.$('.finish .primary'), viewer === host)
     }
     assert.match(host.$('.followPrompt h3').textContent, /win together/)
     assert.match(friend.$('.followPrompt h3').textContent, /Alex picked A/)
+    assert.match(host.$('#sideFeed').textContent, /Alex.*Picked A/)
+    host.w.turnLog()
+    assert.equal(
+      host.$('#turnFeed').textContent,
+      host.$('#sideFeed').textContent,
+    )
+    host.w.closeM()
     const questions = new Set([get(host, 'r.q.join()')])
     const sessionId = get(host, 'r.session')
     for (let round = 2; round <= 5; round++) {
       host.$('.finish .primary').click()
       await host.wait()
       await syncAll()
-      assert.equal(get(host, 'r.guide'), 1)
+      const current = phones[round % 3]
+      for (const viewer of phones)
+        assert.equal(get(viewer, 'r.guide'), round % 3)
       assert.equal(get(host, 'r.round'), round)
       questions.add(get(host, 'r.q.join()'))
       assert.equal(get(guide, 'r.voteDeadline'), null)
-      await guide.w.send('vote', round === 2 ? 0 : 1)
+      assert(!current.$('.duel button').disabled)
+      await current.w.send('vote', round === 2 ? 0 : 1)
       if (round === 3) {
         const state = JSON.parse(
           db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
@@ -1818,31 +1636,22 @@ async function testFollowPhones() {
         await friend.w.send('vote', 1)
         assert.equal(get(friend, 'r.voted'), null)
       } else {
-        await host.w.send('vote', 1)
-        await friend.w.send('vote', 1)
+        for (const viewer of phones.slice(0, 3))
+          if (viewer !== current) await viewer.w.send('vote', 1)
       }
       await syncAll()
       assert(get(host, 'r.end'))
-      if (round <= 3) assert.equal(get(host, 'r.score.join()'), '1,1,0')
+      assert(!get(host, 'r.score'))
     }
     assert.equal(questions.size, 5)
-    assert.equal(get(host, 'r.score.join()'), '3,3,2')
-    assert.equal(host.$('.finish .primary').textContent, 'Final tally')
-    host.$('.finish .primary').click()
-    await host.wait()
-    await syncAll()
-    assert.equal(host.$('.drinkTotals').textContent, '0 shots1 sip')
-    assert.equal(
-      friend.$('.earlierDrinks').textContent,
-      'Earlier prompts · 2 sips',
-    )
-    assert(!tv.$('.drinkTotals'))
+    assert(!tv.$('#roundPrompt').textContent)
     assert(!get(tv, 'r.priorPrompts || r.tally || r.playDrinks'))
     assert.equal(host.$('.finish .primary').textContent, 'Play again')
     host.$('.finish .primary').click()
     await host.wait()
     assert.notEqual(get(host, 'r.session'), sessionId)
-    assert.equal(get(host, 'r.score.join()'), '0,0,0')
+    assert.equal(get(host, 'r.guide'), 0)
+    assert(!get(host, 'r.score'))
     assert.equal(get(host, 'r.round'), 1)
     const solo = makePhone('?play=solo&game=follow')
     phones.push(solo)

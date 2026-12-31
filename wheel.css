@@ -162,7 +162,7 @@
   }
 }
 /* A shared device always keeps the two seats on the same sides. */
-.mode-2 .duoScores {
+.mode-2 .duoPlayers {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -172,7 +172,7 @@
   font-size: 14px;
   line-height: 1.16;
 }
-.mode-2 .duoScores > div {
+.mode-2 .duoPlayers > div {
   display: grid;
   background: var(--panel);
   color: var(--soft);
@@ -180,20 +180,20 @@
   padding: 6px 4px;
   gap: 1px;
 }
-.mode-2 .duoScores b {
+.mode-2 .duoPlayers b {
   font-variant-numeric: tabular-nums;
   font-size: 16px;
 }
-.mode-2 .duoScores .takingSpin {
+.mode-2 .duoPlayers .takingSpin {
   color: #100f1a;
   background: var(--signal);
   font-weight: 700;
 }
-.mode-2.ended:not(:has(.spinWheel)) .duoScores {
+.mode-2.ended:not(:has(.spinWheel)) .duoPlayers {
   margin-top: 18px;
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  .mode-2 .duoScores > div {
+  .mode-2 .duoPlayers > div {
     padding-block: 3px;
   }
 }

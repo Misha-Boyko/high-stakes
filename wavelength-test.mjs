@@ -86,18 +86,17 @@ for (const screen of [await play('poll', null, 2), await play('tv')]) {
 assert((await request('reveal', null, 1)).error)
 assert.equal((await play('next')).round, 1)
 
-// Race the remaining phones and verify all six cutoff values. A speaker
-// average of 1.5 stays 1.5. The final score cannot be paid twice.
+// Race the remaining phones and verify all six cutoff values.
 await Promise.all(guesses.slice(1).map((n, j) => play('guess', n, j + 2)))
 const result = await play('tv')
 assert(result.end)
 assert.deepEqual(result.result, {
   target: s.target,
   guesses: [null, ...guesses],
-  awards: [1.5, 3, 3, 3, 0, 0, 0],
+  matches: [1, 2, 3],
 })
-assert.deepEqual(result.score, result.result.awards)
-assert.deepEqual((await play('reveal')).score, result.score)
+assert(!result.score && !result.roundDrinks)
+assert.deepEqual((await play('reveal')).result, result.result)
 assert.deepEqual((await play('guess', 0, 6)).result, result.result)
 assert((await request('next', null, 1)).error)
 
@@ -121,24 +120,25 @@ assert.equal((await play('reveal')).end, false)
 await play('guess', offset(giver.target, 20))
 const partial = await play('reveal')
 assert(partial.end)
-assert.deepEqual(partial.result.awards, [0, 1.5, 3, 0, 0, 0, 0])
-assert.deepEqual(partial.score, [1.5, 4.5, 6, 3, 0, 0, 0])
+assert.deepEqual(partial.result.matches, [2])
+assert.equal(partial.roundDrinks.sips, 1)
+assert(!(await play('poll', null, 1)).roundDrinks)
 assert.deepEqual(partial.result.guesses.slice(3), [null, null, null, null])
 
-// Two players share points and can lock either endpoint.
+// Two players can lock either endpoint.
 s = await room(2)
 await play('lockClue')
 await play('guess', 0, 1)
 const first = await play('poll')
 assert(first.end)
 assert.equal(first.result.guesses[1], 0)
-assert.equal(first.score[0], first.score[1])
+assert.equal(first.roundDrinks?.sips ?? 0, Number(first.result.target > 3))
 await play('next')
 await play('lockClue', null, 1)
 s = await play('guess', 100)
 assert(s.end)
 assert.equal(s.result.guesses[0], 100)
-assert.equal(s.score[0], s.score[1])
+assert.equal(s.roundDrinks?.sips ?? 0, Number(s.result.target < 97))
 
 // Returning to the lobby clears private state but preserves the room deck.
 const lobby = await play('lobby')
@@ -152,7 +152,7 @@ for (const field of [
 ])
   assert.equal(lobby[field], undefined)
 const again = await play('start', { g: 5 })
-assert.deepEqual(again.score, [0, 0])
+assert(!again.score && !again.roundDrinks)
 assert.notDeepEqual(again.scale, first.scale)
 assert.notDeepEqual(again.scale, s.scale)
 assert((await request('guess', 10, 1, { session: first.session })).error)
@@ -171,17 +171,17 @@ expire()
 const late = await play('guess', s.target, 1)
 assert(late.end)
 assert.equal(late.voteDeadline, null)
-assert.deepEqual(late.result.awards, [3, 0, 3])
+assert.deepEqual(late.result.matches, [2])
 assert.equal(late.guess, null)
-assert.equal(late.roundDrinks.sips, 0)
+assert(!late.roundDrinks)
 await play('next')
 await play('lockClue', null, 1)
 expire()
 assert((await play('tv')).end)
 for (let i = 0; i < 3; i++) {
   const missed = await play('poll', null, i)
-  assert.deepEqual(missed.result.awards, [0, 0, 0])
-  assert.equal(missed.roundDrinks.sips, 0)
+  assert.deepEqual(missed.result.matches, [])
+  assert(!missed.roundDrinks)
 }
 
 // The practice giver reads the authored clue with its actual target. The
@@ -208,7 +208,7 @@ for (const _ of cards) {
   assert(end.end)
   assert.equal(end.clue, clue)
   assert.equal(end.result.target, target)
-  assert.equal(end.result.awards[0], 3)
+  assert(end.result.matches.includes(0))
   assert.equal(end.result.guesses[s.turn], null)
   assert.equal(end.result.guesses.filter(inRange).length, 6)
   const next = await play('next')
@@ -217,5 +217,5 @@ for (const _ of cards) {
 }
 db.close()
 console.log(
-  'Scale privacy, simultaneous guesses, scoring, host reveal, pairs and solo deck passed',
+  'Scale privacy, simultaneous guesses, hit range, host reveal, pairs and solo deck passed',
 )

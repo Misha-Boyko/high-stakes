@@ -395,3 +395,228 @@
     font-size: min(14vw, 16dvh);
   }
 }
+/* A shared crew meter replaces individual completion markers during a race. */
+.mode-7 .race.liveCrew {
+  display: grid;
+  gap: 3px;
+}
+.liveCrew > :is(button, div) {
+  display: grid;
+  grid-template-columns: 94px minmax(40px, 1fr) 46px;
+  padding: 5px 8px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  line-height: 1.1;
+  font-size: 14px;
+  background: #241f31;
+  color: var(--crew);
+  border-radius: 10px;
+  min-height: 34px;
+  position: relative;
+}
+.liveCrew .drill {
+  background: #100f19;
+  height: 12px;
+}
+.liveCrew button.armed:after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--crew);
+}
+.raceIntro p,
+.raceRecap p {
+  font-size: clamp(14px, 2.2dvh, 17px);
+  color: var(--soft);
+  margin: 5px auto 0;
+}
+.mode-7 .agentList.jobChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.mode-7 .jobChoices :is(button, .crewRow) {
+  min-height: 50px;
+  padding: 7px 6px;
+  line-height: 1.15;
+  font-size: 16px;
+  justify-content: center;
+}
+.agentStage:has(.raceIntro) {
+  min-height: 0;
+  gap: clamp(6px, 1.8dvh, 15px);
+}
+.raceConsole {
+  position: relative;
+  aspect-ratio: 5/4;
+  width: min(100%, 414px, 61dvh);
+  margin: auto;
+}
+.raceConsole .consoleArt {
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0 6px 4px #08071780);
+}
+.raceConsole button {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.raceConsole button:active:enabled {
+  background: #ffffff27;
+  box-shadow: inset 0 0 15px #ffe99566;
+}
+.raceConsole button:focus-visible {
+  outline: 3px dashed #fff;
+}
+.panelFeedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  width: min(100%, 360px);
+  margin: 4px auto;
+  color: var(--soft);
+}
+.panelFeedback b {
+  color: #b1ee90;
+}
+.panelFeedback b.slipped {
+  color: #ff9b8f;
+}
+.raceRecap,
+.raceWatching {
+  display: grid;
+  gap: 12px;
+  padding: clamp(14px, 4dvh, 40px) 10px;
+  background: var(--panel);
+  border-radius: 22px;
+}
+.raceRecap p {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.raceRecap p span {
+  color: var(--crew);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liveCrew .drill i {
+    transition: transform 0.25s ease-out;
+  }
+  .race.fresh:has(~ .raceRecap) :is(b, .drill i) {
+    animation-delay: 0.1s;
+  }
+}
+@media (max-height: 580px) {
+  .mode-7:has(.raceIntro) .drillers {
+    display: none;
+  }
+  .mode-7:has(.raceIntro) .raceIntro h3 {
+    display: none;
+  }
+  .raceIntro p {
+    margin: 0;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .game.mode-7:has(.raceIntro) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(160px, 35%) 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 16px;
+  }
+  .mode-7:has(.raceIntro) .agentStage {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+  .mode-7:has(.raceIntro) .agentBar {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .mode-7:has(.raceIntro) .liveCrew > * {
+    grid-template-columns: 70px 1fr 36px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+
+.demoPanel {
+  display: grid;
+  gap: clamp(7px, 2dvh, 17px);
+  justify-items: center;
+}
+.demoPanel h3 {
+  margin: 0;
+  font-size: clamp(28px, 5.4dvh, 46px);
+}
+.demoPanel .raceConsole {
+  width: min(100%, 425px, 53dvh);
+}
+.demoPanel > small {
+  max-width: 325px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.raceTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #262338;
+  border-radius: 18px;
+  padding: 4px;
+  width: min(100%, 360px);
+}
+.raceTabs button {
+  min-height: 40px;
+  font-size: 15px;
+  background: transparent;
+  padding: 4px;
+}
+.raceTabs .active {
+  color: var(--ink);
+  background: var(--accent);
+}
+.demoPanel > .primary {
+  width: min(100%, 310px);
+}
+.raceButtons button {
+  flex: 1;
+}
+.liveCrew .drill {
+  overflow: visible;
+  position: relative;
+  height: 10px;
+  margin-inline: 6px;
+}
+.liveCrew .drill svg {
+  width: 34px;
+  height: 24px;
+  position: absolute;
+  left: calc((100% - 32px) * var(--to, 0));
+  top: -7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liveCrew svg {
+    transition: left 0.25s ease-out;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .demoPanel {
+    grid-template-columns: 1fr 1fr;
+    width: min(100%, 780px);
+    align-items: center;
+  }
+  .demoPanel .raceConsole {
+    grid-column: 2;
+    grid-row: 1/5;
+    width: min(100%, 84dvh);
+  }
+}

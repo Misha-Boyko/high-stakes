@@ -1404,7 +1404,7 @@ dialog > .bar + .stack {
   min-height: 44px;
   border-radius: 22px;
 }
-#turnFeed {
+:is(#turnFeed, #sideFeed) {
   min-width: 0;
   max-height: min(62dvh, 530px);
   overflow-y: auto;
@@ -1448,7 +1448,7 @@ dialog > .bar + .stack {
   white-space: pre-line;
 }
 .logRow div span,
-#turnFeed p {
+:is(#turnFeed, #sideFeed) p {
   color: var(--soft);
 }
 @media (max-width: 420px) {
@@ -1502,27 +1502,6 @@ dialog > .bar + .stack {
   }
 }
 
-/* Keep the optional count in the results row, clear of the playing surface. */
-.game .finish .drinkResult {
-  display: grid;
-  place-content: center;
-  padding: 4px 12px;
-  gap: 2px;
-  min-height: 46px;
-  background: var(--panel);
-  color: var(--accent);
-  font-size: 16px;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.drinkResult small {
-  font-size: 12px;
-}
-.roundSip {
-  color: var(--signal);
-  white-space: nowrap;
-}
 .judgeSide .row {
   margin: 6px auto 14px;
 }
@@ -1540,74 +1519,151 @@ dialog > .bar + .stack {
 .mode-0.ended .roleIcon {
   width: min(16dvh, 100px);
 }
-.gameTally {
-  --vote-ink: var(--ink);
-  --vote-red: #ff7365;
-  --vote-blue: #65afff;
-  display: grid;
-  align-content: center;
-  gap: clamp(6px, 1.5dvh, 18px);
-}
-.earlierDrinks {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-.sharedTally ul {
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  max-height: 55dvh;
-  overflow: auto;
-}
-.sharedTally li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.sharedTally li b {
-  color: var(--accent);
-  white-space: nowrap;
-}
-.sharedTally small {
-  display: block;
-  font-size: 13px;
-}
 @media (max-width: 365px), (max-height: 540px) {
-  .game .finish .drinkResult {
-    font-size: 14px;
-    padding: 4px 7px;
-    min-height: 40px;
-  }
-  .drinkResult small {
-    font-size: 11px;
-  }
   .game .finish .primary {
     font-size: 15px;
     padding-inline: 8px;
   }
 }
 @media (max-height: 510px) {
-  .gameTally .finalTally svg,
   .game.mode-0.ended .roleIcon {
     display: none;
-  }
-  .gameTally .finalTally {
-    gap: 4px;
-  }
-  .gameTally .finish {
-    margin-top: 0;
   }
   .mode-0.ended p {
     margin: 5px;
   }
-  .gameTally .finalTally h3 {
-    font-size: 26px;
+}
+
+/* A short notice in the title area. Never move the cards or turn controls. */
+#roundPrompt:not(:empty) {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top, 0px) + 9px) 0 auto;
+  z-index: 12;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: min(270px, 100vw - 104px);
+  pointer-events: none;
+  padding: 5px 15px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--signal);
+  color: var(--ink);
+  box-shadow: 0 3px var(--ink);
+  line-height: 1.08;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: center;
+}
+#roundPrompt svg {
+  flex: none;
+  transform: rotate(-9deg);
+}
+#roundPrompt b {
+  display: block;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+#roundPrompt small {
+  color: inherit;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #roundPrompt:not(:empty) {
+    animation:
+      sipIn 0.26s ease-out,
+      sipAway 0.18s ease-in 2.6s forwards;
   }
-  .gameTally .drinkTotals > div {
-    padding: 5px;
+  @keyframes sipIn {
+    from {
+      opacity: 0;
+      transform: translateY(-9px) scale(0.94);
+    }
+    70% {
+      transform: translateY(1px) scale(1.03);
+    }
+  }
+  @keyframes sipAway {
+    to {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+}
+
+#sideLog {
+  display: none;
+}
+#modal:has(#turnFeed) {
+  margin: 0 0 0 auto;
+  width: min(90vw, 360px);
+  max-height: none;
+  height: 100dvh;
+  padding: max(env(safe-area-inset-top), 16px) 18px
+    max(env(safe-area-inset-bottom), 16px);
+  border-radius: 22px 0 0 22px;
+}
+#modal #turnFeed {
+  max-height: calc(
+    100dvh - 115px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  #modal[open]:has(#turnFeed) {
+    animation: logIn 0.19s ease-out;
+  }
+  @keyframes logIn {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+@media (min-width: 1024px) and (min-height: 540px) {
+  main#app:has(> #sideLog) {
+    --logWidth: clamp(232px, 22vw, 300px);
+    position: relative;
+    max-width: 1220px;
+    padding-right: calc(var(--logWidth) + 40px);
+  }
+  main#app:has(> #sideLog):has(.mode-3) {
+    max-width: 1540px;
+  }
+  .turnLogButton {
+    display: none;
+  }
+  #sideLog {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    inset: clamp(65px, 10dvh, 100px) 16px auto auto;
+    max-height: calc(100% - 125px);
+    width: var(--logWidth);
+    padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    font-size: 15px;
+    text-align: left;
+  }
+  #sideLog h3 {
+    font-size: 26px;
+    margin: 0 0 10px;
+  }
+  #sideFeed {
+    max-height: none;
+    scrollbar-width: thin;
+  }
+  #sideFeed .logRound {
+    font-size: 19px;
+  }
+  #sideFeed p {
+    font-size: 14px;
+  }
+  #sideFeed .logRow {
+    gap: 8px;
+    padding-inline: 0;
+  }
+  #sideFeed .logRow > div {
+    min-width: 0;
   }
 }

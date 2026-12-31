@@ -225,7 +225,7 @@ function roulette() {
       '</h3>' +
       (r.target == null
         ? ''
-        : `<p>Contract ${r.result.hits.includes(r.target) ? 'won · +1' : 'missed'}</p>`)
+        : `<p>Contract ${r.result.hits.includes(r.target) ? 'won' : 'missed'}</p>`)
     : mine
       ? `<div class="moves">${rouletteActions()}</div>`
       : `<p class="status">${log}</p>`

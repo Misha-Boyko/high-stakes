@@ -164,12 +164,9 @@ try {
     const pin = viewer.$('.needle output')
     assert.equal(pin.textContent, String(target))
     assert.equal(viewer.w.getComputedStyle(pin).whiteSpace, 'nowrap')
-    const [speaker, a, b] = viewer.state().result.awards
-    assert.equal(speaker, (a + b) / 2)
-    assert.match(
-      viewer.$('.spotResults li:last-child').textContent,
-      /Clue · avg/,
-    )
+    assert(!viewer.state().score)
+    assert.match(viewer.$('.spotSummary').textContent, /of 2 within ±3/)
+    assert(!viewer.$('.spotResults').textContent.includes('pts'))
     assert.deepEqual(Array.from(viewer.state().result.guesses), [null, 0, 100])
   }
 
@@ -204,7 +201,7 @@ try {
       null,
       null,
     ])
-    assert.equal(viewer.state().result.awards[2], 0)
+    assert(!viewer.state().result.matches.includes(2))
   }
   console.log(
     'Wavelength phones and TV passed privacy, locking, reveal and recovery',

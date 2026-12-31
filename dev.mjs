@@ -50,6 +50,8 @@ createServer(async (req, res) => {
         'follow.css',
         'agent.css',
         'agent.js',
+        'race-rules.js',
+        'race-ui.js',
         'agent.mjs',
         'wavelength.json',
         'cues',

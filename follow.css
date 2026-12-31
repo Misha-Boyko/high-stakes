@@ -140,3 +140,8 @@ header:has(+ .mode-6) h2 {
     font-size: 14px;
   }
 }
+
+.followPrompt.pickReady h3 {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}

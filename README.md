@@ -4,24 +4,24 @@
 
 # High Steaks
 
-Eight browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play. Scores use points. All drink prompts are optional.
+Eight browser party games for up to seven people. Host a room, share the QR code or invite link, and use your phones to play.
 
 | Game           | Players | How to play                                                                                                                               |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| The Wheel      | 2–7     | Watch each spin together. Start with one point. A pass costs one point. The most points after eight spins wins.                             |
+| The Wheel | 2–7 | Take eight spins together. Use a limited pass to skip your turn. Watch the landing and follow the card. |
 | Roulette       | 2–7     | Make one move per turn. Reveal a chamber, peek privately, swap two players’ chambers or rotate right by one or two seats. |
-| Majority Loses | 3–7     | Gain 2 in the minority or lose 1 in the majority. Spend points between rounds. Negative scores count double in your private final tally. |
-| Imposter       | 3–7     | Check your role privately, give clues out loud and find the imposters. The host marks the winning side for one point each. |
+| Majority Loses | 3–7 | Pick the minority. Anyone in the majority sees an optional sip prompt. |
+| Imposter | 3–7 | Check your role privately, give clues out loud and find the imposters. The host marks the winning side. |
 | Same Brain     | 2–7     | Fill in the blank and tap **Lock it in** before the timer ends. Only a pair is safe. Solo answers and groups of three or more get an optional drink prompt. Two players work as a team. |
 | Wavelength     | 2–7     | One player gives a spoken clue for a secret spot on a scale. Everyone else guesses privately. |
-| Follow the Leader | 2–7 | Guess the leader’s secret A or B pick. Each match wins a point. The leader gets one point if anyone matches. |
-| Double Agent | 4–7 | Two crews race through six skill challenges. Pick a Driller and find the mole on your crew. |
+| Follow the Leader | 2–7 | Guess the leader’s secret A or B pick. The next player leads each round. |
+| Double Agent | 4–7 | Two crews race through six jobs. Choose a Driller and find the mole on your crew. |
 
-## Points and drink prompts
+## Round results
 
-After a reveal each phone shows the suggested count. A losing choice, a hit in Roulette or a miss in Wavelength suggests one optional sip. Unsubmitted answers are neutral. Same Brain can suggest a shot instead. The Wheel keeps its own optional challenges. Only fixed counts assigned to the spinner are included in its recap. The app does not track what anyone actually drinks.
+Optional drink prompts appear briefly at the top of the affected phone after a reveal. The TV only shows public results. A shared phone identifies the player or side. The game keeps no personal score, consumption record or final tally.
 
-At a round result, the host can open the menu and choose **Finish game · Final tally**. In games with a set finish, tap **Final tally** after the last reveal. The personal recap separates earlier suggestions from the final point conversion. Count one shot per 10 points and one sip for each 2 points left. Negative balances count double. Shared-phone games show the players together. A TV display keeps individual tallies hidden.
+Roulette keeps the action budget for the current round. Double Agent tracks team drilling depth. Hosts can start another round or return to the lobby from the menu.
 
 ## Managing a room
 
@@ -30,7 +30,7 @@ The lobby and invitation show everyone who has joined. A crown marks the party l
 - Share the room’s browser address, **Copy invite link**, or QR while playing. New visitors only enter their nickname. Returning players join automatically with their saved name. Late arrivals join the next round automatically. They count toward the seven places and can leave the queue. Private two-player links still have two seats.
 - The party leader can open the game menu and choose **Pause game** in any active round. **Resume game** restores the remaining time for everyone.
 - Only the leader can kick a guest. Removing a waiting guest leaves play uninterrupted. Removing a current player ends the game and returns the others to the lobby. The removed browser cannot rejoin that room with its existing player identity.
-- Tap **Log** to follow the last 100 public actions and results by round. Private peeks hide the chamber and result. Majority Loses logs vote totals and drink recipients. Same Brain, Follow the Leader and Wavelength entries appear after the reveal.
+- The turn log shows up to 100 public events on the side. Tap **Log** to open it on a phone. Private peeks hide the chamber and result. Majority Loses logs only vote totals and questions. Race results show team progress. Individual times and sabotage stay private.
 
 ## Run locally
 
@@ -45,19 +45,17 @@ Open [the lobby](http://127.0.0.1:5173/) or [try all eight games solo](http://12
 
 [Try Wavelength solo](http://127.0.0.1:5173/?play=solo&game=wavelength). This High Steaks variant includes 100 original scales in `wavelength.json`. In solo play you get a written clue. In a room, the clue giver rotates each round and says an example that fits their target without naming the number. They tap **Lock in clue** when they are ready. The other players then have 30 seconds to drag the slider and lock in one guess. The target and guesses appear when everyone is in or time runs out.
 
-Guesses within 3 of the target, including both endpoints, earn 3 points. Other guesses earn 0. The clue giver earns the exact average of submitted scores, including zeroes. A target of 50 accepts 47 through 53. Two hits from four guesses earn the clue giver 1.5 points. Two players share a score. If someone drops out, the leader can choose **Reveal guesses early** from the menu once a guess is in and the leader has finished their part. Missed guesses earn zero and don't affect the average.
+Guesses within 3 of the target are safe. For example, a target of 50 accepts 47 through 53. Anyone outside the range gets a sip prompt. If every submitted guess misses, the clue giver also gets one. The host can choose **Reveal guesses early** once a guess is in and the host has finished their part.
 
-[Try Double Agent solo](http://127.0.0.1:5173/?play=solo&game=agent). Based on Eric Xie’s [Double Agent contribution](https://github.com/Misha-Boyko/high-stakes/pull/15). First, check your private role. The two teams compete across six jobs with rotating captains. The counting job hides all clocks. In Crack the Code, memorize the digits during the brief flash, then enter them from memory. A captain’s Driller carries extra weight. A losing crew’s active players see an optional sip at the reveal. When six or seven play, each crew has one mole. Smaller games may have no mole. The final job counts double toward vault depth. Winning earns 3 points, a tie earns 1, a correct call earns 2, and a wrong call costs 1. An uncaught mole who makes their crew lose earns 6.
+[Try Double Agent solo](http://127.0.0.1:5173/?play=solo&game=agent). Based on Eric Xie’s [Double Agent contribution](https://github.com/Misha-Boyko/high-stakes/pull/15). Two crews compete across six jobs with rotating captains. The first three are timed panel races, followed by one classic skill job. The crew behind chooses each of the last two jobs. Drillers carry extra weight and the last job counts double toward vault depth. When six or seven play, each crew has one mole. Smaller games may have no mole. The losing crew’s active players get an optional sip prompt after each job.
 
-[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). In a room, the host can choose a player or let the game pick a random leader. The same player leads for the entire game, with five rounds by default. The leader has unlimited time to pick. That pick opens guessing and starts the timer, which defaults to 30 seconds. Choices lock on the first tap. The room sees the leader’s pick and matching players when everyone picks or time runs out. The host keeps the room controls.
+[Patch Panel](http://127.0.0.1:5173/?play=solo&game=agent&race=patch), [Valve Rush](http://127.0.0.1:5173/?play=solo&game=agent&race=valves) and [Breaker Dash](http://127.0.0.1:5173/?play=solo&game=agent&race=breakers) open directly in practice. Match the cables, turn valves to green or tap breakers in order. In each 16-second race, speed and correct inputs determine drilling depth. Once per game a mole can tap their own crew bar during play to add a hidden 1.5-second penalty. A dot confirms it privately. Practice always gives you the mole role.
 
-[Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain) with six simulated opponents. The writing timer starts when the host opens the round and defaults to 30 seconds. Drafts stay on your phone. Matching ignores capitalization and periods. In groups, a pair earns 1 point each. The host can set a goal of 3, 5 or 8 points. Other submitted answers get an optional sip prompt, which the host can change to a shot. Missed answers get no prompt. After the reveal, the host can tap two answers to count them as a match or undo the merges.
+[Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). The host picks the first leader or chooses Random. The crown passes to the next seat each round, including on replay. The leader has unlimited time. A lock-in animation starts guessing and the 30-second timer. The room sees the secret choice after guesses close. The host keeps room controls.
 
-[Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10 rounds and 30 seconds per vote, starting when the host opens the round. A split vote awards each minority voter 2 points and costs each majority voter 1. Ties, unanimous votes and missed votes leave scores unchanged.
+[Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 
-After a reveal, choose **Send sips** to send one sip per friend at 1 point each, or **Send shot** to send one friend a shot for 5. Each person can receive one offer per round. The room briefly sees each recipient’s name and the type of drink. The leaderboard shows current points. Votes stay hidden, though score changes can give away which side someone chose. All drinks are optional.
-
-Choose **Final tally** after the last vote, or use **Finish game** in the host menu to count only completed rounds. Each phone converts its remaining score into shots first, then sips. Above zero, every 10 points makes a shot and every 2 remaining points makes a sip. Below zero, every 5 points makes a shot and every remaining point makes a sip. For example, +12 and −6 each give 1 shot and 1 sip. Zero gives neither.
+[Try Majority Loses solo](http://127.0.0.1:5173/?play=solo&game=majority). The host can set 5, 10, 15 or 20 rounds. The default is 10 rounds and 30 seconds per vote. Only a split with a minority triggers a sip prompt for the majority. Ties, unanimous votes and missed votes give no prompt.
 
 The development server listens on the local machine. It keeps rooms and messages in memory, so a restart clears them. For separate phones, deploy the server over HTTPS.
 

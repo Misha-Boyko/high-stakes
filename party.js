@@ -218,7 +218,7 @@ function editRules(g, task = 'save') {
    ${allCategories.map((s, j) => `<label><input type="checkbox" value="${j}" onchange="poolStatus()" ${cats.includes(s) ? 'checked' : ''}>${esc(s)}</label>`).join('')}</div></details>`
   } else if (g === 1) {
     content =
-      '<small>Minority +2 · Majority −1<br>Final tally · 10 points per shot, then 2 per sip. Below zero counts double. Drinks are optional.</small>' +
+      '<small>Pick the minority. Anyone in the majority gets an optional sip prompt.</small>' +
       optionRow(
         'Rounds',
         'voteRounds',
@@ -231,9 +231,9 @@ function editRules(g, task = 'save') {
     content = agentRules(options)
   } else if (g === 6) {
     content =
-      '<small>Majority Loses questions. Match the same leader’s pick for 1 point each.</small>' +
+      '<small>Guess what the leader picked. The crown moves to the next player every round.</small>' +
       (task === 'play'
-        ? `<label class="bar rule">Leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
+        ? `<label class="bar rule">First leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
         : '') +
       optionRow(
         'Rounds',
@@ -250,21 +250,16 @@ function editRules(g, task = 'save') {
       spiceRow(options.spice)
   } else if (g === 2) {
     content =
-      '<small>Start with 1 point. Pass for 1 point. Most points after eight spins wins. A loss suggests 1 optional sip.</small>' +
+      '<small>Eight spins per round. Use one pass to skip your turn.</small>' +
       optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1) +
       spiceRow(task === 'duo' ? 0 : options.spice)
   } else if (g === 4) {
-    const pair = r.names.length === 2
     content =
-      (pair
-        ? '<small>Match to stay safe. Different words get an optional drink prompt. Three misses end the game.</small>'
-        : '<small>Pairs are safe and earn 1 point each. Solo and 3+ get an optional sip.</small>') +
+      '<small>Pairs are safe. Solo answers and groups of three or more get a drink prompt.</small>' +
       `<label class="bar rule">Suggest a shot instead of a sip<input id="brainShot" type="checkbox" ${options.brainShot ? 'checked' : ''}></label>` +
       `<label class="bar rule">Writing time<select id="writeSeconds">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === (options.writeSeconds ?? 30) ? 'selected' : ''}>${n} sec</option>`).join('')}</select></label>` +
       spiceRow(options.spice) +
-      (pair
-        ? ''
-        : optionRow('Points to win', 'goal', [3, 5, 8], options.goal ?? 5))
+      optionRow('Rounds', 'goal', [3, 5, 8], options.goal ?? 5)
   } else {
     content =
       (r.names.length === 2
@@ -276,7 +271,7 @@ function editRules(g, task = 'save') {
         [6, 10, 14],
         options.credits ?? 6,
       ) +
-      `<label class="bar rule">Secret contracts<input id="contracts" type="checkbox" ${options.contracts ? 'checked' : ''}></label><small>A contract earns you a bonus point if your target gets hit.</small>`
+      `<label class="bar rule">Secret contracts<input id="contracts" type="checkbox" ${options.contracts ? 'checked' : ''}></label><small>Your contract succeeds if your target gets hit.</small>`
   }
   const action =
     task === 'save' ? 'Save rules' : g === 0 ? 'Deal cards' : 'Start game'
@@ -454,7 +449,7 @@ function spy() {
   const amount = r.count + ' Imposter' + (r.count === 1 ? '' : 's')
   const who = esc(r.names[r.first])
   if (r.end) {
-    return `<div class="roleIcon">${art(0)}</div><small>${r.result.spies.length === 1 ? 'Imposter' : 'Imposters'}</small><h3>${r.result.spies.map((j) => esc(r.names[j])).join(' & ')}</h3><p>The word was <b>${esc(r.result.word)}</b>.</p>${r.result.side ? `<b class="sideWin">${r.result.side === 'spies' ? 'Imposters' : 'Crew'} won · +1 pt each</b>` : ''}`
+    return `<div class="roleIcon">${art(0)}</div><small>${r.result.spies.length === 1 ? 'Imposter' : 'Imposters'}</small><h3>${r.result.spies.map((j) => esc(r.names[j])).join(' & ')}</h3><p>The word was <b>${esc(r.result.word)}</b>.</p>${r.result.side ? `<b class="sideWin">${r.result.side === 'spies' ? 'Imposters' : 'Crew'} won</b>` : ''}`
   }
   const lead =
     host && (!local || done)

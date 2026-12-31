@@ -82,7 +82,7 @@ async function check() {
   let clients = await all((i) => play(i, 'poll'))
   for (let x of clients) {
     for (let m of x.messages) assert(m.to.includes(x.me))
-    if (x.g === 1) assert(x.score.every((v, j) => j === x.me || v === null))
+    assert(!x.score && !x.tally && !x.leaderboard)
     assert.equal(x.round, tv.round)
     assert.equal(x.turn, tv.turn)
     assert.equal(x.end, tv.end)
@@ -153,7 +153,10 @@ for (let g of [0, 1, 2, 3, 4]) {
       const words = ['moon', 'moon', 'sky', 'sky', 'sky', 'cloud', 'star']
       for (const i of seats.slice(1)) await play(i, 'answer', words[i])
       const after = await check()
-      assert.deepEqual(after.tv.score, [k, k, 0, 0, 0, 0, 0])
+      assert.deepEqual(
+        after.clients.map((c) => c.roundDrinks?.sips ?? 0),
+        [0, 0, 1, 1, 1, 1, 1],
+      )
       assert(after.clients.every((c) => c.end && c.answered === words[c.me]))
       await play(1, 'chat', { to: [0], body: 'Close one!', session })
     } else {
@@ -380,18 +383,18 @@ for (const shared of [true, false]) {
     round = s.round
     assert.equal(round, lap)
     assert.deepEqual(s.wheelKinds, wheelKinds)
-    assert.equal(s.passCost, 1)
+    assert(!s.passCost)
     assert.equal(s.lastPass, null)
     if (lap === 1) {
       s = await play(0, 'pass')
       assert.equal(s.turn, 1)
-      assert.deepEqual(s.score, [0, 1])
+      assert(!s.score)
       assert.deepEqual(s.passes, [0, 1])
-      assert.deepEqual(s.lastPass, { name: s.names[0], cost: 1 })
+      assert.deepEqual(s.lastPass, { name: s.names[0] })
       if (!shared) {
         const watching = await play(7, 'tv')
         assert.deepEqual(watching.lastPass, s.lastPass)
-        assert.deepEqual(watching.score, s.score)
+        assert(!watching.score)
       }
     }
     assert.equal(s.spinsLeft, 8)
@@ -407,7 +410,7 @@ for (const shared of [true, false]) {
           await play(s.turn, 'poll'),
         ]) {
           assert.deepEqual(viewer.spin, s.spin)
-          assert.equal(viewer.passCost, 1)
+          assert(!viewer.passCost)
           assert(viewer.serverTime >= viewer.spin.at)
         }
       }
@@ -513,19 +516,13 @@ for (let g = 0; g < 5; g++) {
         s.result.counts.reduce((a, b) => a + b),
         7,
       )
-      assert(!s.votes && s.score.slice(1).every((v) => v == null))
+      assert(!s.votes && !s.score)
     }
     if (g === 2) {
       assert.equal(s.wheel.length, 8)
-      const affordable = s.score[0] >= s.passCost
-      const balance = s.score[0]
-      s = await play(0, affordable ? 'pass' : 'spin')
-      assert.equal(s.spin.name, s.names[affordable ? 1 : 0])
-      if (affordable) {
-        const swap = s.spin.s === 'Swap scores with the next player'
-        assert.equal(s.score[swap ? 1 : 0], balance - 1)
-        assert.equal(s.passes[0], 0)
-      }
+      s = await play(0, 'pass')
+      assert.equal(s.spin.name, s.names[1])
+      assert.equal(s.passes[0], 0)
       assert.equal(s.wheel.length, 8)
       assert.equal(s.spinsLeft, 7)
       for (let j = 0; j < 7; j++) {
@@ -716,7 +713,7 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   }
   if (game === 2) {
     live = await play(0, 'pass')
-    assert.match(live.activity[0].text, /P1.*1 pt/)
+    assert.match(live.activity[0].text, /Passed to P1/)
     for (let i = 0; i < 8; i++) live = await play(live.turn, 'spin')
   }
   if (game === 3) {
@@ -743,7 +740,7 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   if (game === 6) {
     await play(live.guide, 'vote', 0)
     live = await play(1 - live.guide, 'vote', 0)
-    assert.deepEqual(live.score, [1, 1])
+    assert.equal(live.result.matches.length, 1)
   }
   assert(live.end)
   assert(live.activity.length > 0)
@@ -757,10 +754,10 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   const newcomer = await play(count, 'poll')
   assert(!newcomer.waiting)
   assert.equal(newcomer.me, count)
-  assert.equal(newcomer.score[count], game === 2 ? 1 : 0)
+  assert(!newcomer.score && !newcomer.roundDrinks)
   if (game === 0) assert(newcomer.secret)
-  if (game === 6) assert.equal(newcomer.guide, initial.guide)
-  if (game === 1) assert.equal(next.score[0], 2)
+  if (game === 6)
+    assert.equal(newcomer.guide, (initial.guide + 1) % newcomer.names.length)
   if (game === 2) {
     assert(newcomer.penalty)
     assert.equal(newcomer.passes.length, 3)
@@ -768,7 +765,7 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   if (game === 3) assert.equal(newcomer.private.length, 3)
   if (game === 4) {
     assert(!newcomer.coop)
-    assert.deepEqual(newcomer.score, [0, 0, 0])
+    assert.deepEqual(newcomer.locked, [])
   }
   if (game === 5) assert.equal(newcomer.turn, 1)
   const lobby = await play(0, 'lobby')
@@ -805,16 +802,19 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   assert((await play(1, 'join', { negativeTest: true })).removed)
   for (const key of players) assert(!JSON.stringify(state).includes(key))
 }
-// A guest at the last Majority vote participates in the replay, not its tally.
+// A guest at the last vote participates in the replay.
 {
-  await makeLiveRoom(3, 1)
-  await play(0, 'vote', 1)
-  await play(1, 'vote', 0)
-  await play(2, 'vote', 0)
+  const start = await makeLiveRoom(3, 1)
+  for (let j = 1; j <= start.voteRounds; j++) {
+    if (j > 1) round = (await play(0, 'next')).round
+    await play(0, 'vote', 1)
+    await play(1, 'vote', 0)
+    const result = await play(2, 'vote', 0)
+    assert.equal(result.over, j === start.voteRounds)
+  }
   await play(3, 'join')
-  assert((await play(0, 'finishMajority')).over)
   assert((await play(3, 'poll')).waiting)
-  const replay = await play(0, 'replayMajority')
+  const replay = await play(0, 'replayGame')
   assert.equal(replay.names.length, 4)
   assert.equal(replay.round, 1)
   assert.deepEqual(replay.activity, [])
@@ -824,56 +824,34 @@ console.log(
   'Late seating in all seven games, public logs, private data, full rooms and leader-only kicks passed',
 )
 
-// Round prompts are suggestions. The final point conversion is private
-// and appears separately from the prompts seen during play.
-async function checkTally() {
+async function checkRound() {
   const last = await play(0, 'poll')
-  assert(last.end)
-  assert(!last.finished && !last.tally)
-  assert((await play(1, 'finishGame', { negativeTest: true })).error)
-  const final = await play(0, 'finishGame')
-  assert(final.finished)
-  assert.deepEqual(final.playDrinks, last.playDrinks)
-  assert.deepEqual((await play(0, 'finishGame')).tally, final.tally)
+  assert(last.end && !last.tally && !last.score && !last.playDrinks)
   const screen = await play(7, 'tv')
-  assert(
-    !screen.tally &&
-      !screen.sharedTallies &&
-      !screen.playDrinks &&
-      !screen.priorPrompts &&
-      !screen.roundDrinks,
-  )
-  const replay = await play(0, 'replayGame')
-  assert(!replay.end && !replay.tally && !replay.finished)
-  assert.notEqual(replay.session, final.session)
-  assert.equal(replay.round, 1)
-  return final
+  assert(!screen.roundDrinks && !screen.score && !screen.priorPrompts)
+  return last
 }
 await makeLiveRoom(3, 0)
 const reveal = await play(0, 'reveal')
 const spy = reveal.result.spies[0]
 assert((await play(1, 'scoreImposter', { negativeTest: true })).error)
 const marked = await play(0, 'scoreImposter', 'crew')
-assert.equal(marked.score[spy], 0)
-assert.equal(
-  marked.score.reduce((a, b) => a + b),
-  2,
-)
-assert.deepEqual((await play(0, 'scoreImposter', 'spies')).score, marked.score)
+assert.equal(marked.result.side, 'crew')
+assert.equal((await play(0, 'scoreImposter', 'spies')).result.side, 'crew')
 assert.equal((await play(spy, 'poll')).roundDrinks.sips, 1)
-await checkTally()
+await checkRound()
 
 await makeLiveRoom(3, 4)
 await play(0, 'answer', 'Bb.')
 await play(1, 'answer', 'bb')
 const alone = await play(2, 'answer', 'cc')
-assert.deepEqual(alone.score, [1, 1, 0])
+assert(!alone.score)
 assert.equal(alone.roundDrinks.sips, 1)
 const merged = await play(0, 'merge', [0, 2])
 assert.equal(merged.roundDrinks.sips, 1)
 const undo = await play(0, 'unmerge')
-assert.equal(undo.playDrinks.sips, 0)
-await checkTally()
+assert(!undo.roundDrinks)
+await checkRound()
 
 await makeLiveRoom(2, 3)
 for (let k = 0; k < 3; k++) {
@@ -883,10 +861,10 @@ for (let k = 0; k < 3; k++) {
   assert(outcome.end)
   const hit = outcome.result.hits[0]
   assert.equal((await play(hit, 'poll')).roundDrinks.sips, 1)
-  assert.equal((await play(1 - hit, 'poll')).roundDrinks.sips, 0)
+  assert(!(await play(1 - hit, 'poll')).roundDrinks)
   if (k < 2) round = (await play(0, 'next')).round
 }
-await checkTally()
+await checkRound()
 
 await makeLiveRoom(5, 5)
 const read = () =>
@@ -899,24 +877,32 @@ patch({ scaleTarget: 50 })
 await play(0, 'lockClue')
 for (const [j, n] of [47, 53, 46, 54].entries()) await play(j + 1, 'guess', n)
 const wave = await play(0, 'poll')
-assert.deepEqual(wave.result.awards, [1.5, 3, 3, 0, 0])
-assert.equal(wave.roundDrinks.sips, 0)
+assert.deepEqual(wave.result.matches, [1, 2])
+assert(!wave.roundDrinks)
 assert.equal((await play(3, 'poll')).roundDrinks.sips, 1)
-assert.deepEqual((await checkTally()).tally, { sips: 0, shots: 0 })
+await checkRound()
 
 await makeLiveRoom(2, 2)
 const wheel = read().wheel
 const chooseLoss = Math.random
 try {
-  Math.random = () => (wheel.indexOf('−1 pt') + 0.25) / 8
-  for (let n = 0; n < 8; n++) await play(n % 2, 'spin')
+  for (let n = 0; n < 8; n++) {
+    const outcome = [
+      'Take a sip',
+      'Safe',
+      'Next player sips',
+      'Everyone else sips',
+    ][n % 4]
+    Math.random = () => (wheel.indexOf(outcome) + 0.25) / 8
+    const spinner = await play(n % 2, 'spin')
+    assert.equal(spinner.roundDrinks?.sips ?? 0, Number(n % 4 === 0))
+    const other = await play(1 - (n % 2), 'poll')
+    assert.equal(other.roundDrinks?.sips ?? 0, Number(n % 4 >= 2))
+  }
 } finally {
   Math.random = chooseLoss
 }
-const wheelEnd = await checkTally()
-assert.equal(wheelEnd.playDrinks.sips, 4)
-assert.equal(wheelEnd.score[0], -3)
-assert.deepEqual(wheelEnd.tally, { shots: 0, sips: 3 })
+await checkRound()
 
 // A lobby from the last release gets the new defaults. Hosts can still
 // deliberately choose a shorter timer and keep it across rounds.
@@ -952,9 +938,7 @@ assert.equal(
   picked.voteDeadline,
 )
 for (let i = 0; i < 3; i++) if (i !== followRoom.guide) await play(i, 'vote', 1)
-const noMatch = await checkTally()
+const noMatch = await checkRound()
 assert.equal(noMatch.roundDrinks.sips, 1)
-assert.deepEqual(noMatch.score, [0, 0, 0])
-console.log(
-  'Host verdicts, independent question shuffles, round drink prompts, private point conversions and replay passed',
-)
+assert(!noMatch.score)
+console.log('Host verdicts, hidden choices and scoreless round prompts passed')

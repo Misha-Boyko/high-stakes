@@ -40,6 +40,8 @@ page = page
       'brain.js',
       'wavelength.js',
       'follow.js',
+      'race-rules.js',
+      'race-ui.js',
       'agent.js',
       'roulette.js',
       'wheel-art.js',
@@ -125,6 +127,8 @@ write(
     ',qs=' +
     JSON.stringify(qs) +
     ';\n' +
+    file('race-rules.js') +
+    '\n' +
     file('agent.mjs') +
     '\n' +
     file('worker.mjs'),

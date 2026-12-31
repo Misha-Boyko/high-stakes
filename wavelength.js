@@ -67,33 +67,29 @@ function spectrum(value, editable) {
   </div>`
 }
 function spotResults() {
-  const { awards, guesses, target } = r.result
-  const team = r.names.length === 2
+  const { matches, guesses, target } = r.result
   const order = r.names.map((_, j) => j).filter((j) => j !== r.turn)
   const distance = (j) =>
     guesses[j] == null ? 101 : Math.abs(guesses[j] - target)
   order.sort((a, b) => distance(a) - distance(b))
   const row = (j) => {
-    const speaker = j === r.turn
-    const label = speaker ? 'Clue · avg' : (guesses[j] ?? 'Missed')
+    const label = guesses[j] ?? 'Missed'
     return `<li class="${j === r.me ? 'ownSpot' : ''}">
       <span>${j === r.me ? 'You' : esc(r.names[j])}</span>
-      <b>${label}</b><span>+${pointCount(awards[j])}</span>
+      <b>${label}</b><span>${guesses[j] == null ? '—' : matches.includes(j) ? 'Hit' : 'Miss'}</span>
     </li>`
   }
-  const summary = team
-    ? 'Team · ' + pointCount(r.score[0])
-    : display
-      ? 'Round scores'
-      : 'Your total · ' + pointCount(r.score[r.me])
+  const summary = r.total
+    ? `${matches.length} of ${r.total} within ±3`
+    : 'Time’s up'
   return `<div class="spotResults">
     <div class="spotSummary"><b>${summary}</b>${r.practice ? `<span>“${esc(r.clue)}”</span>` : ''}</div>
-    <ol>${order.map(row).join('')}${team ? '' : row(r.turn)}</ol>
+    <ol>${order.map(row).join('')}</ol>
   </div>`
 }
 function wavelength() {
   if (r.end) {
-    const title = r.total ? 'The target' : 'No guesses · No points'
+    const title = r.total ? 'The target' : 'No guesses'
     return `<div class="waveTitle">${title}</div>${spectrum(r.result.target, false)}${spotResults()}`
   }
   const speaker = r.me === r.turn
@@ -139,12 +135,12 @@ function wavelength() {
          <small>You’ll have ${r.voteSeconds} seconds to guess.</small>`
   } else {
     const note = speaker
-      ? 'You earn the average score.'
+      ? 'Waiting for guesses.'
       : display
         ? 'Guess on your phone.'
         : locked
           ? 'Waiting for the other guesses.'
-          : 'Guess within ±3 for 3 points.'
+          : 'Get within ±3 of the target.'
     footer = `<p>${note}</p>
       ${interactive ? btn('Lock in ' + readout, 'lockSpot()', 'primary lockSpot') : ''}
       <div class="voteStatus">

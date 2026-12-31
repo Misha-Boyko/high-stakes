@@ -62,6 +62,10 @@ async function round(words, cue = 'SNOW _') {
     if (word != null) await play('answer', word, i)
   return play('poll')
 }
+async function advance() {
+  const { session, round, over } = load()
+  return over ? play('replayGame', null, 0, { session, round }) : play('next')
+}
 const sizes = (s) => s.result.groups.map((g) => g.seats.length)
 
 const pack = (name) => readFileSync(name, 'utf8').trim().split(/\r?\n/)
@@ -72,9 +76,9 @@ assert.equal(new Set(cues.map((c) => c.split('|')[0])).size, cues.length)
 for (const cue of cues)
   assert.match(cue, /^(_ [A-Z' -]+|[A-Z' -]+ _)\|(\S+ ){4}\S+$/)
 
-// Payouts, privacy and the closed chat while people write.
+// Pair matching, privacy and closed chat while people write.
 let s = await open(6)
-assert.deepEqual(s.score, [0, 0, 0, 0, 0, 0])
+assert(!s.score && !s.roundDrinks)
 assert(!s.answers && !s.cueDeck && !s.base && !s.guesses && !s.coop)
 patch({ cue: 'SNOW _' })
 await play('answer', 'Ball')
@@ -94,18 +98,18 @@ for (const [i, word] of ['balls', 'MAN', 'man', 'm-an', 'flake'].entries())
   s = await play('answer', word, i + 1)
 assert(s.end)
 assert.deepEqual(sizes(s), [2, 3, 1])
-assert.deepEqual(s.score, [1, 1, 0, 0, 0, 0])
+assert(s.roundDrinks.sips === 1 && !(await play('poll')).roundDrinks)
 await play('chat', { to: [1], body: 'now we can talk' })
 
-// The leader settles disputes. Every correction starts from the old balances.
+// The leader can correct a group. The phone sees only the latest outcome.
 assert((await raw('merge', [0, 5], 1)).error)
 for (const bad of [null, [], [0], [0, 0], [0, 1], [0, 9], ['0', 5], [0, 2, 5]])
-  assert.deepEqual((await play('merge', bad)).score, s.score)
+  assert.deepEqual((await play('merge', bad)).result, s.result)
 let fixed = await play('merge', [5, 0])
-assert.deepEqual(fixed.score, [0, 0, 0, 0, 0, 0])
+assert.equal(fixed.roundDrinks.sips, 1)
 assert(fixed.result.merged)
 fixed = await play('unmerge')
-assert.deepEqual(fixed.score, s.score)
+assert(!fixed.roundDrinks)
 assert.deepEqual(sizes(fixed), sizes(s))
 
 // Spelling that means the same, and words that must stay apart.
@@ -129,15 +133,14 @@ for (const [list, count] of [
   [apart, 2],
 ])
   for (const [cue, a, b] of list) {
-    await play('next')
+    await advance()
     s = await round([a, b, 'q1', 'q2', 'q3', 'q4'], cue)
     assert.equal(s.result.groups.length, 4 + count, cue + a + b)
   }
 
-// Time runs out: blanks score nothing and late words are ignored.
-await play('next')
-patch({ cue: 'SNOW _', score: [0, 0, 0, 0, 0, 0] })
-patch({ base: { score: [0, 0, 0, 0, 0, 0], best: 0 } })
+// A timeout skips the prompt and rejects late words.
+await advance()
+patch({ cue: 'SNOW _' })
 await play('answer', 'ball')
 await play('answer', 'ball', 1)
 patch({ voteDeadline: Date.now() - 1 })
@@ -145,25 +148,22 @@ s = await play('answer', 'ball', 2)
 assert(s.end)
 assert.equal(s.answered, null)
 assert.deepEqual(s.result.missed, [2, 3, 4, 5])
-assert.deepEqual(s.score, [1, 1, 0, 0, 0, 0])
+assert(!s.roundDrinks)
 
-// A shared lead at the goal plays on. A single leader wins and resets.
+// Rounds are independent of the size of the matches.
 const nobody = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1']
-await play('next')
-patch({ base: { score: [5, 5, 0, 0, 0, 0], best: 0 } })
-s = await round(nobody)
-assert(!s.over && s.winner == null)
-await play('next')
-s = await round(['x1', 'b1', 'x1', 'd1', 'e1', 'f1'])
-assert(s.over)
-assert.equal(s.winner, 0)
-await play('merge', [0, 1])
-s = await play('merge', [1, 3])
-assert(!s.over, 'A merge can take back a win')
-await play('unmerge')
-s = await play('next')
-assert(!s.over && !s.end)
-assert.deepEqual(s.score, [0, 0, 0, 0, 0, 0])
+await play('lobby')
+s = await play('start', { g: 4, settings: { goal: 3 } })
+for (let i = 1; i <= 3; i++) {
+  if (i > 1) await advance()
+  s = await round(nobody)
+  assert.equal(s.over, i === 3)
+  assert(!s.score && !s.winner && !s.base)
+}
+assert((await play('merge', [0, 1])).over)
+s = await advance()
+assert.equal(s.round, 1)
+assert(!s.end && !s.roundDrinks)
 
 // The deck survives a trip through the lobby and refills when empty.
 const left = load().cueDeck.length
@@ -171,7 +171,7 @@ await play('lobby')
 s = await play('start', { g: 4, settings: { writeSeconds: 45, goal: 8 } })
 assert.equal(load().cueDeck.length, left - 1)
 assert.equal(s.voteSeconds, 45)
-assert.equal(s.goal, 8)
+assert.equal(s.voteRounds, 8)
 await round(nobody)
 // Each pack refills by itself, and the host's choice of cues is respected.
 for (const [spice, size] of [
@@ -182,7 +182,7 @@ for (const [spice, size] of [
   await play('rules', { spice })
   const drawn = new Set()
   for (let k = 1; k <= size; k++) {
-    s = await play('next')
+    s = await advance()
     assert.equal(spicy.has(s.cue), spice === 2, s.cue)
     drawn.add(s.cue)
     assert.equal(load().cueDeck.length, size - k)
@@ -193,39 +193,21 @@ for (const [spice, size] of [
 await play('rules', { spice: 1 })
 const mixed = new Set()
 for (let k = 0; k < 40; k++) {
-  s = await play('next')
+  s = await advance()
   mixed.add(spicy.has(s.cue))
   await round(nobody, s.cue)
 }
 assert.equal(mixed.size, 2)
 
-// Two players are a team with three misses.
 s = await open(2)
-assert.deepEqual(s.coop, { matches: 0, streak: 0, misses: 0 })
-for (const words of [
-  ['a', 'a'],
-  ['b', 'b'],
-  ['c', 'd'],
-  ['e', 'e'],
-  ['f', 'g'],
-]) {
-  s = await round(words)
-  assert(s.end && !s.over)
-  await play('next')
-}
-s = await round(['h', 'i'])
-assert(s.over)
-assert.deepEqual(s.coop, { matches: 3, streak: 0, misses: 3 })
-assert.equal(s.brainBest, 2)
-s = await play('merge', [0, 1])
-assert(!s.over)
-assert.deepEqual(s.coop, { matches: 4, streak: 1, misses: 2 })
-s = await play('unmerge')
-assert(s.over)
-s = await play('next')
-assert.deepEqual(s.coop, { matches: 0, streak: 0, misses: 0 })
-assert.equal(s.brainBest, 2)
-console.log('Same Brain matching, payouts, merges, timer and co-op passed')
+s = await round(['ball', 'ball'])
+assert(!s.roundDrinks)
+await advance()
+s = await round(['bird', 'box'])
+assert.equal(s.roundDrinks.sips, 1)
+assert.equal((await play('poll', null, 1)).roundDrinks.sips, 1)
+assert(!(await play('merge', [0, 1])).roundDrinks)
+console.log('Same Brain matching, prompts, merges, timer and pairs passed')
 
 // Real phones: a half-written word survives rivals locking in.
 const errors = []
@@ -335,13 +317,14 @@ host.$('button.brainRow:nth-child(2)').click()
 await host.wait()
 assert.equal(host.w.eval('r.result.groups.length'), 2)
 assert.equal(host.$('.brainRow.matched > b').textContent, 'Safe')
-assert.equal(host.$('.brainRow:not(.matched) > b').textContent, 'Drink')
+assert.equal(host.$('.brainRow:not(.matched) > b').textContent, 'Solo')
+assert(!host.$('#roundPrompt').textContent)
 assert(!host.$('.cue .mindLink'))
 assert.equal(host.$('.outcome h3').textContent, 'You’re safe!')
 Array.from(host.w.document.querySelectorAll('.mergeTools button'))[0].click()
 await host.wait()
 assert.equal(host.w.eval('r.result.groups.length'), 3)
-assert.equal(host.$('.outcome h3').textContent, 'Drink')
+assert.equal(host.$('.outcome h3').textContent, 'On your own!')
 await host.w.send('rules', { brainShot: true })
 // An open conversation closes when the next cue arrives.
 ana.$('#chat').click()
@@ -357,8 +340,9 @@ await ben.sync()
 await ben.lock('Ball')
 await host.sync()
 assert.equal(host.w.eval('r.result.groups.length'), 1)
-assert.equal(host.$('.brainRow > b').textContent, 'Shot')
-assert.equal(host.$('.outcome h3').textContent, 'Take a shot')
+assert.equal(host.$('.brainRow > b').textContent, '3+')
+assert.match(host.$('#roundPrompt').textContent, /1 shot/)
+assert(!tv.$('#roundPrompt').textContent)
 host.$('.finish .primary').click()
 await host.wait()
 await ana.sync()
@@ -374,7 +358,7 @@ const solo = phone('?play=solo&game=brain')
 await solo.wait()
 assert(solo.w.eval('r.practice && r.g === 4'))
 for (let k = 1; k <= 6; k++) {
-  assert.equal(solo.w.eval('r.round'), k)
+  assert.equal(solo.w.eval('r.round'), ((k - 1) % 5) + 1)
   assert(!solo.w.eval('r.guesses'))
   await solo.lock('ball')
   assert(solo.w.eval('r.end'))

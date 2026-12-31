@@ -6,18 +6,40 @@
 // when its time runs out:
 // role > six jobs of ([choose] > pick > play > reveal) > accuse
 const agentJobs = 6
-const agentPay = { win: 3, tie: 1, name: 2, wrong: 1, mole: 6 }
 const agentSeconds = { role: 25, choose: 12, pick: 15, accuse: 30 }
 // Every phone counts down from the same moment before a job begins.
 const agentLead = 4
 const digits = (n) =>
   Array.from({ length: n }, (_, k) => (k ? rand(10) : 1 + rand(9))).join('')
 // Neighbors get different targets, so reading a friend's phone is no help.
+function shuffledPanel(values) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = rand(i + 1)
+    ;[values[i], values[j]] = [values[j], values[i]]
+  }
+  return values
+}
 const agentTasks = [
   { target: () => 15 + rand(71), seconds: () => 9 },
   { target: () => 5 + rand(4), seconds: () => 30 },
   { target: () => 14 + rand(17), seconds: () => 13 },
   { target: () => digits(7), seconds: () => 16 },
+  { target: () => shuffledPanel([0, 1, 2, 3]), seconds: () => raceSeconds },
+  {
+    target: () =>
+      shuffledPanel(
+        pick([
+          [2, 4, 6],
+          [3, 4, 5],
+          [2, 5, 5],
+        ]),
+      ),
+    seconds: () => raceSeconds,
+  },
+  {
+    target: () => shuffledPanel([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+    seconds: () => raceSeconds,
+  },
 ]
 function agentScore(k, target, v) {
   if (v == null) return 0
@@ -64,12 +86,9 @@ function setupAgent(r) {
   r.k = null
   r.drillers = [null, null]
   r.weight = r.rules.driller
-  // The first four jobs use each challenge once. Later ones are chosen.
-  r.lineup = [0, 1, 2, 3]
-  for (let i = 3; i > 0; i--) {
-    const j = rand(i + 1)
-    ;[r.lineup[i], r.lineup[j]] = [r.lineup[j], r.lineup[i]]
-  }
+  // Everyone gets all three races. The trailing crew calls the final two jobs.
+  r.lineup = [...shuffledPanel([4, 5, 6]), rand(4)]
+  r.jams = {}
   r.step = 0
   agentPhase(r, 'role')
 }
@@ -93,7 +112,7 @@ function agentNextJob(r) {
   if (r.job < 4) return agentPick(r, r.lineup[r.job])
   r.chooser = r.depth[0] === r.depth[1] ? rand(2) : +(r.depth[1] < r.depth[0])
   agentPhase(r, 'choose')
-  if (agentBot(r, r.captains[r.chooser])) agentPick(r, rand(4))
+  if (agentBot(r, r.captains[r.chooser])) agentPick(r, rand(agentTasks.length))
 }
 function agentPick(r, k) {
   r.k = k
@@ -113,6 +132,16 @@ function agentChoices(r, t) {
 function agentPicked(r) {
   if (r.drillers.some((j) => j == null)) return
   r.targets = r.p.map(() => agentTasks[r.k].target())
+  if (isRace(r.k)) {
+    r.jams ??= {}
+    r.runs = {}
+    if (r.practice)
+      for (const j of indices(r.p).slice(1)) {
+        r.runs[j] = { time: 3600 + rand(6800), faults: rand(3) }
+        if (isMole(r, j) && r.jams[j] == null && (r.job === 2 || rand(4) === 0))
+          r.jams[j] = r.job
+      }
+  }
   agentPhase(r, 'play', agentLead + agentTasks[r.k].seconds())
 }
 // Guests miss by a believable amount. A mole misses by more when it counts.
@@ -132,8 +161,69 @@ function agentGuess(k, target, choke) {
       : Math.max(0, target + spread * (k ? 1.3 : 18)),
   )
 }
+function elapsedRace(r) {
+  return Math.max(
+    0,
+    (r.pausedAt ?? Date.now()) - r.voteDeadline + raceSeconds * 1000,
+  )
+}
+// Accept extensions of a previous attempt, including after a reconnect.
+// Earlier packets can never clear a mistake or spend the jam twice.
+function agentRaceMove(r, i, v) {
+  const prev = r.runs[i]?.taps ?? []
+  if (
+    !Array.isArray(v?.taps) ||
+    v.taps.length > 160 ||
+    prev.some((t, n) => v.taps[n] !== t)
+  )
+    return
+  const board = raceRead(r.k, r.targets[i], v.taps)
+  if (!board) return
+  if (v.jam === true && isMole(r, i) && r.jams[i] == null) r.jams[i] = r.job
+  const complete = board.done === board.max
+  r.runs[i] = {
+    taps: v.taps,
+    progress: board.done / board.max,
+    faults: board.faults,
+    time: complete ? elapsedRace(r) : null,
+  }
+  if (complete) r.acts[i] = true
+}
+function crewAverage(r, t, values) {
+  let sum = 0,
+    weight = 0
+  for (const j of agentCrew(r, t)) {
+    if (values[j] == null) continue
+    const w = r.drillers[t] === j ? r.weight : 1
+    sum += w * values[j]
+    weight += w
+  }
+  return weight ? sum / weight : 0
+}
+function raceProgress(r) {
+  const elapsed = elapsedRace(r)
+  const shares = indices(r.p).map((j) => {
+    if (agentBot(r, j)) return Math.min(1, elapsed / r.runs[j].time)
+    return r.runs[j]?.progress ?? (agentAway(r, j) ? null : 0)
+  })
+  return [0, 1].map((t) => Math.round(100 * crewAverage(r, t, shares)))
+}
+function raceResult(r, j) {
+  const attempt = r.runs[j]
+  const active = attempt?.taps?.length > 0 || agentBot(r, j)
+  const away = !active && agentAway(r, j)
+  r.idle[j] = active ? 0 : r.idle[j] + 1
+  const seconds = (attempt?.time ?? raceSeconds * 1000) / 1000
+  const progress = agentBot(r, j) ? 1 : (attempt?.progress ?? 0)
+  const score = Math.max(
+    0,
+    100 * progress - 4 * seconds - 3 * (attempt?.faults ?? 0),
+  )
+  return { v: active ? true : null, away, score }
+}
 function agentSettleJob(r) {
   const results = r.p.map((_, j) => {
+    if (isRace(r.k)) return raceResult(r, j)
     let v = r.acts[j] ?? null
     if (agentBot(r, j)) {
       const drilling = r.drillers.includes(j)
@@ -147,16 +237,17 @@ function agentSettleJob(r) {
   })
   const boost = r.job === agentJobs - 1 ? 2 : 1
   const gains = [0, 1].map((t) => {
-    let sum = 0,
-      weight = 0
-    for (const j of agentCrew(r, t)) {
-      if (results[j].away) continue
-      const w = r.drillers[t] === j ? r.weight : 1
-      sum += w * results[j].score
-      weight += w
-    }
-    return weight ? Math.round((sum * boost) / weight) : 0
+    const average = crewAverage(
+      r,
+      t,
+      results.map((x) => (x.away ? null : x.score)),
+    )
+    const slowed =
+      isRace(r.k) && agentCrew(r, t).some((j) => r.jams[j] === r.job)
+    // A jam costs the crew 1.5 seconds and looks like two ordinary slips.
+    return Math.round(Math.max(0, average - (slowed ? 6 : 0)) * boost)
   })
+  delete r.runs
   r.depth = r.depth.map((d, t) => d + gains[t])
   recordTurn(
     r,
@@ -171,6 +262,7 @@ function agentSettleJob(r) {
   )
   r.history.push({ k: r.k, drillers: r.drillers, results, gains, boost })
   agentPhase(r, 'reveal', 10 + r.rules.talkSeconds)
+  if (r.raceDemo) r.voteDeadline = null
 }
 function jobSips(r, job, j) {
   const side = r.team[j]
@@ -195,29 +287,16 @@ function agentFinish(r) {
   }
   const [a, b] = r.depth
   const winner = a === b ? -1 : +(b > a)
-  const pay = r.p.map(() => 0)
   const caught = []
   for (const t of [0, 1]) {
     const crew = agentCrew(r, t)
     const mole = crew.find((j) => isMole(r, j)) ?? null
     const loyal = crew.filter((j) => j !== mole)
-    for (const j of loyal) {
-      pay[j] += winner === t ? agentPay.win : winner < 0 ? agentPay.tie : 0
-      if (named[j] == null) continue
-      if (named[j] === (mole ?? -1)) pay[j] += agentPay.name
-      else {
-        pay[j] -= agentPay.wrong
-        // Being terrible finally pays. The mole earns nothing from it.
-        if (loyal.includes(named[j])) pay[named[j]] += agentPay.wrong
-      }
-    }
     if (mole == null) continue
     const votes = loyal.filter((j) => named[j] === mole).length
     if (votes > loyal.length / 2) caught.push(mole)
-    else if (winner === 1 - t) pay[mole] += agentPay.mole
   }
-  r.score = r.score.map((v, j) => v + pay[j])
-  r.result = { winner, moles: r.moles, caught, named, pay }
+  r.result = { winner, moles: r.moles, caught, named }
   recordTurn(
     r,
     null,
@@ -236,7 +315,7 @@ function agentFinish(r) {
 function agentAdvance(r) {
   if (r.end) return
   if (r.phase === 'role' || r.phase === 'reveal') agentNextJob(r)
-  else if (r.phase === 'choose') agentPick(r, rand(4))
+  else if (r.phase === 'choose') agentPick(r, rand(agentTasks.length))
   else if (r.phase === 'pick') {
     r.drillers = r.drillers.map((j, t) => j ?? pick(agentChoices(r, t)))
     agentPicked(r)
@@ -245,11 +324,19 @@ function agentAdvance(r) {
 }
 // Every move names the step it was made for, so a late one is ignored.
 function agentMove(r, i, x) {
-  if (r.g !== 7 || r.end || !x || x.step !== r.step) return
+  if (
+    r.g !== 7 ||
+    r.end ||
+    !x ||
+    x.step !== r.step ||
+    (r.raceDemo && r.phase !== 'play')
+  )
+    return
   const { v } = x
   const t = r.team[i]
   if (r.phase === 'choose') {
-    if (i === r.captains[r.chooser] && [0, 1, 2, 3].includes(v)) agentPick(r, v)
+    if (i === r.captains[r.chooser] && Number.isInteger(v) && !!agentTasks[v])
+      agentPick(r, v)
     return
   } else if (r.phase === 'pick') {
     if (i !== r.captains[t] || r.drillers[t] != null) return
@@ -260,9 +347,14 @@ function agentMove(r, i, x) {
   else if (r.phase === 'play') {
     // Nothing can be answered during the countdown.
     if (Date.now() < r.voteDeadline - (r.voteSeconds - agentLead) * 1000) return
-    const value = agentValue(r.k, v)
-    if (value == null) return
-    r.acts[i] = value
+    if (isRace(r.k)) {
+      agentRaceMove(r, i, v)
+      if (r.acts[i] == null) return
+    } else {
+      const value = agentValue(r.k, v)
+      if (value == null) return
+      r.acts[i] = value
+    }
   } else if (r.phase === 'accuse') {
     const nobody = v === -1 && !r.sureMoles
     if (!nobody && (!Number.isInteger(v) || v === i || r.team[v] !== t)) return
@@ -285,11 +377,22 @@ function agentView(r, i, s) {
     'jobNos',
     'acts',
     'lineup',
+    'runs',
+    'jams',
   ])
     delete s[name]
+  // No per-seat race times, fault counts, completion order or sabotage in
+  // public views. The team totals are all the evidence the room gets.
+  s.history = r.history.map((job) => {
+    if (!isRace(job.k)) return job
+    const { results, ...summary } = job
+    return summary
+  })
+  const racing = r.phase === 'play' && isRace(r.k)
+  if (racing) s.progress = raceProgress(r)
   s.agentLead = agentLead
   s.idleSeats = indices(r.p).filter((j) => agentAway(r, j))
-  s.locked = Object.keys(r.acts).map(Number)
+  s.locked = racing ? [] : Object.keys(r.acts).map(Number)
   s.total = s.locked.length
   if (r.phase === 'pick') s.choices = [0, 1].map((t) => agentChoices(r, t))
   if (i < 0) return
@@ -297,4 +400,6 @@ function agentView(r, i, s) {
   s.mine = r.acts[i] ?? null
   if (!r.end) s.mole = isMole(r, i)
   if (r.phase === 'play') s.target = r.targets[i]
+  if (racing) s.myTaps = r.runs[i]?.taps ?? []
+  if (s.mole) s.jamUsed = r.jams?.[i] != null
 }

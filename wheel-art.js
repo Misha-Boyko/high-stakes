@@ -1,11 +1,11 @@
 // The sector labels remain fixed to their centers, independent of disc rotation.
 function wheelLabels(items, kinds = [], penalty = null) {
   const titles = {
-    '+2 pts': '+2 PTS',
-    '−1 pt': '−1 PT',
-    'Swap scores with the next player': 'SWAP',
+    Safe: 'SAFE',
+    'Take a sip': 'SIP',
+    'Next player sips': 'NEXT',
     'Extra pass': '+1 PASS',
-    'Jackpot +4 pts': '+4 PTS',
+    'Everyone else sips': 'OTHERS',
     forfeit: penalty?.label ?? 'PENALTY',
     dare: 'DARE',
     wild: 'WILD',
@@ -14,12 +14,12 @@ function wheelLabels(items, kinds = [], penalty = null) {
 }
 
 function wheelGlyph(name) {
-  if (name === '+4 PTS')
+  if (name === 'OTHERS')
     return '<path d="M-8 -5L-4 0L0 -6L4 0L8 -5L6 4H-6Z" fill="#fff4aa"/><path d="M-5.5 6H5.5"/>'
-  if (name.includes('PT'))
+  if (name === 'SIP')
     return '<path d="M-6-6H6L4 7H-4Z" fill="#fff9ec"/><path d="M-4 0H4M0-1L3-8H6"/>'
-  if (name === 'SWAP')
-    return '<path d="M-7 -2.8H7L3 -6.5M7 2.8H-7L-3 6.5" stroke-width="2.6"/>'
+  if (name === 'NEXT')
+    return '<path d="M-7 0H7L2 -5M7 0L2 5" stroke-width="2.6"/>'
   if (name === 'PRAISE')
     return '<path d="M0 6C-2 4-8 0-8-4C-8-8-3-9 0-5C3-9 8-8 8-4C8 0 2 4 0 6Z" fill="#ff958a"/>'
   if (name === 'MIRROR')
@@ -57,14 +57,14 @@ function disc(items, landed = -1, kinds, resting = 0, penalty = null) {
     '#ffbd50',
   ]
   const tones = {
-    '+2 PTS': 0,
-    '−1 PT': 1,
-    SWAP: 2,
+    SAFE: 0,
+    SIP: 1,
+    NEXT: 2,
     '+1 PASS': 3,
     forfeit: 4,
     DARE: 5,
     WILD: 6,
-    '+4 PTS': 7,
+    OTHERS: 7,
   }
   const wedges = labels
     .map((name, j) => {
