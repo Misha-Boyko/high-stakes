@@ -180,22 +180,34 @@ function crownArt() {
     <path d="m84 134 28-1" stroke="${cream}" stroke-width="7"/>
     ${glint(49, 31, 0.82)}${glint(178, 142, 1.1)}`
 }
-function agentArt() {
-  return `<g transform="rotate(-4 100 100)">
-    <path fill="#e9dcc0" d="M37 183Q39 143 78 136H122Q161 143 163 183Z"/>
-    <path fill="#4b3a72" d="M100 136H122Q161 143 163 183H100Z"/>
-    <path fill="#ff7963" d="M89 137H111L106 151L114 175L100 184L86 175L94 151Z"/>
-    <path fill="#ffd3a0" d="M55 78H145Q149 137 100 141Q51 137 55 78Z"/>
-    <path fill="#8172b1" d="M100 78H145Q149 137 100 141Z"/>
-    <path fill="#5a4588" d="M59 61L67 22Q100 8 133 22L141 61Q100 48 59 61Z"/>
-    <path d="M63 50Q100 38 137 50" stroke="#ffbd50" stroke-width="9" fill="none"/>
-    <path fill="#46346d" d="M27 70Q100 38 173 70Q169 84 156 85Q100 65 44 85Q31 84 27 70Z"/>
-    ${circle(79, 99, 6, ink)}
-    <path fill="#fffaf0" d="M109 94L133 88Q133 107 119 107Q110 105 109 94Z" stroke-width="4"/>
-    ${circle(121, 98, 3, ink)}
-    <path d="M71 119Q86 130 100 122Q115 113 128 121" fill="none"/>
-  </g>
-  ${glint(30, 40, 1)}${glint(172, 122, 0.85, '#ffca55')}`
+function crewRushArt() {
+  // A cabinet joystick with two chunky, offset arcade buttons.
+  return `<g transform="rotate(-13 100 104)">
+    <path fill="#b94044" d="M15 117H185V151Q185 166 170 166H30Q15 166 15 151Z"/>
+    <path fill="#f67445" stroke="none" d="M19 129H175L151 160H32Q19 160 19 149Z"/>
+    <path fill="#ffbe48" d="M18 111L44 81Q48 76 55 76H146Q152 76 157 82L183 112Q191 127 174 131H26Q9 129 18 111Z"/>
+    <path fill="none" stroke="#ffed97" stroke-width="5" d="M25 114L48 87Q50 84 57 84H126"/>
+    <path d="M35 143H42M54 143H77" stroke="#ffbc73" stroke-width="4"/>
+    <path d="M114 153l6-11m10 11 6-11m10 11 6-11" stroke-width="5"/>
+    <ellipse cx="73" cy="106" rx="30" ry="11" fill="#544573"/>
+    <path d="M54 104Q53 91 72 91Q90 90 92 104Q78 118 54 104Z" fill="#817ab5" stroke-width="4"/>
+    <g transform="rotate(-11 73 102)">
+      <rect x="65" y="52" width="16" height="50" rx="6" fill="#7b98c4"/>
+      <path d="M70 65V92" stroke="#dcf8ff" stroke-width="4"/>
+      ${circle(73, 46, 31, '#ff5a59')}
+      <path fill="#bc344a" stroke="none" d="M49 59Q91 73 94 29Q116 59 78 74Q62 76 49 59"/>
+      <path d="M53 43Q56 28 71 26" stroke="#ffd6c5" fill="none" stroke-width="7"/>
+      <circle cx="81" cy="27" r="3" stroke="none" fill="#ffd6c5"/>
+    </g>
+    <g stroke-width="4">
+      <path d="M105 105H133V113C132 125 105 123 105 113Z" fill="#188796"/>
+      <ellipse cx="119" cy="105" rx="14" ry="8" fill="#5ce9d9"/>
+      <path d="M136 96H162V103C162 114 136 115 136 103Z" fill="#6651aa"/>
+      <ellipse cx="149" cy="96" rx="13" ry="8" fill="#c4a1ff"/>
+    </g>
+    <path stroke="#fff2c8" stroke-width="3" d="M113 104l5-1m25-8 4-1"/>
+    <path d="M10 79H31M19 67H33" stroke="#ffd05d" stroke-width="6"/>
+  </g>${glint(132, 32, 1.15)}${glint(182, 57, 0.74, '#ffce63')}`
 }
 
 function art(g) {
@@ -207,7 +219,7 @@ function art(g) {
     sameBrainArt,
     radioArt,
     crownArt,
-    agentArt,
+    crewRushArt,
   ][g]()
   return svg(
     `<g stroke="${ink}" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round">${illustration}</g>`,

@@ -174,6 +174,26 @@
   border: 1.5px solid #64e4bf85;
   background: linear-gradient(150deg, #64e4bf26 35%, #64e4bf0d 36%);
 }
+/* The indicator uses the original reveal deadline, including after a move. */
+@media (prefers-reduced-motion: no-preference) {
+  .cylinder .seat.fleeting b::after {
+    content: '';
+    position: absolute;
+    bottom: 3%;
+    width: calc(var(--seatSize) * 0.62);
+    height: 3px;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px #100f1acc;
+    border-radius: 5px;
+    transform-origin: left;
+    animation: concealChamber 3s linear var(--elapsed) forwards;
+  }
+  @keyframes concealChamber {
+    to {
+      transform: scaleX(0);
+    }
+  }
+}
 .cylinder .personal b::before {
   content: '';
   width: 7px;
@@ -305,7 +325,7 @@
 }
 .mode-3 .moves .moveStart + .row {
   display: grid;
-  grid-template-columns: 1.1fr 1.2fr 0.78fr 1fr;
+  grid-template-columns: 1fr 1fr 1.35fr 1fr;
   gap: clamp(4px, 1.6cqw, 8px);
 }
 .mode-3 .moveStart + .row button small {
@@ -331,6 +351,7 @@
 .mode-3 .moves .row .move-swap {
   color: #ffe09c;
   background: #493924;
+  white-space: normal;
 }
 .mode-3 .moves .row .move-swap:only-child {
   color: #100f1a;

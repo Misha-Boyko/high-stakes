@@ -96,10 +96,6 @@ body:not(:has(.home)) .tableArt {
   main:has(> .home) {
     max-width: clamp(1000px, 660px + 64dvh, 1280px);
   }
-  .home .tile strong {
-    font-size: min(5.1vw, 6.6dvh, 56px);
-    line-height: 0.96;
-  }
 }
 .mark svg {
   display: block;
@@ -114,7 +110,7 @@ body:not(:has(.home)) .tableArt {
   height: min(58dvh, 62vw, 570px);
   min-height: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 2.35dvh, 22px) clamp(14px, 2vw, 24px);
   margin: 0 auto var(--space);
 }
@@ -122,11 +118,6 @@ body:not(:has(.home)) .tableArt {
   margin: 18px auto 9px;
 }
 /* A different ink and paper tint for each cover. */
-.tile-6 {
-  --base: #223325;
-  --tint: #517926;
-  --tilt: -8deg;
-}
 .tile-7 {
   --base: #392338;
   --tint: #a5574b;
@@ -146,11 +137,6 @@ body:not(:has(.home)) .tableArt {
   --base: #461e31;
   --tint: #c33d54;
   --tilt: 3deg;
-}
-.tile-2 {
-  --base: #4a291e;
-  --tint: #bb621b;
-  --tilt: 5deg;
 }
 .tile-4 {
   --base: #172b51;
@@ -198,8 +184,6 @@ body:not(:has(.home)) .tableArt {
   position: absolute;
   inset: 0;
   z-index: -1;
-}
-.tile::before {
   background: repeating-conic-gradient(
     from -17deg at var(--origin-x) var(--origin-y),
     transparent 0deg 10deg,
@@ -244,65 +228,56 @@ body:not(:has(.home)) .tableArt {
   text-shadow: 2px 3px 0 #0e0c18;
 }
 .tileText small {
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--c);
+  color: color-mix(in srgb, var(--c) 65%, var(--paper));
   display: block;
-  margin-top: clamp(9px, 1.6dvh, 16px);
-  font-size: clamp(11px, 1.27vw, 13px);
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin-top: 5px;
+  white-space: nowrap;
 }
-.home .primary {
-  position: relative;
-  display: inline-flex;
+.tile:disabled {
+  opacity: 0.72;
+}
+.tile:disabled svg {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+.tile:disabled small {
+  color: var(--paper);
+}
+.homeActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  width: min(100%, 495px);
+  gap: clamp(8px, 1.5vw, 16px);
   align-items: center;
-  justify-content: center;
-  width: min(100%, 307px);
-  min-height: 56px;
-  padding: 12px 22px;
-  gap: 12px;
-  font-size: 18px;
-  border: 2px solid #140e16;
-  border-radius: 16px;
-  background: #ffbd50;
+}
+.homeActions button {
+  white-space: nowrap;
+  padding: 9px 5px;
+  border: 1px solid #ffffff2b;
+  min-height: clamp(44px, 6.6dvh, 58px);
+  box-shadow:
+    inset 0 -3px #100f1a33,
+    0 4px 0 #090811;
+  font-weight: bold;
+  font-size: clamp(15px, 4.2vw, 18px);
+}
+.homeActions .primary {
   box-shadow:
     inset 0 2px #ffe1a3,
-    0 4px #c4652a,
-    0 7px 0 1px #0f0d19;
+    inset 0 -4px #df8235,
+    0 4px 0 #090811;
 }
-.home .primary::before,
-.home .primary::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: -41px;
-  width: 26px;
-  height: 32px;
-  background: #ffbd50;
-  clip-path: polygon(
-    0 0,
-    100% 27%,
-    100% 35%,
-    4% 19%,
-    0 0,
-    8% 48%,
-    85% 47%,
-    86% 55%,
-    0 64%,
-    8% 48%,
-    20% 88%,
-    100% 67%,
-    100% 76%,
-    29% 100%,
-    20% 88%,
-    8% 48%
-  );
-  transform: translateY(-50%);
-}
-.home .primary::after {
-  left: auto;
-  right: -41px;
-  transform: translateY(-50%) scaleX(-1);
+.homeActions a,
+.soloFooter a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: clamp(6px, 1.5vw, 16px);
+  color: var(--paper);
+  text-underline-offset: 4px;
 }
 .soloFooter {
   display: flex;
@@ -315,7 +290,6 @@ body:not(:has(.home)) .tableArt {
 }
 .soloFooter a {
   color: var(--signal);
-  text-underline-offset: 4px;
 }
 header:has(.homeShortcut) .icon:last-child {
   justify-self: end;
@@ -342,94 +316,115 @@ header:has(.homeShortcut) .icon:last-child {
   }
 }
 
-/* The smaller covers stack their lettering under the art on phones. */
-@media (max-width: 650px) and (min-height: 511px) {
-  .home {
-    --space: clamp(
-      15px,
-      3.6dvh - 0.16 * (env(safe-area-inset-top) + env(safe-area-inset-bottom)),
-      33px
-    );
-    padding: 0 5px 7px;
-  }
-  .home .mark {
-    width: min(100%, 62dvh);
-  }
-  .home .primary {
-    width: min(100%, 365px);
-  }
-  .home .primary::before,
-  .home .primary::after {
-    display: none;
-  }
-  .grid {
-    height: min(66dvh, 150vw, 664px);
-    gap: clamp(13px, 2.2dvh, 19px) clamp(10px, 3.4vw, 18px);
-  }
+/* Stack the artwork and title on portrait phones and wide screens. */
+@media (max-width: 650px) and (min-height: 511px),
+  (min-width: 860px) and (min-height: 585px) {
   .tile {
     --origin-x: 50%;
-    --origin-y: 34%;
+    --origin-y: 36%;
     flex-direction: column;
     justify-content: center;
-    padding: 6px 2px 10px;
-    gap: clamp(4px, 1.2dvh, 12px);
+    padding: 6px 3px 9px;
+    gap: clamp(4px, 0.8dvh, 11px);
     border-radius: 16px;
   }
   .tile::before {
     mask-image: radial-gradient(
-      ellipse 86% 54% at 50% 31%,
+      ellipse 83% 65% at 50% 33%,
       black 16%,
-      transparent 88%
+      transparent 90%
     );
   }
   .tile svg {
     position: static;
-    width: 85%;
-    height: 61%;
-    max-height: 87%;
-    flex: 0 1 auto;
+    width: 80%;
+    height: 62%;
     min-height: 0;
+    flex: 0 1 auto;
   }
   .tileText {
     width: 100%;
     text-align: center;
+    flex: none;
   }
   .tile strong {
-    font-size: min(8vw, 4.35dvh, 38px);
     text-align: center;
-    line-height: 1;
+    transform: skew(-5deg);
+    font-size: min(17cqw, 24cqh, 43px);
+    line-height: 1.02;
     white-space: nowrap;
   }
-  .tile-1 strong,
-  .tile-5 strong {
-    font-size: min(6.2vw, 3.75dvh, 31px);
-  }
-  .tile-1 .tileText {
-    padding-top: min(1.8vw, 0.6dvh, 7px);
+  .tile-1 strong {
+    font-size: min(14.8cqw, 24cqh, 43px);
   }
   .tileText small {
-    letter-spacing: 0.07em;
-    margin-top: clamp(6px, 1dvh, 10px);
-    font-size: clamp(10px, 2.9vw, 13px);
+    font-size: clamp(14px, 7.2cqw, 18px);
+    margin-top: clamp(2px, 2.4cqh, 8px);
+  }
+  @container (height < 85px) {
+    .tile:enabled small {
+      display: none;
+    }
+  }
+  @container (height < 66px) {
+    .tile:disabled svg {
+      display: none;
+    }
+  }
+}
+@media (min-width: 860px) and (min-height: 585px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(16px, 2.6dvh, 32px) clamp(13px, 1.45vw, 24px);
+    height: min(61dvh, 56vw, 620px);
+  }
+  .tile {
+    padding-block: clamp(9px, 1.6dvh, 20px) clamp(14px, 2dvh, 25px);
+  }
+  .tile strong {
+    line-height: min(17cqw, 24cqh, 43px);
+  }
+}
+@media (max-width: 650px) and (min-height: 511px) {
+  .home {
+    --space: clamp(
+      15px,
+      3.3dvh - 0.16 * (env(safe-area-inset-top) + env(safe-area-inset-bottom)),
+      30px
+    );
+    padding-inline: 4px;
+  }
+  .home .mark {
+    width: min(100%, 62dvh);
+  }
+  .grid {
+    height: min(67dvh, 154vw, 700px);
+    gap: clamp(12px, 2dvh, 18px) clamp(10px, 3.4vw, 18px);
   }
   .lobby .grid {
     margin-top: 14px;
   }
 }
-@media (max-width: 650px) and (max-height: 671px) {
+/* Short and intermediate displays keep text beside the icon. */
+@media (max-height: 510px),
+  (min-width: 651px) and (max-width: 859px),
+  (min-width: 651px) and (max-height: 584px) {
+  .tile strong {
+    font-size: min(10.8cqw, 29cqh, 48px);
+    text-wrap: balance;
+  }
+  .tile-5 strong {
+    font-size: min(9.3cqw, 29cqh, 46px);
+    white-space: nowrap;
+  }
   .tileText small {
-    display: none;
+    font-size: min(5.6cqw, 18cqh, 16px);
   }
-  .home .primary {
-    min-height: 49px;
-    padding: 10px;
-  }
-  .home .grid {
-    margin-bottom: 17px;
-    row-gap: 13px;
-  }
-  .home .mark {
-    margin-bottom: 14px;
+  @container (height < 80px) {
+    .tile:enabled small {
+      display: none;
+    }
   }
 }
 @media (max-height: 510px) {
@@ -444,24 +439,8 @@ header:has(.homeShortcut) .icon:last-child {
   .home .mark {
     width: min(100%, 62dvh);
   }
-  .home .primary {
-    padding: 8px;
-    min-height: 42px;
-    font-size: 16px;
-  }
   .tile {
     border-radius: 13px;
-  }
-  .tileText small {
-    display: none;
-  }
-  .tile strong {
-    font-size: min(5vw, 7dvh, 34px);
-  }
-  .tile svg {
-    height: 90%;
-    width: 43%;
-    top: 5%;
   }
   .lobby .grid {
     margin-top: 8px;
@@ -469,42 +448,15 @@ header:has(.homeShortcut) .icon:last-child {
   .lobby:has(.grid) {
     margin-top: 0;
   }
-  .lobby:has(.grid) p {
-    margin-block: 3px;
-  }
-  .lobby:has(.grid) h3 {
-    font-size: 24px;
-  }
-  .lobby:has(.grid) .row button {
-    min-height: 36px;
-    padding: 6px 14px;
-  }
-}
-@container (height < 81px) {
-  .tileText small {
-    display: none;
-  }
-}
-@media (max-width: 650px) and (min-height: 511px) {
-  @container (height < 131px) {
-    .tile small {
-      display: none;
-    }
-  }
 }
 @media (max-height: 510px) and (min-width: 510px) {
   .lobby:has(.grid) {
     display: grid;
-    grid-template-columns: 1fr 2.5fr;
     grid-template-rows: auto;
     align-content: center;
     gap: 3px 14px;
     margin: auto;
     width: 100%;
-  }
-  .lobby:has(.grid) p {
-    font-size: 13px;
-    overflow-wrap: anywhere;
   }
   .lobby .grid {
     grid-column: 2;
@@ -512,20 +464,10 @@ header:has(.homeShortcut) .icon:last-child {
     height: min(76dvh, 100dvh - 100px);
     margin: 0;
   }
-  .lobby .tile strong {
-    font-size: min(12cqw, 34cqh, 34px);
-  }
 }
 @media (max-width: 435px) and (max-height: 510px) {
-  .home .primary::before,
-  .home .primary::after {
-    display: none;
-  }
   .home {
     padding: 0;
-  }
-  .tile strong {
-    font-size: 4.55vw;
   }
   .tile {
     padding-left: 4%;
@@ -535,44 +477,6 @@ header:has(.homeShortcut) .icon:last-child {
   }
 }
 
-@media (min-width: 651px), (max-height: 510px) {
-  .grid .tile.tile-5 strong {
-    font-size: min(9.3cqw, 32cqh, 49px);
-    white-space: nowrap;
-  }
-}
-
-/* Size the title to its actual cover, including in the compact lobby. */
-@media (max-width: 650px) and (min-height: 511px) {
-  .grid .tile strong {
-    font-size: min(17cqw, 27cqh, 38px);
-    white-space: nowrap;
-  }
-  .grid .tile:is(.tile-1, .tile-5, .tile-7) strong {
-    font-size: min(14.8cqw, 26cqh, 32px);
-  }
-  .grid .tile.tile-6 strong {
-    font-size: min(12cqw, 25cqh, 29px);
-  }
-}
-@media (min-width: 651px), (max-height: 510px) {
-  .grid .tile .tileText strong {
-    font-size: min(11.2cqw, 30cqh, 52px);
-    text-wrap: balance;
-  }
-  .grid .tile.tile-5 strong {
-    font-size: min(9.2cqw, 30cqh, 46px);
-    white-space: nowrap;
-  }
-  .grid .tile.tile-6 strong {
-    font-size: min(9.8cqw, 30cqh, 46px);
-    text-wrap: wrap;
-  }
-  .grid .tile .tileText small {
-    font-size: min(3.3cqw, 13cqh, 13px);
-    margin-top: min(6cqh, 10px);
-  }
-}
 /* The same group is visible from the lobby, invite and game menu. */
 .partyStrip {
   width: 100%;

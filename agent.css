@@ -38,23 +38,6 @@
   vertical-align: middle;
   flex: none;
 }
-.depthName,
-.crew h4,
-.crewBadge,
-.drillers span,
-.raceRecap p span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--crew);
-}
-.depthName {
-  width: 7.4em;
-}
-.depthName small {
-  font-size: 0.83em;
-  color: var(--paper);
-}
 .agentBar {
   min-height: 32px;
   display: flex;
@@ -118,193 +101,6 @@
   background: var(--crew);
   transform: scaleX(var(--to));
   transform-origin: left;
-}
-.race:not(.liveCrew) .drill {
-  height: 12px;
-  box-shadow: inset 0 2px #100f1a70;
-}
-.race:not(.liveCrew) .drill i {
-  background:
-    repeating-linear-gradient(115deg, transparent 0 10px, #100f1a20 10px 14px),
-    var(--crew);
-  box-shadow:
-    inset 0 2px #fff4,
-    inset 0 -3px #100f1a30;
-}
-.crews {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-items: start;
-}
-.crew {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.crew h4 {
-  justify-content: center;
-  margin: 0;
-  color: var(--crew);
-  font: 20px/1 Big;
-  text-transform: uppercase;
-}
-.captainCall {
-  color: var(--accent);
-}
-.jobBrief,
-.jobLead {
-  display: grid;
-  gap: 3px;
-}
-.jobLead h3 {
-  color: var(--paper);
-}
-.mode-7 .crewRow,
-#modal .crews .crewRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  min-height: 46px;
-  padding: 5px 10px;
-  border-radius: 12px;
-  background: var(--panel);
-  text-align: left;
-}
-.mode-7 button.crewRow {
-  background: #393549;
-  box-shadow:
-    inset 0 0 0 2px var(--crew, var(--accent)),
-    0 3px #080716;
-}
-.mode-7 button.crewRow svg,
-.mode-7 .crewRow strong {
-  flex: none;
-  color: var(--crew);
-}
-.mode-7 .crewRow:disabled {
-  box-shadow: none;
-  opacity: 0.64;
-  background: var(--panel);
-}
-.crewRow > span {
-  min-width: 0;
-}
-.crewRow b {
-  display: block;
-  overflow: hidden;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.crewRow small {
-  display: block;
-  font-size: 12px;
-  line-height: 1.25;
-}
-.crewRow strong {
-  flex: none;
-  font-size: clamp(17px, 5.3vw, 23px);
-  white-space: nowrap;
-}
-.crewRow.own {
-  box-shadow: inset 4px 0 var(--crew, var(--accent));
-}
-.crewRow.own b {
-  color: var(--crew, var(--accent));
-}
-.crewRow.driller {
-  outline: 2px solid var(--crew);
-  outline-offset: -2px;
-}
-.mode-7 .reveal {
-  display: grid;
-  gap: 8px;
-}
-.agentList {
-  display: grid;
-  gap: 8px;
-}
-.agentCard {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: clamp(258px, 42dvh, 330px);
-  padding: 16px 20px;
-  border-radius: 22px;
-  background:
-    radial-gradient(ellipse at 50% 24%, #574968 0%, transparent 68%),
-    linear-gradient(150deg, #383149, #252235);
-  border: 2px solid #665876;
-  box-shadow:
-    inset 0 2px #ffffff22,
-    inset 0 -5px #100f1a40,
-    0 4px #080717;
-  text-wrap: balance;
-}
-.agentCard:not(.open) strong {
-  color: var(--accent);
-  font-size: clamp(28px, 6dvh, 40px);
-}
-.agentCard:not(.open) > span:last-child {
-  color: var(--soft);
-  font-size: 15px;
-}
-.agentReady {
-  min-height: 73px;
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-  flex-direction: column;
-}
-.agentCard .roleIcon,
-.agentCard .roleIcon svg {
-  width: 110px;
-  height: 110px;
-  max-height: none;
-}
-.agentRole {
-  display: grid;
-  gap: 9px;
-  text-align: center;
-  justify-items: center;
-  margin-inline: auto;
-  max-width: 360px;
-  text-wrap: balance;
-}
-.crewBadge {
-  font: 23px/1 Big;
-  text-transform: uppercase;
-}
-.agentRole strong {
-  font-size: clamp(40px, 7dvh, 60px);
-  transform: skew(-4deg);
-  text-shadow: 0 4px var(--ink);
-}
-.roleGoal {
-  font-size: 17px;
-}
-.roleNote {
-  font-size: 15px;
-  color: #ddd5eb;
-}
-.drillers {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  font-size: 15px;
-}
-.drillers span {
-  min-width: 0;
-  white-space: nowrap;
-}
-.drillers b {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .agentStage {
   display: grid;
@@ -446,82 +242,6 @@
 .keypad button:active:enabled {
   box-shadow: inset 0 3px #08081770;
 }
-.caseFile {
-  display: grid;
-  gap: 8px;
-}
-.caseFile h4 {
-  font: 20px/1 Big;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: 6px 0 0;
-  color: var(--soft);
-}
-.unmasked {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  min-height: 60px;
-  padding: 8px 12px;
-  border-left: 4px solid var(--crew);
-  border-radius: 8px;
-  background: var(--panel);
-  text-align: left;
-}
-.unmasked .crewPin {
-  width: 32px;
-  height: 32px;
-}
-.unmasked > span {
-  color: var(--crew);
-  font: 18px/1 Big;
-  text-transform: uppercase;
-}
-.voteRecap:has(button) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.voteRecap button {
-  white-space: nowrap;
-  color: var(--accent);
-}
-.unmasked small {
-  display: block;
-  font-size: 13px;
-  line-height: 1.3;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .agentCard.open .agentRole,
-  .unmasked {
-    animation: crewFlip 200ms ease-out both;
-  }
-  .unmasked + .unmasked {
-    animation-delay: 130ms;
-  }
-  .mode-7 .reveal.fresh .crewRow {
-    animation: crewFlip 200ms ease-out calc(80ms + var(--row) * 100ms) both;
-  }
-  .race.fresh .drill i {
-    animation: drillIn 620ms ease-in-out 80ms both;
-  }
-  .race.fresh b {
-    animation: crewFlip 220ms ease-out 120ms both;
-  }
-  @keyframes crewFlip {
-    from {
-      opacity: 0;
-      transform: perspective(700px) rotateX(-25deg);
-    }
-  }
-  @keyframes drillIn {
-    from {
-      transform: scaleX(var(--from));
-    }
-  }
-}
 @media (max-height: 440px) and (orientation: landscape) {
   .agentStage {
     min-height: 0;
@@ -543,106 +263,6 @@
 .mode-7 .finish {
   margin: 0;
 }
-@media (max-width: 380px), (max-height: 690px) {
-  .mode-7 .crewRow,
-  #modal .crews .crewRow {
-    gap: 4px;
-    padding: 5px 6px;
-  }
-  .mode-7 .crewRow b {
-    font-size: 14px;
-  }
-  .mode-7 .agentCard {
-    min-height: 244px;
-    padding: 10px;
-  }
-  .mode-7 .unmasked {
-    padding: 5px 8px;
-  }
-  .mode-7 .race > div {
-    font-size: 13px;
-  }
-  .mode-7 .drillers {
-    font-size: 13px;
-  }
-  .mode-7 .keypad {
-    gap: 5px;
-  }
-  .mode-7 .keypad button {
-    min-height: 42px;
-    font-size: 20px;
-  }
-}
-@media (max-height: 620px) {
-  .game.mode-7 {
-    gap: 5px;
-  }
-  .mode-7 .agentBar {
-    font-size: 14px;
-  }
-  .mode-7 .agentRole strong {
-    font-size: 30px;
-  }
-  .mode-7 .agentRole {
-    gap: 6px;
-  }
-  .mode-7 .roleGoal {
-    font-size: 15px;
-  }
-  .mode-7 .roleNote {
-    font-size: 14px;
-  }
-  .mode-7 .agentCard {
-    min-height: 218px;
-  }
-  .mode-7:has(.agentStage) .race:not(.liveCrew) {
-    display: none;
-  }
-  .mode-7.ended .crewPin {
-    width: 22px;
-    height: 22px;
-  }
-  .mode-7 .crewRow {
-    min-height: 43px;
-  }
-  .mode-7 .crew h4 {
-    font-size: 16px;
-  }
-  .mode-7 .row .quiet {
-    min-height: 38px;
-  }
-}
-@media (max-height: 440px) and (orientation: landscape) {
-  .mode-7:has(.agentStage) .drillers {
-    display: none;
-  }
-  .mode-7 .keypad button {
-    min-height: 38px;
-  }
-  .mode-7 .agentEntry {
-    padding: 6px 0;
-  }
-  .mode-7 .needleTrack {
-    height: 48px;
-  }
-  .game.mode-7:has(.agentCard) {
-    display: grid;
-    grid-template-columns: 1fr 1.4fr;
-    align-content: center;
-    align-items: center;
-    column-gap: 15px;
-  }
-  .mode-7 .agentCard {
-    grid-column: 2;
-    grid-row: 1/4;
-  }
-  .mode-7 .agentReady {
-    justify-content: center;
-  }
-  .mode-7 .agentCode {
-    font-size: min(14vw, 16dvh);
-  }
-}
 /* A shared crew meter replaces individual completion markers during a race. */
 .game.mode-7 .race.liveCrew {
   display: grid;
@@ -663,33 +283,11 @@
   min-height: 44px;
   position: relative;
 }
-.liveCrew button.armed:after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--crew);
-}
 .raceIntro p,
 .raceRecap p {
   font-size: clamp(14px, 2.2dvh, 17px);
   color: var(--soft);
   margin: 5px auto 0;
-}
-.mode-7 .agentList.jobChoices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-.mode-7 .jobChoices :is(button, .crewRow) {
-  min-height: 50px;
-  padding: 7px 6px;
-  line-height: 1.15;
-  font-size: 16px;
-  justify-content: center;
 }
 .agentStage:has(.raceIntro) {
   min-height: 0;
@@ -739,31 +337,6 @@
 }
 .panelFeedback .slipped {
   color: #ff9b8f;
-}
-.raceRecap,
-.raceWatching {
-  display: grid;
-  gap: 12px;
-  padding: clamp(14px, 4dvh, 40px) 10px;
-  background: var(--panel);
-  border-radius: 22px;
-}
-.raceRecap p {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.raceRecap p span {
-  color: var(--crew);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .liveCrew .drill i {
-    transition: transform 0.25s ease-out;
-  }
-  .race.fresh:has(~ .raceRecap) :is(b, .drill i) {
-    animation-delay: 0.1s;
-  }
 }
 @media (max-width: 360px) {
   .panelFeedback {
@@ -837,51 +410,6 @@
   }
 }
 
-.demoPanel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  overflow-y: auto;
-  padding: 4px;
-  gap: clamp(7px, 2dvh, 17px);
-  justify-items: center;
-}
-.demoPanel h3 {
-  margin: 0;
-  font-size: clamp(28px, 5.4dvh, 46px);
-  line-height: 1.05;
-}
-.demoPanel .raceConsole {
-  width: min(100%, 425px, 53dvh);
-}
-.demoPanel > small {
-  max-width: 325px;
-  color: var(--soft);
-  font-size: 15px;
-}
-.raceTabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: #262338;
-  border-radius: 18px;
-  padding: 4px;
-  width: min(100%, 360px);
-}
-.raceTabs button {
-  min-height: 40px;
-  font-size: 15px;
-  background: transparent;
-  padding: 4px;
-}
-.raceTabs [aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--accent);
-}
-.demoPanel > .primary {
-  width: min(100%, 310px);
-}
-.raceButtons button {
-  flex: 1;
-}
 .liveCrew .drill {
   background: #100f19;
   overflow: visible;
@@ -927,5 +455,253 @@
     grid-column: 2;
     grid-row: 1/5;
     width: min(100%, 84dvh);
+  }
+}
+
+.mode-7 .agentBar {
+  font-size: clamp(13px, 3.8vw, 16px);
+  gap: 6px;
+}
+.mode-7 .agentBar > b {
+  color: var(--crew);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mode-7 .agentClock {
+  width: clamp(44px, 15vw, 74px);
+}
+.game.rushPicker,
+.game.mode-7:has(.rushLive, .crewBrief) {
+  width: min(100%, 525px);
+  flex: 1 1 0;
+  max-height: 820px;
+  overflow: hidden;
+}
+.rushPicker,
+.crewBrief,
+.rushLive {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  min-height: 0;
+  gap: clamp(6px, 1.5dvh, 14px);
+}
+.mode-7 .crewBrief,
+.mode-7 .rushLive {
+  flex: 1 1 0;
+}
+.rushSelect {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 6px;
+}
+.rushSelect select {
+  width: 100%;
+  min-width: 0;
+  font-family: Big, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: clamp(22px, 6.6vw, 32px);
+  height: 52px;
+  color: var(--paper);
+  text-align: center;
+  background-color: #252332;
+  margin: 0;
+  border: 1px solid #ffffff28;
+  border-radius: 16px;
+  padding: 3px 25px 3px 8px;
+}
+.rushSelect option,
+.rushSelect optgroup {
+  font:
+    600 18px DM,
+    sans-serif;
+  text-transform: none;
+}
+.rushPlay {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+}
+.mode-7 .crewMedia,
+.rushLive .arena {
+  min-height: 0;
+  flex: 1 1 0;
+  width: 100%;
+  margin: auto;
+}
+.crewMedia {
+  display: grid;
+  place-items: center;
+  grid-template: 100%/100%;
+  container-type: size;
+}
+.crewMedia > .raceConsole {
+  width: min(100%, 125cqh, 414px);
+}
+.skillPic {
+  width: min(95%, 175cqh, 340px);
+}
+.arena {
+  aspect-ratio: 6/7;
+  display: block;
+  object-fit: contain;
+  border-radius: 18px;
+  background: #100f1a;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.crewMedia .arena {
+  width: min(100%, 85.714cqh);
+  height: auto;
+  max-height: 100%;
+  pointer-events: none;
+}
+.rushLive .arena {
+  flex: none;
+  width: min(100%, (100dvh - 205px) * 6/7);
+  height: auto;
+}
+.rushLive {
+  container-type: size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rushLive .arena {
+  width: min(100%, (100cqh - 118px) * 6/7);
+  max-height: 100%;
+  align-self: center;
+  margin: auto;
+}
+.rushLive p,
+.rushGoal,
+.rushResult {
+  line-height: 1.28;
+  font-size: clamp(15px, 2.2dvh, 19px);
+  text-wrap: balance;
+  max-width: 40ch;
+  align-self: center;
+}
+.mode-7 .rushGoal,
+.mode-7 .rushLive p {
+  color: var(--paper);
+  text-align: center;
+}
+.mode-7 .rushLive p {
+  margin: 0 auto;
+}
+.crewLineup,
+.raceResults > div {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+}
+.crewLineup {
+  grid-template-columns: 1fr 1fr;
+  line-height: 1.18;
+  font-size: clamp(12px, 3.5vw, 15px);
+}
+.crewLineup > * {
+  color: var(--crew);
+  text-wrap: balance;
+}
+.raceResults > div {
+  grid-template-columns: 3em 1fr 3em;
+  padding: 10px 2px;
+  border-top: 1px solid #ffffff1c;
+}
+.crewFinish h3 {
+  color: var(--crew, var(--paper));
+  font-size: clamp(34px, 9vw, 52px);
+  margin: 12px auto 20px;
+}
+.crewFinish .agentBar {
+  margin-block: 8px;
+}
+.raceResults b {
+  color: var(--crew);
+}
+.sipBubble {
+  background: #ffcc81;
+  color: var(--ink);
+  border-radius: 99px;
+  padding: 5px 12px;
+  display: inline-block;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.rushResult {
+  color: var(--paper);
+  font-weight: 700;
+}
+#crewPick {
+  max-width: 62%;
+}
+@media (max-height: 650px) {
+  .mode-7 .agentBar {
+    min-height: 23px;
+  }
+  .mode-7 .crewBrief,
+  .mode-7 .rushLive {
+    gap: 6px;
+  }
+  .crewBrief .crewLineup {
+    display: none;
+  }
+  .crewBrief h3 {
+    font-size: 22px;
+  }
+  .mode-7 .keypad button {
+    min-height: 42px;
+    padding: 5px;
+  }
+  .rushSelect select {
+    height: 45px;
+  }
+  .mode-7 .rushGoal,
+  .mode-7 .rushLive p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .game.rushPicker,
+  .game.mode-7:has(.rushLive, .crewBrief) {
+    width: min(100%, 760px);
+  }
+  .game.rushPicker,
+  .mode-7 .crewBrief,
+  .mode-7 .rushLive {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, auto);
+    align-content: center;
+    align-items: center;
+  }
+  .mode-7 .crewBrief {
+    grid-template-rows: repeat(4, auto);
+  }
+  .rushPicker .crewMedia,
+  .crewBrief .crewMedia,
+  .rushLive .arena {
+    grid-column: 1;
+    grid-row: 1/-1;
+  }
+  .rushPicker .crewMedia,
+  .crewBrief .crewMedia {
+    height: 100%;
+  }
+  .rushLive .arena {
+    width: min(100%, 84cqh);
+  }
+  .mode-7 .rushLive p {
+    grid-row: 2/4;
+  }
+  .game.mode-7:has(.crewBrief) .agentBar {
+    display: none;
   }
 }

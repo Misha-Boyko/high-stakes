@@ -73,6 +73,58 @@ function chamberMark(value) {
   return value == null ? '?' : value ? cartridge : '✓'
 }
 
+// Expire in place so a reveal disappearing never cancels a tap or a swap.
+let revealTimer
+function expireChambers(updateBoard = true) {
+  clearTimeout(revealTimer)
+  if (r?.g !== 3 || r.waiting || r.end || r.pausedAt != null) return
+  const now = gameNow()
+  let next = Infinity
+  if (r.ownMove?.until <= now) r.ownMove = { line: r.ownMove.line }
+  for (let j = 0; j < r.names.length; j++) {
+    let expired = false
+    for (const visibility of ['public', 'private']) {
+      const times = r[visibility + 'Until']
+      if (!times?.[j]) continue
+      if (times[j] > now) next = Math.min(next, times[j])
+      else {
+        r[visibility][j] = null
+        times[j] = null
+        expired = true
+      }
+    }
+    if (!expired || !updateBoard) continue
+    const seat = $('.cylinder .seat[data-index="' + j + '"]')
+    if (!seat) continue
+    const value = r.public[j] ?? r.private?.[j]
+    const personal = r.public[j] == null && value != null
+    const label = chamberLabel(j, value, personal)
+    seat.setAttribute('aria-label', label)
+    seat.title = label
+    seat.classList.toggle('personal', personal)
+    if (value == null) {
+      seat.classList.remove('hot', 'safe', 'fleeting')
+      seat.classList.add('hiddenChamber')
+      seat.querySelector('b').textContent = '?'
+    }
+  }
+  if (Number.isFinite(next))
+    revealTimer = setTimeout(expireChambers, Math.ceil(next - now))
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) expireChambers()
+})
+function chamberLabel(j, value, personal) {
+  const state = value == null ? 'Hidden' : value ? 'Loaded' : 'Clear'
+  return (
+    (j === r.me ? 'You' : r.names[j]) +
+    ' · ' +
+    state +
+    (personal ? ' · Private' : '') +
+    (r.end ? '' : ' · ' + pointCount(r.credit[j]))
+  )
+}
+
 function rouletteActions() {
   const budget = r.credit[r.me]
   const price = (a, text, cost, note, action = act(a, selected)) =>
@@ -88,7 +140,7 @@ function rouletteActions() {
   const cancel = iconBtn('Cancel selection', closeIcon, 'startMove()')
   if (moveMode === 'show' || moveMode === 'peek') {
     const reveal = moveMode === 'show'
-    prompt = reveal ? 'Public reveal · 1 pt' : 'Private peek · 2 pts'
+    prompt = reveal ? 'Public reveal · 1 pt · 3s' : 'Private peek · 2 pts · 3s'
     buttons =
       (reveal
         ? 'Tap a chamber to show everyone'
@@ -103,7 +155,7 @@ function rouletteActions() {
       prompt = selected.map(chamberName).join(' ↔ ')
       buttons = price('swap', 'Confirm swap', 4)
     } else {
-      prompt = 'Swap · 4 pts'
+      prompt = 'Secret swap · 4 pts'
       buttons =
         (selected.length ? 'Tap a second chamber' : 'Tap the first chamber') +
         ' ' +
@@ -111,17 +163,11 @@ function rouletteActions() {
     }
   } else if (selected.length) {
     const j = selected[0]
-    const known = r.public[j] ?? r.private?.[j]
-    prompt =
-      known != null
-        ? (known ? 'Loaded' : 'Clear') + ' · ' + chamberName(j)
-        : j === r.me
-          ? 'Your chamber'
-          : chamberName(j) + '’s chamber'
+    prompt = j === r.me ? 'Your chamber' : chamberName(j) + '’s chamber'
     buttons =
-      price('show', 'Reveal', 1, 'Everyone') +
-      price('peek', 'Peek', 2, 'Only you') +
-      price('swap', 'Swap', 4, 'Pick another', "startMove('swap')")
+      price('show', 'Reveal', 1, 'Public · 3s') +
+      price('peek', 'Peek', 2, 'You · 3s') +
+      price('swap', 'Secret swap', 4, 'Pick another', "startMove('swap')")
   } else {
     prompt = 'Choose one move'
     const option = (mode, label, cost, note) =>
@@ -134,13 +180,14 @@ function rouletteActions() {
     buttons =
       option('show', 'Reveal', 1, 'Public · 1 pt') +
       option('peek', 'Peek', 2, 'Private · 2 pts') +
-      option('swap', 'Swap', 4) +
+      option('swap', 'Secret swap', 4) +
       option('rotate', 'Rotate ↻', 2, '2–3 pts')
   }
   const choosing = selected.length || moveMode
   return `<div class="movePrompt${choosing ? '' : ' moveStart'}"><p role="status">${prompt}</p>${choosing ? cancel : ''}</div><div class="row">${buttons}</div>`
 }
 function roulette() {
+  expireChambers(false)
   const n = r.names.length
   const mine = myAction(r) === 'move'
   const zero = r.credit.filter((c) => !c).length
@@ -151,8 +198,11 @@ function roulette() {
         ? r.result.hits.includes(j)
         : (r.public[j] ?? r.private?.[j])
       const personal = !r.end && r.public[j] == null && r.private?.[j] != null
+      const until =
+        !r.end && Math.max(r.publicUntil?.[j] ?? 0, r.privateUntil?.[j] ?? 0)
       const cls = [
         'seat',
+        until && 'fleeting',
         Math.cos(angle) > 0.01 && 'above',
         n === 7 && j === 2 && 'rightFlank',
         n === 7 && j === 5 && 'leftFlank',
@@ -167,14 +217,11 @@ function roulette() {
         .join(' ')
       const tag = mine ? 'button' : 'div'
       const name = chamberName(j)
-      const state = value == null ? 'Hidden' : value ? 'Loaded' : 'Clear'
-      const label =
-        name +
-        ' · ' +
-        state +
-        (personal ? ' · Private' : '') +
-        (r.end ? '' : ' · ' + pointCount(r.credit[j]))
-      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" title="${label}" style="top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
+      const label = esc(chamberLabel(j, value, personal))
+      const elapsed = until
+        ? '--elapsed:' + Math.min(0, until - gameNow() - 3000) + 'ms;'
+        : ''
+      return `<${tag} data-index="${j}" class="${cls}" aria-label="${label}" title="${label}" style="${elapsed}top:${50 - 31 * Math.cos(angle)}%;left:${50 + 31 * Math.sin(angle)}%" ${mine ? 'aria-pressed="' + selected.includes(j) + '" onclick="choose(' + j + ')"' : ''}>
       <b>${chamberMark(value)}</b>
       <span><em>${name}</em>${r.end ? '' : '<i>' + r.credit[j] + '</i>'}</span>
     </${tag}>`
@@ -205,16 +252,7 @@ function roulette() {
     zero === threshold - 1 && mine && remaining <= 4
       ? 'Spend your last point to end the round.'
       : ''
-  const log = r.log.length
-    ? r.ownMove
-      ? esc(r.ownMove.line) +
-        (r.ownMove.value == null
-          ? ''
-          : r.ownMove.value
-            ? ' · Loaded'
-            : ' · Clear')
-      : esc(r.log[0])
-    : ''
+  const log = esc(r.log[0] ?? '')
   const stage = r.end
     ? '<h3>' +
       (display
@@ -337,6 +375,9 @@ async function animateRoulette(old, s) {
     old.round !== s.round ||
     old.session !== s.session ||
     s.log.length <= old.log.length ||
+    s.log
+      .slice(0, s.log.length - old.log.length)
+      .some((line) => line.endsWith(' · Secret swap')) ||
     matchMedia('(prefers-reduced-motion: reduce)').matches
   )
     return
@@ -369,7 +410,10 @@ async function animateRoulette(old, s) {
   ) {
     const j = selected[0]
     const symbol = seats[j].querySelector('b')
-    const loaded = s.ownMove?.value ?? s.public[j] ?? s.private[j]
+    const loaded = s.end
+      ? s.result.hits.includes(j)
+      : (s.public[j] ?? s.private[j])
+    if (loaded == null) return
     board.classList.add('in-motion')
     run(
       symbol,
@@ -412,45 +456,6 @@ async function animateRoulette(old, s) {
     })
     tone(240, 0.09, 0.045)
     if (steps > 1) setTimeout(() => tone(310, 0.1, 0.04), duration * 0.35)
-  } else if (event.startsWith('Swapped ')) {
-    for (let a = 0; a < n; a++)
-      for (let b = 0; b < n; b++) {
-        if (event !== 'Swapped ' + s.names[a] + ' & ' + s.names[b]) continue
-        const p = seats[a].getBoundingClientRect(),
-          q = seats[b].getBoundingClientRect()
-        const dx = q.left - p.left,
-          dy = q.top - p.top
-        for (const [j, sign] of [
-          [a, 1],
-          [b, -1],
-        ]) {
-          const move = (x, y, scale) =>
-            'translate(' +
-            sign * x +
-            'px,' +
-            sign * y +
-            'px) scale(' +
-            scale +
-            ')'
-          run(
-            seats[j].querySelector('b'),
-            [
-              { transform: move(0, 0, 1) },
-              {
-                transform: move(
-                  dx * 0.5 - dy * 0.24,
-                  dy * 0.5 + dx * 0.24,
-                  1.06,
-                ),
-                boxShadow: '0 0 0 3px #ffcd78,0 0 18px #ffbd5caa',
-              },
-              { transform: move(dx, dy, 1) },
-            ],
-            duration,
-          )
-        }
-        tone(430, 0.13, 0.04)
-      }
   }
   if (animations.length) {
     board.classList.add('in-motion')

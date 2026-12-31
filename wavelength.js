@@ -73,10 +73,10 @@ function spotResults() {
     guesses[j] == null ? 101 : Math.abs(guesses[j] - target)
   order.sort((a, b) => distance(a) - distance(b))
   const row = (j) => {
-    const label = guesses[j] ?? 'Missed'
+    const label = guesses[j] ?? '—'
     return `<li class="${j === r.me ? 'ownSpot' : ''}">
       <span>${j === r.me ? 'You' : esc(r.names[j])}</span>
-      <b>${label}</b><span>${guesses[j] == null ? '—' : matches.includes(j) ? 'Hit' : 'Miss'}</span>
+      <b>${label}</b><span>${guesses[j] == null ? 'No guess' : matches.includes(j) ? 'Hit' : 'Off by ' + distance(j)}</span>
     </li>`
   }
   const summary = r.total

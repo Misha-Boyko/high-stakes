@@ -42,6 +42,7 @@ async function play(i, a, x, moveIndex) {
     env,
   )
   let info = await res.json()
+  delete info.serverTime
   if (info.error && !x?.negativeTest) {
     errors++
     console.log(i, a, info.error)
@@ -92,7 +93,7 @@ async function check() {
 let s = await play(0, 'create')
 code = s.code
 for (let i = 1; i < 7; i++) await play(i, 'join')
-for (let g of [0, 1, 2, 3, 4]) {
+for (let g of [0, 1, 3, 4]) {
   if (g === 0) {
     assert((await play(1, 'rules', { imposters: 3, negativeTest: true })).error)
     await play(0, 'rules', {
@@ -171,13 +172,6 @@ for (let g of [0, 1, 2, 3, 4]) {
       scores.add(s.q.join('|'))
       await all((i) => play(i, 'vote', i < k ? 1 : 0))
     }
-    if (g === 2) {
-      for (let j = 0; j < 8; j++) {
-        turns[s.turn]++
-        s = await play(s.turn, 'spin')
-        len++
-      }
-    }
     if (g === 3) {
       let i = s.turn
       turns[i]++
@@ -214,7 +208,6 @@ for (let g of [0, 1, 2, 3, 4]) {
     if (g === 0) assert(tv.result.spies.length === 2)
     roundSizes.push(len)
   }
-  if (g === 2) assert(Math.max(...turns) - Math.min(...turns) <= 1)
   console.log({ g, roundSizes, starters, turns, errors })
   await play(0, 'lobby')
   round = session = undefined
@@ -354,104 +347,28 @@ console.log(
   'requests',
 )
 
-// Two friends can play on a single phone or on separate devices.
-for (const shared of [true, false]) {
+{
   round = session = undefined
-  s = await play(0, shared ? 'duo' : 'create')
+  s = await play(0, 'create')
   code = s.code
-  if (shared) {
-    assert.deepEqual(s.names, ['Player 1', 'Player 2'])
-    assert.equal(s.sharedWheel, true)
-    for (const action of ['join', 'poll', 'tv', 'spin'])
-      assert((await play(1, action, { negativeTest: true })).error)
-    assert(
-      (await play(0, 'chat', { to: [1], body: 'test', negativeTest: true }))
-        .error,
-    )
-  } else {
-    await play(1, 'join')
-    for (const g of [0, 1])
-      assert((await play(0, 'start', { g, negativeTest: true })).error)
-    s = await play(0, 'start', { g: 2 })
-    assert.equal((await play(1, 'spin')).wheel.length, 8)
-  }
-  assert.equal(s.g, 2)
-  assert(!('bots' in s || 'solo' in s || 'replyDue' in s))
+  await play(1, 'join')
+  s = await play(0, 'start', { g: 3 })
   session = s.session
-  const wheelKinds = s.wheelKinds
   for (let lap = 1; lap <= 8; lap++) {
     round = s.round
     assert.equal(round, lap)
-    assert.deepEqual(s.wheelKinds, wheelKinds)
-    assert(!s.passCost)
-    assert.equal(s.lastPass, null)
-    if (lap === 1) {
-      s = await play(0, 'pass')
-      assert.equal(s.turn, 1)
-      assert(!s.score)
-      assert.deepEqual(s.passes, [0, 1])
-      assert.deepEqual(s.lastPass, { name: s.names[0] })
-      if (!shared) {
-        const watching = await play(7, 'tv')
-        assert.deepEqual(watching.lastPass, s.lastPass)
-        assert(!watching.score)
-      }
-    }
-    assert.equal(s.spinsLeft, 8)
-    for (let j = 0; j < 8; j++) {
-      const prev = s.turn
-      s = await play(shared ? 0 : prev, 'spin')
-      assert.equal(s.spin.name, s.names[prev])
-      assert.equal(s.spin.player, prev)
-      assert.equal(s.lastPass, null)
-      if (!shared && lap === 1) {
-        for (const viewer of [
-          await play(7, 'tv'),
-          await play(s.turn, 'poll'),
-        ]) {
-          assert.deepEqual(viewer.spin, s.spin)
-          assert(!viewer.passCost)
-          assert(viewer.serverTime >= viewer.spin.at)
-        }
-      }
-      assert.equal(s.turn, 1 - prev)
-      if (shared) assert.equal(s.me, s.turn)
-      assert.equal(s.wheel.length, 8)
-      assert.equal(s.spinsLeft, 7 - j)
-      assert.equal(s.end, j === 7)
-      assert.equal(new Set(s.wheel).size, 8)
-    }
+    const leader = s.turn
+    for (let j = 0; j < 5; j++) s = await play(s.turn, 'rotate', [])
     assert(s.end)
-    const lastWheel = s.wheel
+    assert.equal(s.result.hits.length, 1)
+    assert.equal(s.credit[leader], 0)
+    assert.equal(s.credit[1 - leader], 2)
+    assert.equal((await play(1, 'poll')).end, true)
     s = await play(0, 'next')
-    assert.deepEqual(s.wheel, lastWheel)
-  }
-  if (!shared) {
-    round = s.round
-    await play(0, 'lobby')
-    round = session = undefined
-    s = await play(0, 'start', { g: 3 })
-    session = s.session
-    for (let lap = 1; lap <= 8; lap++) {
-      round = s.round
-      assert.equal(round, lap)
-      const leader = s.turn
-      for (let j = 0; j < 5; j++) s = await play(s.turn, 'rotate', [])
-      assert(s.end)
-      assert.equal(s.result.hits.length, 1)
-      assert.equal(s.credit[leader], 0)
-      assert.equal(s.credit[1 - leader], 2)
-      assert.equal((await play(1, 'poll')).end, true)
-      s = await play(0, 'next')
-    }
   }
 }
 assert.equal(errors, 0)
-console.log(
-  'Shared and online Wheel duos and two-person Roulette passed',
-  requests,
-  'requests',
-)
+console.log('Two-person Roulette passed', requests, 'requests')
 
 // Old practice rooms cannot resume or deliver pending bot replies. A live
 // room that used to have bot seats falls back to its human-only lobby.
@@ -459,7 +376,7 @@ round = session = undefined
 s = await play(0, 'create')
 code = s.code
 await play(1, 'join')
-await play(0, 'start', { g: 2 })
+await play(0, 'start', { g: 3 })
 const legacyRoom = JSON.parse(
   db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
 )
@@ -475,13 +392,13 @@ assert.deepEqual(s.names, ['P0', 'P1'])
 assert.deepEqual(s.messages, [])
 assert(!('pending' in s || 'replyDue' in s))
 assert((await play(2, 'poll', { negativeTest: true })).error)
-s = await play(0, 'start', { g: 2 })
+s = await play(0, 'start', { g: 3 })
 assert.deepEqual(s.names, ['P0', 'P1'])
 assert.deepEqual(s.messages, [])
 assert.equal(errors, 0)
 console.log('Legacy practice retirement passed')
 
-for (let g = 0; g < 5; g++) {
+for (const g of [0, 1, 3, 4]) {
   session = round = undefined
   s = await play(0, 'practice', { g, settings: { contracts: true } })
   code = s.code
@@ -517,21 +434,6 @@ for (let g = 0; g < 5; g++) {
         7,
       )
       assert(!s.votes && !s.score)
-    }
-    if (g === 2) {
-      assert.equal(s.wheel.length, 8)
-      s = await play(0, 'pass')
-      assert.equal(s.spin.name, s.names[1])
-      assert.equal(s.passes[0], 0)
-      assert.equal(s.wheel.length, 8)
-      assert.equal(s.spinsLeft, 7)
-      for (let j = 0; j < 7; j++) {
-        s = await play(0, 'spin')
-        assert.equal(s.spin.name, s.names[0])
-        assert.equal(s.wheel.length, 8)
-        assert.equal(s.spinsLeft, 6 - j)
-        assert.equal(s.turn, 0)
-      }
     }
     if (g === 3) {
       assert.deepEqual(await play(0, 'guestMove', null, 0), s)
@@ -579,7 +481,7 @@ for (let g = 0; g < 5; g++) {
   }
 }
 assert.equal(errors, 0)
-console.log('All five private test games passed', requests)
+console.log('Four private test games passed', requests)
 
 // Late arrivals cannot read or affect a running game. Each deal promotes
 // them before allocating player-specific state, even when pairs change modes.
@@ -609,15 +511,10 @@ try {
     ['vote', 0],
     ['agent', { step: 1, v: true }],
   ].entries()) {
+    if (g === 2 || g === 6) continue
     let live = await makeLiveRoom(4, g)
     if (g === 5) live = await play(0, 'lockClue')
-    if (g === 6) {
-      assert.equal(live.voteDeadline, null)
-      roomTime += 120000
-      assert.equal((await play(0, 'poll')).end, false)
-      live = await play(live.guide, 'vote', 1)
-    }
-    const actor = g === 5 ? 1 : g === 6 ? (live.guide + 1) % 4 : 0
+    const actor = g === 5 ? 1 : 0
     const snapshot = await play(actor, 'poll')
     if ([1, 4, 5, 6].includes(g))
       assert.equal(live.voteDeadline - roomTime, 30000)
@@ -660,9 +557,9 @@ try {
   Date.now = originalNow
 }
 console.log(
-  'Leader-only pause, frozen actions and clock recovery passed across eight games',
+  'Leader-only pause, frozen actions and clock recovery passed across six games',
 )
-for (const game of [0, 1, 2, 3, 4, 5, 6]) {
+for (const game of [0, 1, 3, 4, 5]) {
   const count = game < 2 ? 3 : 2
   const initial = await makeLiveRoom(count, game)
   const arrival = await play(count, 'join')
@@ -711,11 +608,6 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
     assert.equal(live.activity[0].name, null)
     assert(!JSON.stringify(live.activity).includes('P0'))
   }
-  if (game === 2) {
-    live = await play(0, 'pass')
-    assert.match(live.activity[0].text, /Passed to P1/)
-    for (let i = 0; i < 8; i++) live = await play(live.turn, 'spin')
-  }
   if (game === 3) {
     live = await play(0, 'peek', [1])
     const pub = await play(7, 'tv')
@@ -723,9 +615,10 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
       { round: 1, name: 'P0', text: 'Private peek · −2 pts' },
     ])
     live = await play(1, 'show', [0])
-    assert.match(live.activity[0].text, /Revealed P0 · (Loaded|Clear)/)
+    assert.match(live.activity[0].text, /Revealed P0 · −1 pt/)
     live = await play(0, 'swap', [0, 1])
-    assert.match(live.activity[0].text, /Swapped P0 & P1/)
+    assert.match(live.activity[0].text, /swap/i)
+    assert.doesNotMatch(live.activity[0].text, /P0|P1/)
   }
   if (game === 4) {
     live = await play(0, 'answer', 'secret')
@@ -736,11 +629,6 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   if (game === 5) {
     await play(0, 'lockClue')
     live = await play(1, 'guess', 50)
-  }
-  if (game === 6) {
-    await play(live.guide, 'vote', 0)
-    live = await play(1 - live.guide, 'vote', 0)
-    assert.equal(live.result.matches.length, 1)
   }
   assert(live.end)
   assert(live.activity.length > 0)
@@ -756,12 +644,6 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
   assert.equal(newcomer.me, count)
   assert(!newcomer.score && !newcomer.roundDrinks)
   if (game === 0) assert(newcomer.secret)
-  if (game === 6)
-    assert.equal(newcomer.guide, (initial.guide + 1) % newcomer.names.length)
-  if (game === 2) {
-    assert(newcomer.penalty)
-    assert.equal(newcomer.passes.length, 3)
-  }
   if (game === 3) assert.equal(newcomer.private.length, 3)
   if (game === 4) {
     assert(!newcomer.coop)
@@ -821,7 +703,7 @@ for (const game of [0, 1, 2, 3, 4, 5, 6]) {
 }
 assert.equal(errors, 0)
 console.log(
-  'Late seating in all seven games, public logs, private data, full rooms and leader-only kicks passed',
+  'Late seating, public logs, private data, full rooms and leader-only kicks passed',
 )
 
 async function checkRound() {
@@ -882,63 +764,17 @@ assert(!wave.roundDrinks)
 assert.equal((await play(3, 'poll')).roundDrinks.sips, 1)
 await checkRound()
 
-await makeLiveRoom(2, 2)
-const wheel = read().wheel
-const chooseLoss = Math.random
-try {
-  for (let n = 0; n < 8; n++) {
-    const outcome = [
-      'Take a sip',
-      'Safe',
-      'Next player sips',
-      'Everyone else sips',
-    ][n % 4]
-    Math.random = () => (wheel.indexOf(outcome) + 0.25) / 8
-    const spinner = await play(n % 2, 'spin')
-    assert.equal(spinner.roundDrinks?.sips ?? 0, Number(n % 4 === 0))
-    const other = await play(1 - (n % 2), 'poll')
-    assert.equal(other.roundDrinks?.sips ?? 0, Number(n % 4 >= 2))
-  }
-} finally {
-  Math.random = chooseLoss
-}
-await checkRound()
-
 // A lobby from the last release gets the new defaults. Hosts can still
 // deliberately choose a shorter timer and keep it across rounds.
-await makeLiveRoom(3, 6)
+await makeLiveRoom(3, 4)
 patch({
-  rules: { writeSeconds: 10, followSeconds: 10 },
+  rules: { writeSeconds: 10 },
   voteSeconds: 10,
   voteDeadline: Date.now() - 1,
 })
 const upgraded = await play(0, 'poll')
-assert.equal(upgraded.voteDeadline, null)
-assert.equal(upgraded.voteSeconds, 30)
 assert.equal(upgraded.rules.writeSeconds, 30)
-await play(0, 'rules', { followSeconds: 10, writeSeconds: 10 })
-assert.equal((await play(0, 'poll')).rules.followSeconds, 10)
+await play(0, 'rules', { writeSeconds: 10 })
+assert.equal((await play(0, 'poll')).rules.writeSeconds, 10)
 
-const followRoom = await makeLiveRoom(3, 6)
-assert(!followRoom.followDeck && !followRoom.deck)
-assert(read().followDeck && !read().deck)
-const packs = ['questions', 'questions-spicy'].flatMap((f) =>
-  readFileSync(f, 'utf8').trim().split(/\r?\n/),
-)
-assert(packs.includes(followRoom.q.join('|')))
-assert.equal(followRoom.voteDeadline, null)
-assert.equal(followRoom.voteSeconds, 30)
-const follower = (followRoom.guide + 1) % 3
-assert.equal((await play(follower, 'vote', 0)).total, 0)
-const picked = await play(followRoom.guide, 'vote', 0)
-assert.equal(picked.total, 1)
-assert(picked.voteDeadline > picked.serverTime + 29000)
-assert.equal(
-  (await play(followRoom.guide, 'vote', 1)).voteDeadline,
-  picked.voteDeadline,
-)
-for (let i = 0; i < 3; i++) if (i !== followRoom.guide) await play(i, 'vote', 1)
-const noMatch = await checkRound()
-assert.equal(noMatch.roundDrinks.sips, 1)
-assert(!noMatch.score)
 console.log('Host verdicts, hidden choices and scoreless round prompts passed')

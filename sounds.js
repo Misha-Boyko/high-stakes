@@ -59,7 +59,7 @@ async function animate(old, s) {
     matchMedia('(prefers-reduced-motion: reduce)').matches
   )
     return
-  const play = [null, animateMajority, animateWheel, animateRoulette][s.g]
+  const play = [null, animateMajority, null, animateRoulette][s.g]
   if (!play) return
   layer.inert = true
   try {

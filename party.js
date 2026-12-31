@@ -189,19 +189,21 @@ function partyRules() {
   panel(
     'Party rules',
     '<small>Only the party leader can change these settings.</small>' +
-      names
-        .map((title, g) => btn(title, 'editRules(' + g + ', "save")'))
+      availableGames
+        .map((g) => btn(names[g], 'editRules(' + g + ', "save")'))
         .join(''),
   )
 }
 function pickGame(g) {
-  if (soloTest && !r) return send('practice', { g })
+  if (!availableGames.includes(g)) return
+  if (soloTest && !r) return g === 7 ? crewPicker() : send('practice', { g })
   if (!r) return g === 0 ? imposterEntry() : friends(g)
   if (r?.g === -1) return editRules(g, 'play')
   return launch(g)
 }
 function editRules(g, task = 'save') {
-  if (r && r.me !== 0 && !r.sharedWheel) return
+  if (!availableGames.includes(g)) return
+  if (r && r.me !== 0) return
   if (g === 5) return help(g, task === 'play')
   const options = r?.rules ?? {}
   let content = ''
@@ -229,30 +231,6 @@ function editRules(g, task = 'save') {
       spiceRow(options.spice)
   } else if (g === 7) {
     content = agentRules(options)
-  } else if (g === 6) {
-    content =
-      '<small>Guess what the leader picked. The crown moves to the next player every round.</small>' +
-      (task === 'play'
-        ? `<label class="bar rule">First leader<select id="guideSeat"><option value="-1">Random</option>${r.names.map((name, j) => `<option value="${j}">${esc(name)}${j === r.me ? ' (you)' : ''}</option>`).join('')}</select></label>`
-        : '') +
-      optionRow(
-        'Rounds',
-        'followRounds',
-        [5, 10, 15],
-        options.followRounds ?? 5,
-      ) +
-      optionRow(
-        'Seconds to guess',
-        'followSeconds',
-        [10, 15, 30, 60],
-        options.followSeconds ?? 30,
-      ) +
-      spiceRow(options.spice)
-  } else if (g === 2) {
-    content =
-      '<small>Eight spins per round. Use one pass to skip your turn.</small>' +
-      optionRow('Starting passes', 'passes', [0, 1, 2], options.passes ?? 1) +
-      spiceRow(task === 'duo' ? 0 : options.spice)
   } else if (g === 4) {
     content =
       '<small>Pairs are safe. Solo answers and groups of three or more get a drink prompt.</small>' +
@@ -286,6 +264,7 @@ function editRules(g, task = 'save') {
       `<button id="applyRules" data-task="${task}" class="primary" onclick="applyRules(${g},'${task}')">${action}</button>`,
   )
   if (g === 0) updateDealMode()
+  if (g === 7) crewOptions()
 }
 function categoryPool() {
   return Array.from(
@@ -320,6 +299,7 @@ function filterPool(mode) {
   poolStatus()
 }
 function applyRules(g, task) {
+  if (!availableGames.includes(g)) return
   const values = {}
   for (let el of modal.querySelectorAll('.rule input, .rule select')) {
     if (!el.disabled)
@@ -327,7 +307,6 @@ function applyRules(g, task) {
   }
   if (g === 0) values.categories = categoryPool()
   closeM()
-  if (task === 'duo') return send('duo', { settings: values })
   if (task === 'save') return send('rules', values)
   if (task === 'next') return send('next', { settings: values })
   if (g === 0 && task === 'play' && !values.passPlay && r.humans < 3)
@@ -335,6 +314,7 @@ function applyRules(g, task) {
   return launch(g, values)
 }
 function launch(g, settings) {
+  if (!availableGames.includes(g)) return
   closeM()
   if (!r) return g === 0 ? imposterEntry() : friends(g)
   return send('start', { g, settings })

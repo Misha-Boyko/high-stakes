@@ -365,8 +365,18 @@ function rulesFor(r, input = {}) {
     timerVersion: 1,
     voteSeconds: [0, 15, 30, 60].includes(v.voteSeconds) ? v.voteSeconds : 30,
     voteRounds: [5, 10, 15, 20].includes(v.voteRounds) ? v.voteRounds : 10,
-    driller: [2, 3, 4].includes(v.driller) ? v.driller : 3,
-    talkSeconds: [10, 20, 40].includes(v.talkSeconds) ? v.talkSeconds : 20,
+    crewMix: [0, 1, 2].includes(v.crewMix) ? v.crewMix : 0,
+    crewPick:
+      Number.isInteger(v.crewPick) && v.crewPick >= 0 && v.crewPick < 22
+        ? v.crewPick
+        : -1,
+    crewRounds:
+      [1, 3, 5].includes(v.crewRounds) && !(v.crewMix === 2 && v.crewRounds > 3)
+        ? v.crewRounds
+        : v.crewMix === 2
+          ? 3
+          : 5,
+    crewDrinks: v.crewDrinks !== false,
     followRounds: [5, 10, 15].includes(v.followRounds) ? v.followRounds : 5,
     followSeconds: [10, 15, 30, 60].includes(v.followSeconds)
       ? v.followSeconds
@@ -518,6 +528,8 @@ function next(r) {
     r.b = ids.map(() => false)
     r.b[rand(n)] = true
     if (n > 2) r.b[pick(ids.filter((i) => !r.b[i]))] = true
+    // Timers travel with the chamber when the cylinder moves. The actual
+    // contents live only in r.b, never in the public or private timer rows.
     r.known = ids.map(() => ids.map(() => null))
     r.public = ids.map(() => null)
     r.curse = ids.map((i) => pick(ids.filter((j) => j !== i)))
@@ -787,21 +799,21 @@ function move(r, i, a, x) {
     const [u, v] = targets
     let action
     if (a == 'peek' || a == 'show') {
-      if (a === 'peek') r.known[i][u] = r.b[u]
-      else r.public[u] = r.b[u]
+      const row = a === 'peek' ? r.known[i] : r.public
+      row[u] = Date.now() + 3000
       action = a === 'peek' ? 'Private peek' : 'Revealed ' + r.p[u].name
+    } else if (a === 'swap') {
+      ;[r.b[u], r.b[v]] = [r.b[v], r.b[u]]
+      // Moving a mark or hiding only the selected pair would identify targets.
+      r.public.fill(null)
+      for (const row of r.known) row.fill(null)
+      action = 'Secret swap'
     } else {
-      for (let row of [r.b, r.public, ...r.known]) {
-        if (a == 'swap') [row[u], row[v]] = [row[v], row[u]]
-        else row.unshift(...row.splice(a == 'double' ? -2 : -1))
-      }
-      action =
-        a == 'swap'
-          ? 'Swapped ' + r.p[u].name + ' & ' + r.p[v].name
-          : 'Rotated +' + (a == 'double' ? 2 : 1)
+      for (const row of [r.b, r.public, ...r.known])
+        row.unshift(...row.splice(a === 'double' ? -2 : -1))
+      action = a === 'double' ? 'Rotated +2' : 'Rotated +1'
     }
     const line = name + ' · ' + action
-    const detail = a === 'show' ? (r.b[u] ? ' · Loaded' : ' · Clear') : ''
     const description =
       a === 'double' || a === 'rotate'
         ? 'Rotated right ' + (a === 'double' ? 2 : 1)
@@ -809,11 +821,14 @@ function move(r, i, a, x) {
     recordTurn(
       r,
       i,
-      description + detail + ' · −' + cost + (cost === 1 ? ' pt' : ' pts'),
+      description + ' · −' + cost + (cost === 1 ? ' pt' : ' pts'),
     )
     if (r.practice && i === 0) {
       r.ownMove = { line }
-      if (a === 'peek' || a === 'show') r.ownMove.value = r.b[u]
+      if (a === 'peek' || a === 'show') {
+        r.ownMove.until = a === 'peek' ? r.known[i][u] : r.public[u]
+        r.ownMove.value = r.b[u]
+      }
     } else delete r.ownMove
     r.log.unshift(line)
     r.credit[i] -= cost
@@ -835,7 +850,10 @@ function playGuest(r) {
   const i = r.turn,
     cash = r.credit[i],
     n = seats.length
-  const known = r.public.map((v, j) => v ?? r.known[i][j])
+  // Practice players can remember only chambers they have already seen.
+  const known = r.public.map((v, j) =>
+    v != null || r.known[i][j] != null ? r.b[j] : null,
+  )
   const hidden = seats.filter((j) => known[j] == null)
   const safe = seats.filter((j) => known[j] === false && i !== j)
   const target = r.contracts ? r.curse[i] : null
@@ -891,6 +909,44 @@ function waitingView(r, index) {
     ...rosterView(r, me),
   }
 }
+function rouletteView(r, i, s) {
+  const now = Date.now()
+  s.serverTime = now
+  // Older rooms stored boolean results. Never send them as fresh reveals.
+  const active = (until) =>
+    r.pausedAt == null && typeof until === 'number' && until > now
+      ? until
+      : null
+  const content = (until, j) => (until == null ? null : r.b[j])
+  s.publicUntil = r.public.map(active)
+  s.public = s.publicUntil.map(content)
+  if (i >= 0) {
+    s.privateUntil = r.known[i].map(active)
+    s.private = s.privateUntil.map(content)
+    if (r.contracts) s.target = r.curse[i]
+  }
+  // Older rooms recorded the swapped names and public results.
+  const redact = (line) => line.replace(/ · Swapped .+$/, ' · Secret swap')
+  s.log = r.log.map(redact)
+  if (r.practice && i === 0 && r.ownMove)
+    s.ownMove = active(r.ownMove.until)
+      ? r.ownMove
+      : { line: redact(r.ownMove.line) }
+  if (r.activity)
+    s.activity = r.activity.map((entry) => ({
+      ...entry,
+      text: entry.text.startsWith('Swapped ')
+        ? 'Secret swap · −4 pts'
+        : entry.text.replace(/ · (Loaded|Clear)(?= · −1 pt$)/, ''),
+    }))
+}
+function resumeRoulette(r, delay) {
+  for (const row of [r.public, ...r.known]) {
+    for (let j = 0; j < row.length; j++)
+      if (row[j] > r.pausedAt) row[j] += delay
+  }
+  if (r.ownMove?.until > r.pausedAt) r.ownMove.until += delay
+}
 function view(r, i) {
   let {
     p,
@@ -906,6 +962,8 @@ function view(r, i) {
     curse,
     b,
     known,
+    public: publicTimers,
+    ownMove,
     votes,
     deck,
     followDeck,
@@ -940,11 +998,8 @@ function view(r, i) {
         if (bluff && r.hintEnabled !== false) s.hint = cat
       }
     }
-    if (r.g === 3) {
-      s.private = known[i]
-      if (r.contracts) s.target = curse[i]
-    }
   }
+  if (r.g === 3) rouletteView(r, i, s)
   if ([1, 2, 4, 5, 6, 7].includes(r.g)) s.serverTime = Date.now()
   if (r.g === 2) {
     s.penalty = penaltyFor(r.wheel[r.wheelKinds.indexOf('forfeit')])
@@ -1011,6 +1066,7 @@ const actions = new Set([
   'lockClue',
   'guess',
   'agent',
+  'live',
   'merge',
   'unmerge',
   'peek',
@@ -1068,6 +1124,14 @@ export default {
     if (['solo', 'bot', 'add', 'remove'].includes(a))
       return fail('Practice rooms are no longer available.')
     if (!actions.has(a)) return fail('Unknown action', 400)
+    if (typeof code === 'string' && code.includes('~'))
+      return fail('Invalid room')
+    if (a === 'live') return Response.json(await agentLive(db, input))
+    if (
+      a === 'duo' ||
+      (['pair', 'practice', 'start'].includes(a) && [2, 6].includes(x?.g))
+    )
+      return fail('This game has retired. Choose another game.')
     // Opening a shared link does not claim a seat. Joining with a name does.
     if (a === 'pair') {
       if (typeof code !== 'string' || !/^p[a-f0-9]{32}$/.test(code))
@@ -1075,7 +1139,7 @@ export default {
       const room = {
         code,
         quickPair: true,
-        pairGame: x?.g === 2 ? 2 : 3,
+        pairGame: 3,
         p: [newMember(name, key)],
         g: -1,
         used: [],
@@ -1100,20 +1164,19 @@ export default {
         msg: [],
       }
       if (a === 'practice') {
-        if (![0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g))
+        if (![0, 1, 3, 4, 5, 7].includes(x?.g))
           return fail('Pick a game first.')
         r.practice = true
-        r.p = practiceSeats(r.p[0], x.g === 2 ? 2 : 7)
+        r.p = practiceSeats(r.p[0], x.g === 7 ? 6 : 7)
+        if (x.g === 7 && x.tour === true) r.tour = x.flat ? 12 : 15
         start(r, x.g, x.g === 0 ? imposterSettings(x) : x.settings)
-        if (x.g === 7 && isRace(x.race)) {
-          r.raceDemo = true
-          r.moles = [0]
-          r.job = 0
-          r.k = x.race
-          r.drillers = [0, 1].map((t) =>
-            t === r.team[0] ? 0 : agentCrew(r, t)[0],
-          )
-          agentPicked(r)
+        if (x.g === 7 && (x.quick === true || isRace(x.race))) {
+          if (isRace(x.race)) {
+            r.crewRounds = 1
+            r.k = x.race
+            r.secs = raceSeconds
+          }
+          crewStart(r)
         }
       }
       if (a === 'duo') {
@@ -1150,6 +1213,16 @@ export default {
         return fail('Room expired or code not found')
       let r = JSON.parse(row.data),
         i = r.p.findIndex((t) => t.key === key)
+      // Keep room members together when they follow a saved link from an older build.
+      if ([2, 6].includes(r.g) || (r.quickPair && r.pairGame === 2)) {
+        if (r.practice || r.sharedWheel || r.quickPair)
+          return fail('Game retired. Choose another game.')
+        if (i >= 0 || a === 'tv' || a === 'join') {
+          r = lobbyState(r, false)
+          if (!(await saveRoom(db, r, row.rev))) continue
+          row.rev++
+        }
+      }
       if (r.removed?.includes(key))
         return Response.json({
           removed: true,
@@ -1221,15 +1294,14 @@ export default {
         if (r.p[0].name.toLowerCase() === name.toLowerCase())
           return fail('Choose a different nickname.')
         r.p.push(newMember(name, key))
-        start(r, r.pairGame === 2 ? 2 : 3)
+        start(r, 3)
         if (await saveRoom(db, r, row.rev)) return Response.json(view(r, 1))
         continue
       }
-      // Move any open pre-update practice phase straight to the private roles.
-      if (r.g === 7 && r.phase === 'warmup' && (i >= 0 || a === 'tv')) {
-        delete r.warmTasks
-        delete r.warm
-        agentPhase(r, 'role')
+      // Old role-based games cannot resume under the team rules.
+      if (r.g === 7 && !r.crewVersion && (i >= 0 || a === 'tv')) {
+        if (r.practice) return fail('Practice room expired. Start a new race.')
+        r = lobbyState(r, false)
         if (!(await saveRoom(db, r, row.rev))) continue
         row.rev++
       }
@@ -1338,6 +1410,7 @@ export default {
           // Shift the original clock, including a job's lead-in or a live spin.
           const delay = Math.max(0, now - r.pausedAt)
           if (r.voteDeadline != null) r.voteDeadline += delay
+          if (r.g === 3) resumeRoulette(r, delay)
           if (r.g === 2 && r.spin?.at) r.spin.at += delay
           delete r.pausedAt
         } else return Response.json(view(r, i))
@@ -1470,11 +1543,7 @@ export default {
           if (x?.imposter && x.settings) r.rules = rulesFor(r, x.settings)
           r = lobbyState(r, x?.imposter === true)
         }
-        if (
-          a === 'start' &&
-          r.g === -1 &&
-          [0, 1, 2, 3, 4, 5, 6, 7].includes(x?.g)
-        ) {
+        if (a === 'start' && r.g === -1 && [0, 1, 3, 4, 5, 7].includes(x?.g)) {
           const settings =
             x.g === 0
               ? imposterSettings(x)
@@ -1511,7 +1580,16 @@ export default {
             connected(r).length < 3
           )
             r = lobbyState(r, true)
-          else next(r)
+          else {
+            next(r)
+            if (
+              r.practice &&
+              r.g === 7 &&
+              r.crewRounds === 1 &&
+              r.rules.crewPick === r.k
+            )
+              crewStart(r)
+          }
         }
       }
       if (a === 'agent') agentMove(r, i, x)

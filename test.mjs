@@ -15,7 +15,9 @@ let env = {
     batch: (b) => b.map((a) => a.run()),
   },
 }
-let code,
+let session,
+  round,
+  code,
   keys = Array.from({ length: 7 }, () => crypto.randomUUID())
 async function send(a, x, i = 0, moveIndex) {
   let s = await (
@@ -29,6 +31,8 @@ async function send(a, x, i = 0, moveIndex) {
           a,
           x,
           moveIndex,
+          session: a === 'pause' || a === 'resume' ? session : undefined,
+          round: a === 'pause' || a === 'resume' ? round : undefined,
         }),
         headers: { 'content-type': 'application/json' },
       }),
@@ -36,6 +40,9 @@ async function send(a, x, i = 0, moveIndex) {
     )
   ).json()
   assert(!s.error, s.error)
+  delete s.serverTime
+  session = s.session
+  round = s.round
   code = s.code
   return s
 }
@@ -88,25 +95,40 @@ assert.equal(typeof shown.public[6], 'boolean')
 assert.equal(shown.log[0], 'test1 · Revealed test6')
 assert.deepEqual(shown.public.slice(0, 6), hidden.slice(0, 6))
 assert.deepEqual((await send('tv')).public, shown.public)
-const swapped = await send('swap', [0, 6], 2)
+const board = () =>
+  JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data).b
+const expected = board()
+const pair = [expected.indexOf(true), expected.indexOf(false)]
+expected[pair[0]] = false
+expected[pair[1]] = true
+const swapped = await send('swap', pair, 2)
+assert.deepEqual(board(), expected)
 assert.equal(swapped.credit[2], 2)
 assert.equal(swapped.turn, 3)
-assert.equal(swapped.public[0], shown.public[6])
-assert.equal(swapped.public[6], null)
-assert.deepEqual(swapped.private, hidden)
-const owner = await send('poll')
-assert.equal(owner.private[6], peeked.private[0])
-assert.equal(owner.private[0], null)
+for (const state of [swapped, await send('poll'), await send('tv')]) {
+  assert.deepEqual(state.public, hidden)
+  assert.deepEqual(state.publicUntil, hidden)
+  if (state.private) {
+    assert.deepEqual(state.private, hidden)
+    assert.deepEqual(state.privateUntil, hidden)
+  }
+  assert.equal(state.log[0], 'test2 · Secret swap')
+  assert.deepEqual(state.activity[0], {
+    round: 1,
+    name: 'test2',
+    text: 'Secret swap · −4 pts',
+  })
+}
 const oneRight = await send('rotate', [], 3, 3)
 assert.equal(oneRight.credit[3], 4)
 assert.equal(oneRight.turn, 4)
-assert.equal(oneRight.public[1], shown.public[6])
-assert.equal((await send('poll')).private[0], peeked.private[0])
+assert.deepEqual(oneRight.public, hidden)
+assert.deepEqual((await send('poll')).private, hidden)
 const twoRight = await send('double', [], 4, 4)
 assert.equal(twoRight.credit[4], 3)
 assert.equal(twoRight.turn, 5)
-assert.equal(twoRight.public[3], shown.public[6])
-assert.equal((await send('poll')).private[2], peeked.private[0])
+assert.deepEqual(twoRight.public, hidden)
+assert.deepEqual((await send('poll')).private, hidden)
 await send('rotate', [], 5)
 await send('rotate', [], 6)
 const backToHost = await send('poll')
@@ -120,7 +142,7 @@ await send('chat', { to: [2, 4], body: 'abc' })
 assert.equal((await send('poll', null, 1)).messages.length, 0)
 assert.equal((await send('poll', null, 4)).messages.length, 1)
 await send('lobby')
-for (let g of [0, 1, 2, 3]) {
+for (let g of [0, 1, 3]) {
   let s = await send('start', { g, contracts: true }),
     tv = await send('tv')
   assert(!tv.secret && !tv.private && !tv.target && !tv.messages)
@@ -132,7 +154,6 @@ for (let g of [0, 1, 2, 3]) {
     assert.equal(s.roundDrinks.sips, 1)
     assert.equal(s.voteRounds, 10)
   }
-  if (g == 2) for (let j = 0; j < 8; j++) s = await send('spin', null, s.turn)
   if (g == 3) {
     s = await send('peek', [1])
     assert.equal((await send('poll', null, 1)).private[1], null)
@@ -167,141 +188,6 @@ for (let g of [0, 1, 2, 3]) {
 await send('create')
 await send('join', null, 1)
 await send('join', null, 2)
-const challenges = new Set(
-  readFileSync('challenges', 'utf8').trim().split(/\r?\n/),
-)
-let s = await send('start', { g: 2, settings: { spice: 0 } })
-const kinds = s.wheelKinds
-assert.deepEqual(kinds.filter(Boolean).sort(), ['dare', 'forfeit', 'wild'])
-for (const effect of [
-  'Safe',
-  'Take a sip',
-  'Extra pass',
-  'Everyone else sips',
-  'Next player sips',
-])
-  assert.equal(kinds[s.wheel.indexOf(effect)], null)
-const seen = new Set(s.wheel.filter((t) => challenges.has(t)))
-assert.equal(seen.size, 2)
-async function spinAt(k) {
-  const before = s.wheel
-  const kinds = s.wheelKinds
-  const player = s.turn
-  const random = Math.random
-  try {
-    Math.random = () => (k + 0.5) / 8
-    s = await send('spin', null, s.sharedWheel ? 0 : player)
-  } finally {
-    Math.random = random
-  }
-  assert.equal(s.spin.k, k)
-  assert.equal(s.spin.player, player)
-  assert(s.spin.at > 0 && s.spin.at <= s.serverTime)
-  assert.equal(
-    !!s.spin.safe,
-    s.spin.s === 'Extra pass' && s.spinsLeft < s.names.length,
-  )
-  assert.deepEqual(s.spin.before, before)
-  assert.equal(s.spin.s, before[k])
-  assert.deepEqual(s.wheelKinds, kinds)
-  assert.equal(new Set(s.wheel).size, 8)
-  for (let i = 0; i < 8; i++)
-    assert.equal(s.wheel[i] !== before[i], i === k && !!kinds[i])
-}
-for (let lap = 0; lap < 20; lap++) {
-  assert.equal(s.spinsLeft, 8)
-  for (const kind of ['dare', 'wild', 'dare', 'wild']) {
-    const k = kinds.indexOf(kind)
-    await spinAt(k)
-    assert(challenges.has(s.wheel[k]))
-    if (seen.size < 40) assert(!seen.has(s.wheel[k]))
-    seen.add(s.wheel[k])
-  }
-  await spinAt(kinds.indexOf('forfeit'))
-  await spinAt(kinds.indexOf('forfeit'))
-  await spinAt(s.wheel.indexOf('Safe'))
-  await spinAt(s.wheel.indexOf('Extra pass'))
-  assert(s.spin.safe && !s.roundDrinks)
-  assert.equal(s.spinsLeft, 0)
-  assert(s.end)
-  const lastWheel = s.wheel
-  s = await send('next')
-  assert.deepEqual(s.wheel, lastWheel)
-  assert.deepEqual(s.wheelKinds, kinds)
-}
-assert.equal(seen.size, 40)
-// Restore a partially used wheel from the old shrinking layout.
-const saved = JSON.parse(
-  db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
-)
-delete saved.wheelKinds
-delete saved.spinsLeft
-delete saved.lastPass
-saved.wheel = [s.wheel[kinds.indexOf('dare')], 'Safe']
-db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
-  JSON.stringify(saved),
-  code,
-)
-s = await send('poll')
-assert(!s.passCost)
-assert.equal(s.spinsLeft, 2)
-assert.equal(s.wheel.length, 8)
-assert.deepEqual((await send('poll', null, 1)).wheel, s.wheel)
-s = await send('spin', null, s.turn)
-assert.equal(s.spinsLeft, 1)
-s = await send('spin', null, s.turn)
-assert(s.end)
-assert.equal((await send('next')).spinsLeft, 8)
-// Migrate an old wheel without carrying a point balance into any new turns.
-await send('lobby')
-s = await send('start', { g: 2 })
-const poor = JSON.parse(
-  db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,
-)
-poor.score = [0, 1, 5]
-poor.passes = [0, 1, 0]
-db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
-  JSON.stringify(poor),
-  code,
-)
-s = await send('pass', { cost: 0 })
-assert.equal(s.turn, 0)
-assert(!s.score)
-assert.equal(s.passes[0], 0)
-assert.equal(s.lastPass, null)
-assert.equal(s.log.length, 0)
-const choose = Math.random
-try {
-  Math.random = () => (s.wheel.indexOf('Safe') + 0.5) / 8
-  s = await send('spin')
-} finally {
-  Math.random = choose
-}
-const previousSpin = s.spin
-s = await send('pass', { cost: 0 }, 1)
-assert.equal(s.turn, 2)
-assert(!s.score)
-assert.deepEqual(s.passes, [0, 0, 0])
-assert.deepEqual(s.lastPass, { name: 'test1' })
-assert.deepEqual(s.spin, previousSpin)
-assert.equal(s.spinsLeft, 7)
-assert.equal(s.log[0], 'test1 passed')
-// A duplicate from the previous player and a pass without a token are both ignored.
-for (const player of [1, 2]) {
-  const blocked = await send('pass', null, player)
-  for (const field of [
-    'turn',
-    'score',
-    'passes',
-    'lastPass',
-    'log',
-    'spin',
-    'spinsLeft',
-  ])
-    assert.deepEqual(blocked[field], s[field])
-}
-assert.equal((await send('spin', null, 2)).lastPass, null)
-console.log('Limited passes enforce remaining uses and turn ownership')
 let dilemmas = readFileSync('questions', 'utf8').trim().split(/\r?\n/)
 assert.equal(new Set(dilemmas).size, dilemmas.length)
 const dirty = readFileSync('questions-spicy', 'utf8').trim().split(/\r?\n/)
@@ -312,14 +198,9 @@ assert(
       q.split('|').length === 2 && q.split('|').every((x) => x.trim().length),
   ),
 )
-console.log('40 unique challenges over twenty wheels and 187 dilemmas passed')
-// The Humor setting applies to Majority Loses and The Wheel from the next round.
+console.log('187 dilemmas passed')
 {
-  const load = () =>
-    JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data)
-  const spicyDares = new Set(
-    readFileSync('challenges-spicy', 'utf8').trim().split(/\r?\n/),
-  )
+  let s
   await send('lobby')
   for (const [spice, pack] of [
     [0, dilemmas],
@@ -348,90 +229,13 @@ console.log('40 unique challenges over twenty wheels and 187 dilemmas passed')
     assert.equal(drawn.size, pack.length, 'No repeats before a pack runs out')
     await send('lobby')
   }
-  const dares = () =>
-    s.wheel.filter((_, k) => ['dare', 'wild'].includes(s.wheelKinds[k]))
-  const lap = async () => {
-    while (!s.end) s = await send('spin', null, s.turn)
-  }
-  // Each four-card cycle stays intact even when the host changes humor.
-  const penalties = new Map([
-    ['SIP TAX', 'Sip Tax'],
-    ['PRAISE', 'Compliment Circle'],
-    ['MIRROR', 'Mirror'],
-    ['DOUBLE', 'Double Trouble'],
-  ])
-  s = await send('start', { g: 2, settings: { spice: 0 } })
-  const slot = s.wheelKinds.indexOf('forfeit')
-  for (const [current, next] of [
-    [0, 2],
-    [2, 0],
-    [0, 1],
-    [1, 0],
-  ]) {
-    assert.equal(s.rules.spice, current)
-    const drawn = new Set()
-    for (let j = 0; j < penalties.size; j++) {
-      const card = s.penalty
-      drawn.add(card.label)
-      assert.equal(card.title, penalties.get(card.label))
-      assert.equal(card.text, s.wheel[slot])
-      await spinAt(slot)
-      const rival = await send('poll', null, s.turn)
-      for (const view of [s, rival, await send('tv')]) {
-        assert.deepEqual(view.spin.penalty, card)
-        assert.equal(view.spin.s, card.text)
-        assert.deepEqual(view.penalty, s.penalty)
-        assert.notEqual(view.penalty.label, card.label)
-        assert(!('penaltyDeck' in view))
-      }
-    }
-    assert.deepEqual(drawn, new Set(penalties.keys()))
-    const unplayed = s.penalty
-    // The host setting changes now, but replacement prompts still come
-    // from the pack selected at the beginning of this round.
-    s = await send('rules', { spice: next })
-    for (const kind of ['dare', 'wild', 'dare', 'wild']) {
-      await spinAt(s.wheelKinds.indexOf(kind))
-      if (current === 0) assert(dares().every((t) => challenges.has(t)))
-      if (current === 2) assert(dares().every((t) => spicyDares.has(t)))
-    }
-    assert(s.end)
-    s = await send('next')
-    assert.deepEqual(s.penalty, unplayed)
-    if (next === 0) assert(dares().every((t) => challenges.has(t)))
-    if (next === 2) assert(dares().every((t) => spicyDares.has(t)))
-  }
-  await send('lobby')
-  console.log('Four rotating penalties and next-round humor changes passed')
-  s = await send('start', { g: 2, settings: { spice: 2 } })
-  assert(dares().every((t) => spicyDares.has(t)))
-  await lap()
-  await send('rules', { spice: 0 })
-  s = await send('next')
-  assert(
-    dares().every((t) => challenges.has(t)),
-    'Dirty dares leave a clean board',
-  )
-  assert.equal(new Set(s.wheel).size, 8)
-  for (let k = 0; k < 30; k++) {
-    await lap()
-    if (k === 0) await send('rules', { spice: 1 })
-    s = await send('next')
-    assert.equal(new Set(s.wheel).size, 8)
-    assert(dares().every((t) => challenges.has(t) || spicyDares.has(t)))
-  }
-  assert(JSON.stringify(load().deck).length < 1000)
-  // A room saved before the packs changed holds text in its deck.
-  await send('lobby')
-  const old = { ...load(), deck: ['Old|Card'] }
-  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(
-    JSON.stringify(old),
-    code,
-  )
-  s = await send('start', { g: 1 })
-  assert.equal(s.q.length, 2)
 }
-console.log('Clean, mixed and dirty humor passed')
+for (const action of ['start', 'practice', 'pair', 'duo']) {
+  for (const g of [2, 6]) {
+    const response = await post({ a: action, key: keys[0], code, x: { g } })
+    assert.match(response.error, /retired/)
+  }
+}
 // Requests the app never sends get an error status and leave rooms alone.
 async function post(body) {
   const res = await worker.fetch(
@@ -478,25 +282,67 @@ assert.match(missing.error, /expired/)
 console.log(
   'Malformed requests, unknown actions and room code collisions passed',
 )
-// Two players on one phone can opt into another pack while keeping the
-// quiet penalty slice. Both seats take turns through the same player key.
-s = await send('duo')
-assert.equal(s.rules.spice, 0)
-const quietSlot = s.wheelKinds.indexOf('forfeit')
-await spinAt(quietSlot)
-assert.equal(s.penalty, null)
-assert.equal(s.spin.penalty, null)
-s = await send('rules', { spice: 2 })
-while (!s.end) await spinAt(s.wheel.indexOf('Safe'))
-const quietBoard = s.wheel
-s = await send('next')
-assert.equal(s.rules.spice, 2)
-assert.equal(s.wheel[quietSlot], quietBoard[quietSlot])
-for (const kind of ['dare', 'wild']) {
-  const k = s.wheelKinds.indexOf(kind)
-  assert.notEqual(s.wheel[k], quietBoard[k])
+
+// A reveal expires even when it moves to another player's chamber.
+{
+  const originalNow = Date.now
+  try {
+    await send('create')
+    for (let j = 1; j < 7; j++) await send('join', null, j)
+    await send('start', { g: 3 })
+    // A tap checks one chamber. A swap still needs a pair of distinct seats.
+    const hidden = Array(7).fill(null)
+
+    let session, round
+    const start = Date.now()
+    let offset = 0
+    Date.now = () => start + offset
+    const peeked = await send('peek', [0])
+    assert.equal(peeked.privateUntil[0], start + 3000)
+    assert.equal(typeof peeked.private[0], 'boolean')
+    assert.deepEqual((await send('poll', null, 1)).privateUntil, hidden)
+    assert(!('privateUntil' in (await send('tv'))))
+    offset = 200
+    const shown = await send('show', [6], 1)
+    assert.equal(shown.publicUntil[6], start + 3200)
+    assert.equal(typeof shown.public[6], 'boolean')
+    assert.deepEqual((await send('tv')).public, shown.public)
+    assert(!/Loaded|Clear/.test(JSON.stringify(shown.activity)))
+    offset = 400
+    const shifted = await send('rotate', [], 2)
+    assert.equal(shifted.publicUntil[0], start + 3200)
+    assert.equal((await send('poll')).privateUntil[1], start + 3000)
+    await send('rotate', [], 3)
+    assert.equal((await send('poll')).privateUntil[2], start + 3000)
+    assert.equal((await send('tv')).publicUntil[1], start + 3200)
+    offset = 1800
+    const paused = await send('pause')
+    assert.deepEqual(paused.private, hidden)
+    assert.deepEqual(paused.public, hidden)
+    assert.equal(paused.pausedAt, start + 1800)
+    offset = 11800
+    const resumed = await send('resume', paused.pausedAt)
+    assert.equal(resumed.publicUntil[1], start + 13200)
+    assert.equal(resumed.privateUntil[2], start + 13000)
+    offset = 12999
+    assert.equal((await send('poll')).private[2], peeked.private[0])
+    offset = 13000
+    assert.deepEqual((await send('poll')).private, hidden)
+    assert.equal((await send('tv')).public[1], shown.public[6])
+    offset = 13200
+    assert.deepEqual((await send('tv')).public, hidden)
+    assert.deepEqual((await send('tv')).publicUntil, hidden)
+    console.log(
+      'Server timers verified after turn, rotation, pause, 2999ms, 3000ms, TV and private screens',
+    )
+  } finally {
+    Date.now = originalNow
+  }
 }
-await spinAt(quietSlot)
-assert.equal(s.penalty, null)
-assert.equal(s.spin.penalty, null)
-console.log('Shared Wheel clean default and quiet penalties passed')
+
+await send('practice', { g: 3 })
+const soloSwap = await send('swap', [1, 2])
+assert.deepEqual(soloSwap.ownMove, { line: 'test0 · Secret swap' })
+console.log(
+  'Secret swap concealed targets from players, TV and practice history',
+)

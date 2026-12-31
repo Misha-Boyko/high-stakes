@@ -35,7 +35,7 @@ function brainHeader() {
   const status =
     display || r.answered != null
       ? `${r.total} of ${r.names.length} locked in`
-      : '<span class="now">Write one word</span>'
+      : '<span class="now">Write a short answer</span>'
   const timer =
     '<b></b><span class="timeTrack" aria-hidden="true"><i></i></span>'
   return `<div class="turn"><div class="voteStatus"><div class="voteState">${status}</div><div class="voteTimer" role="timer">${timer}</div></div></div>`
@@ -75,7 +75,12 @@ function brainVerdict() {
       : mine.seats.length === 1
         ? 'Only you'
         : mine.seats.length + ' matched'
-  return [title, display ? 'Pairs are safe' : reason]
+  const reminder = r.roundDrinks?.shots
+    ? ' · 1 optional shot'
+    : r.roundDrinks?.sips
+      ? ' · 1 optional sip'
+      : ''
+  return [title, display ? 'Pairs are safe' : reason + reminder]
 }
 function brainReveal() {
   const { groups, missed, merged } = r.result
@@ -105,7 +110,7 @@ function brainReveal() {
     : ''
   const tools =
     canMerge || (merged && r.me === 0 && !display)
-      ? `<div class="mergeTools"><small id="mergeHint">${canMerge ? 'Same word? Tap two answers to merge them.' : ''}</small>${merged ? btn('Undo merges', act('unmerge'), 'quiet') : ''}</div>`
+      ? `<div class="mergeTools"><small id="mergeHint">${canMerge ? 'Same word? Select two answers to merge them.' : ''}</small>${merged ? btn('Undo merges', act('unmerge'), 'quiet') : ''}</div>`
       : ''
   return `<div class="outcome" role="status"><h3>${title}</h3><p>${detail}</p></div><div class="brainRows${fresh ? ' fresh' : ''}">${rows}${none}</div>${tools}`
 }
@@ -124,8 +129,8 @@ function pickMerge(seat) {
     )
   $('#mergeHint').textContent =
     mergeSeat == null
-      ? 'Same word? Tap two answers to merge them.'
-      : 'Tap the answer that means the same.'
+      ? 'Same word? Select two answers to merge them.'
+      : 'Select the matching answer.'
 }
 function brain() {
   const id = r.session + '.' + r.round

@@ -1,11 +1,9 @@
-// The progress bars are identical on both crews' phones. The private role
-// card explains the extra gesture, so a glance at the board reveals no role.
 function liveCrewRace() {
   return `<div class="race liveCrew">${crews
     .map((name, t) => {
       const own = t === r.team[r.me]
-      const tag = own ? 'button' : 'div'
-      return `<${tag} class="crew-${t}" ${own ? 'onclick="armDelay()" aria-label="Your crew progress"' : ''}>
+      const tag = 'div'
+      return `<${tag} class="crew-${t}" >
     <span>${name}${own ? ' · You' : ''}</span><span class="drill"><i></i><svg viewBox="0 0 43 26" aria-hidden="true"><g stroke="#100f19" stroke-width="2" stroke-linejoin="round"><path fill="#94a0bc" d="M24 4L41 13 24 22Z"/><path d="M29 7v12M34 10v6" stroke-width="1.5"/><rect x="3" y="3" width="23" height="18" rx="5" fill="currentColor"/><path fill="#252234" d="M10 5h10v8H10z"/><path stroke="#90c7dd" d="M13 8h4"/><path stroke="#fff5bd" d="M4 7H1M4 13H0"/><circle cx="9" cy="21" r="4" fill="#585069"/><circle cx="21" cy="21" r="4" fill="#585069"/></g></svg></span><b>0%</b></${tag}>`
     })
     .join('')}</div>`
@@ -15,18 +13,7 @@ function drawCrewRace() {
     const n = r.progress[t]
     row.style.setProperty('--to', n / 100)
     row.querySelector('b').textContent = n + '%'
-    row.classList.toggle(
-      'armed',
-      t === r.team[r.me] && (r.jamUsed || !!agentRun?.jam),
-    )
   })
-}
-function armDelay() {
-  if (!r.mole || r.jamUsed || !raceActive(agentRun) || agentRun.panelLocked)
-    return
-  agentRun.jam = true
-  drawCrewRace()
-  flushRace(agentRun)
 }
 function raceActive(run) {
   return (
@@ -47,9 +34,9 @@ function raceActive(run) {
 function flushRace(run) {
   if (!raceActive(run) || pending || retryCode || actionLock || !run.taps)
     return
-  if (run.taps.length <= r.myTaps.length && (!run.jam || r.jamUsed)) return
+  if (run.taps.length <= r.myTaps.length) return
   const count = run.taps.length
-  agentSend({ taps: run.taps.slice(), jam: !!run.jam }).then((ok) => {
+  agentSend({ taps: run.taps.slice() }).then((ok) => {
     if (ok && run.taps.length > count) flushRace(run)
   })
 }
@@ -322,12 +309,7 @@ function raceArtwork(k, target, board) {
   return `<svg viewBox="0 0 360 288" xmlns="http://www.w3.org/2000/svg" class="consoleArt" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${bezel}${k === 4 ? patch() : k === 5 ? valves() : breakers()}</svg>`
 }
 
-const raceLinks = ['patch', 'valves', 'breakers']
-function tryRace(k) {
-  if (!isRace(k) || !soloTest || actionLock) return
-  send('practice', { g: 7, race: k })
-}
-function demoIntro(k) {
+function crewPanelPreview(k) {
   const target = [
     [2, 0, 3, 1],
     [3, 4, 5],
@@ -339,19 +321,5 @@ function demoIntro(k) {
     [4, 8, 3],
   ][k - 4]
   const art = raceArtwork(k, target, raceRead(k, target, moves))
-  const keyboard = document.activeElement?.matches(
-    '.raceTabs button:focus-visible',
-  )
-  app.style.setProperty('--accent', colors[7])
-  app.innerHTML = `<header>${iconBtn('All games', icon('M15 5l-7 7 7 7'), 'home()')}<div class="title"><h2>Double Agent</h2><small>Race practice · ${raceSeconds}s</small></div><span></span></header>
- <section class="game demoPanel">
-  <div class="raceTabs" role="group" aria-label="Choose a race">${['Cables', 'Valves', 'Breakers'].map((name, i) => `<button aria-pressed="${i + 4 === k}" onclick="demoIntro(${i + 4})">${name}</button>`).join('')}</div>
-  <div class="raceIntro"><h3>${agentJobs[k].name}</h3><p>${agentJobs[k].rule}</p></div>
-  <div class="raceConsole">${art}</div>
-  <small>Race as the mole. Tap your crew’s bar once to sneak in a 1.5s delay.</small>
-  ${primary('Start race', `tryRace(${k})`)}
- </section>`
-  respond($('.demoPanel .consoleArt'), [{ opacity: 0.5 }, { opacity: 1 }], 150)
-  if (keyboard)
-    $('.raceTabs [aria-pressed="true"]').focus({ preventScroll: true })
+  return `<div class="raceConsole">${art}</div>`
 }

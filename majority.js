@@ -82,7 +82,7 @@ function majorityOutcome() {
     verdict = (w ? 'B' : 'A') + (winners === 1 ? ' wins solo!' : ' wins!')
   else if (win)
     verdict = winners === 1 ? 'You won solo!' : 'You beat ' + crowd + '!'
-  else verdict = winners === 1 ? 'One got away!' : 'Too popular!'
+  else verdict = winners === 1 ? 'AB'[w] + ' wins solo!' : 'Too popular!'
 
   const summary = display
     ? winners

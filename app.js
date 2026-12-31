@@ -2,15 +2,17 @@ const $ = (s) => document.querySelector(s),
   app = $('#app'),
   modal = $('#modal'),
   messenger = $('#messenger')
+// IDs are also stored in rooms. Keep the gaps for retired games.
+const availableGames = [3, 0, 1, 4, 5, 7]
 const names = [
     'Imposter',
     'Majority Loses',
-    'The Wheel',
+    null,
     'Roulette',
     'Same Brain',
     'Wavelength',
-    'Follow the Leader',
-    'Double Agent',
+    null,
+    'Minigames',
   ],
   colors = [
     '#bea3ff',
@@ -25,14 +27,14 @@ const names = [
   ink = '#100f1a',
   cream = '#fff1cf'
 const modes = [
-  'Trust nobody',
-  'Beat the crowd',
-  'Push your luck',
-  'Dodge the hit',
-  'Read minds',
-  'Tune in',
-  'Guess their pick',
-  'Find the mole',
+  'Spot the bluff',
+  'Pick the minority',
+  null,
+  'Avoid the bullet',
+  'Find your pair',
+  'Guess the spot',
+  null,
+  'Race in teams',
 ]
 const key = localStorage.player || (localStorage.player = crypto.randomUUID())
 let r,
@@ -99,28 +101,20 @@ function panel(title, content) {
     `<div class="bar"><h3>${title}</h3>${iconBtn('Close', closeIcon, 'closeM()')}</div><div class="stack">${content}</div>`,
   )
 }
+const minPartySize = (g) => (g === 7 ? 4 : g === 1 || g === 0 ? 3 : 2)
 function grid() {
-  const order = [3, 0, 1, 2, 4, 5, 6, 7]
   return (
     '<div class="grid">' +
-    (preferredGame < 0 || !r
-      ? order
-      : [preferredGame, ...order.filter((g) => g !== preferredGame)]
+    (!r || !availableGames.includes(preferredGame)
+      ? availableGames
+      : [preferredGame, ...availableGames.filter((g) => g !== preferredGame)]
     )
       .map((g) => {
-        const needsThird =
-          r &&
-          r.names.length < 3 &&
-          (g === 1 || (g === 0 && !r.rules?.passPlay))
-        const needsFour = r && r.names.length < 4 && g === 7
-        const subtitle = needsFour
-          ? '4+ players'
-          : needsThird
-            ? '3+ players'
-            : r && g === 0
-              ? 'Out loud'
-              : modes[g]
-        return `<button ${needsThird || needsFour ? 'disabled' : ''} class="tile tile-${g}" style="--c:${colors[g]}" onclick="pickGame(${g})">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span></button>`
+        const minimum = minPartySize(g)
+        const short =
+          r && r.names.length < minimum && !(g === 0 && r.rules?.passPlay)
+        const subtitle = short ? `Needs ${minimum}+ players` : modes[g]
+        return `<button ${short ? 'disabled' : ''} class="tile tile-${g}" style="--c:${colors[g]}" onclick="pickGame(${g})">${art(g)}<span class="tileText"><strong>${names[g]}</strong><small>${subtitle}</small></span></button>`
       })
       .join('') +
     '</div>'
@@ -134,10 +128,10 @@ function dismissPrompt() {
 }
 function syncPrompt() {
   if (!r || r.waiting || r.pausedAt != null || display) return dismissPrompt()
-  if (messenger.open || modal.open || $('.spinWheel.spinning')) return
+  if (messenger.open || modal.open) return
   const { sips, shots, forSeat, forSide } = r.roundDrinks ?? { sips: r.jobSips }
   if (!sips && !shots) return dismissPrompt()
-  const id = [r.session, r.round, r.spin?.id, r.step, r.me].join('.')
+  const id = [r.session, r.round, r.step, r.me].join('.')
   if (sessionStorage.lastPrompt === id) return
   dismissPrompt()
   sessionStorage.lastPrompt = id
@@ -164,25 +158,31 @@ function home() {
       ${mascot === 'cow' ? '<button class="cowTap" aria-label="Say hi to the cow" onclick="showZach()"></button>' : ''}
     </div>
     ${grid()}
-    ${soloTest ? '<div class="soloFooter"><span>Solo test · Pick a game</span><a href="/?play=friends">Play with friends</a></div>' : primary(icon('M12 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M1 21c0-8 14-8 14 0M16 4a4 4 0 0 1 0 8M18 15q5 1 5 6') + 'Play with friends', 'friends()')}
+    ${
+      soloTest
+        ? '<div class="soloFooter"><span>Solo practice</span><a href="/?play=friends">Play with friends</a></div>'
+        : `<nav class="homeActions" aria-label="Play options">
+        ${primary('Host a room', 'preferredGame = -1; entry(false)')}
+        ${btn('Join a room', 'preferredGame = -1; entry(true)')}
+        <a href="/?play=solo">Solo</a>
+      </nav>`
+    }
   </div>`
 }
 function friends(game = -1) {
+  if (game !== -1 && !availableGames.includes(game)) return
   preferredGame = game
   panel(
     names[game] || 'Play with friends',
-    (game === 2 || game < 0
-      ? primary('Two players · One phone', "editRules(2, 'duo')")
+    (game >= 0
+      ? `<small>${modes[game]} · ${minPartySize(game)}–7 players</small>`
       : '') +
-      btn(
-        'Host a room',
-        'entry(false)',
-        game !== 2 && game >= 0 ? 'primary' : '',
-      ) +
+      primary('Host a room', 'entry(false)') +
       btn('Join with a code', 'entry(true)'),
   )
 }
 function help(g, play = false) {
+  if (!availableGames.includes(g)) return
   panel(
     names[g],
     (g === 3 && r?.names.length === 2
@@ -202,7 +202,7 @@ function help(g, play = false) {
       .map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`)
       .join('') +
       (g === 3
-        ? `<small>? Hidden · ✓ Clear · ${cartridge} Loaded<br>Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Swap two chambers for 4.</small>`
+        ? `<small>? Hidden · ✓ Clear · ${cartridge} Loaded<br>Reveals last 3 seconds. Reveal for 1 point or peek privately for 2. Rotate one step for 2 or two steps for 3. Secretly swap two chambers for 4. A swap hides all open chambers.</small>`
         : '') +
       '<small>All drink prompts are optional.</small>' +
       (play
@@ -214,9 +214,11 @@ function header() {
   if (r.waiting)
     return `<header><span></span><div class="title"><h2>${names[r.g]}</h2><small>${r.code} · Round ${r.round}</small></div><span></span></header>`
   const roundLabel =
-    'Round ' +
-    r.round +
-    ([1, 4, 6].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
+    r.g === 7
+      ? 'Race ' + (r.job + 1) + '/' + r.crewRounds
+      : 'Round ' +
+        r.round +
+        ([1, 4].includes(r.g) ? '/' + Math.max(r.round, r.voteRounds) : '')
   const logButton =
     r.g < 0
       ? ''
@@ -225,19 +227,16 @@ function header() {
     return `<header><div class="gameTools"><button class="homeShortcut icon" aria-label="All games" onclick="exitRoom()">${icon('M15 5l-7 7 7 7')}</button>${logButton}</div><div class="title"><h2>${names[r.g]}</h2><small>Solo test · ${roundLabel}</small></div>${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}</header>`
   const label =
     r.g < 0 ? (r.quickPair ? 'Play together' : 'Room ' + r.code) : names[r.g]
-  const room = r.sharedWheel
-    ? 'One phone'
-    : r.quickPair
-      ? 'Two players'
-      : `<button id="queueTag" class="${r.waitingNames?.length ? 'hasQueue' : ''}" aria-label="View players" onclick="playersPanel()">${queueLabel()}</button>`
+  const room = r.quickPair
+    ? 'Two players'
+    : `<button id="queueTag" class="${r.waitingNames?.length ? 'hasQueue' : ''}" aria-label="View players" onclick="playersPanel()">${queueLabel()}</button>`
   const subtitle =
     r.g < 0
       ? ''
       : r.g === 7 && r.phase === 'play'
         ? `<small>${roundLabel}</small>`
         : `<small>${room} · ${roundLabel}</small>`
-  const chat =
-    !display && !r.sharedWheel && r.g > 0 && (![4, 7].includes(r.g) || r.end)
+  const chat = !display && r.g > 0 && (![4, 7].includes(r.g) || r.end)
   return `<header><div class="gameTools">${iconBtn('Game menu', icon('M3 6h18M3 12h18M3 18h18'), 'roomMenu()')}${logButton}</div>
     <div class="title"><h2>${label}</h2>${subtitle}</div>
     ${chat ? '<button id="chat" aria-label="Chat" onclick="inbox()">' + chatIcon + '<span id="badge" aria-live="polite" aria-atomic="true"></span></button>' : '<span></span>'}</header>`
@@ -246,27 +245,24 @@ function roomMenu() {
   let playing = r.g >= 0,
     host = r.me === 0
   panel(
-    r.practice
-      ? 'Solo test'
-      : r.sharedWheel || r.quickPair
-        ? 'Two players'
-        : 'Room ' + r.code,
-    (playing && !r.end && (host || r.sharedWheel)
+    r.practice ? 'Solo test' : r.quickPair ? 'Two players' : 'Room ' + r.code,
+    (playing && !r.end && host
       ? btn('Pause game', act('pause'), 'pauseGame')
       : '') +
-      (!r.practice && !r.sharedWheel
+      (!r.practice
         ? btn(
             'Players · <span id="menuPlayers">' + partyCount() + '</span>',
             'playersPanel()',
           )
         : '') +
+      (r.practice && r.g === 7 ? btn('Pick a race', 'leaveCrew()') : '') +
       (playing
         ? btn('How to play', 'help(r.g)') + btn('Turn log', 'turnLog()')
         : '') +
       (host && canRevealSpot()
         ? btn('Reveal guesses early', 'confirmSpotReveal()')
         : '') +
-      ((host || r.sharedWheel) && r.g !== 5
+      (host && r.g !== 5
         ? btn(
             'Party rules',
             r.g < 0
@@ -276,21 +272,17 @@ function roomMenu() {
               : 'editRules(r.g)',
           )
         : '') +
-      (!r.practice && !r.sharedWheel && !r.quickPair
+      (!r.practice && !r.quickPair
         ? btn('Invite or open TV', 'invite()')
         : '') +
       (host && !playing && r.imposterLobby
         ? btn('Choose another game', "closeM();send('lobby')")
         : '') +
       btn('Sound ' + (sound ? 'on' : 'off'), 'toggle()') +
-      (playing && host && !r.sharedWheel && !r.practice
+      (playing && host && !r.practice
         ? btn('Back to lobby', "closeM();send('lobby')")
         : '') +
-      btn(
-        r.practice || r.sharedWheel ? 'All games' : 'Leave room',
-        'exitRoom()',
-        'primary',
-      ),
+      btn(r.practice ? 'All games' : 'Leave room', 'exitRoom()', 'primary'),
   )
 }
 function exitRoom() {
@@ -299,7 +291,6 @@ function exitRoom() {
     closeM()
     retryCode = ''
     r = undefined
-    landedSpin = null
     home()
     return
   }
@@ -318,9 +309,7 @@ function refreshLog() {
   if (!r || r.g < 0 || r.waiting) return
   const feeds = document.querySelectorAll('#sideFeed, #modal[open] #turnFeed')
   if (!feeds.length) return
-  // A spin is recorded by the server before the wheel stops on the phones.
-  const spinning = r.g === 2 && landedSpin && !r.practice && !r.sharedWheel
-  const turns = (r.activity ?? []).slice(spinning ? 1 : 0)
+  const turns = r.activity ?? []
   const rows = []
   let round
   function group(n) {
@@ -329,11 +318,10 @@ function refreshLog() {
     rows.push(`<div class="logRound">Round ${n}</div>`)
   }
   group(r.round)
-  if (spinning) rows.push('<p>Wheel spinning…</p>')
-  else if (turns[0]?.round !== r.round)
+  if (turns[0]?.round !== r.round)
     rows.push(
       '<p>' +
-        ([2, 3].includes(r.g)
+        (r.g === 3
           ? 'Moves will appear here.'
           : 'Results appear after the reveal.') +
         '</p>',
@@ -358,7 +346,7 @@ function lobby() {
   let host = r.me === 0
   if (r.quickPair) {
     if (r.names.length === 1)
-      return `<section class="lobby"><h3>Waiting for your friend…</h3><p>Open this link on a second phone. ${names[r.pairGame ?? 3]} starts when your friend joins.</p>${primary('Copy link', 'copyPair(this)')}</section>`
+      return `<section class="lobby"><h3>Waiting for your friend…</h3><p>Open this link on a second phone. ${names[pairGame]} starts when your friend joins.</p>${primary('Copy link', 'copyPair(this)')}</section>`
     return `<section class="lobby">${partyStrip()}${host ? grid() : '<p>Waiting for the party leader…</p>'}</section>`
   }
   const games = !host
@@ -380,9 +368,7 @@ function myAction(state) {
     state.me < 0
   )
     return ''
-  if (state.g === 6 && !state.voteDeadline)
-    return state.me === state.guide && state.voted == null ? 'vote' : ''
-  if (state.g === 1 || state.g === 6)
+  if (state.g === 1)
     return state.voted == null &&
       (!state.voteDeadline || gameNow() < state.voteDeadline)
       ? 'vote'
@@ -401,9 +387,7 @@ function myAction(state) {
       ? 'guess'
       : ''
   }
-  if (state.g === 2 && landedSpin) return ''
-  if (state.me !== state.turn) return ''
-  return state.g === 2 ? 'spin' : 'move'
+  return state.me === state.turn ? 'move' : ''
 }
 function turnLabel(text, waiting) {
   if (!myAction(r)) return `<div class="turn">${waiting}</div>`
@@ -420,8 +404,7 @@ function updateTurn(old) {
   if (!changed) return
   const message = {
     vote: 'Time to vote',
-    answer: 'Write one word',
-    spin: 'Your turn to spin',
+    answer: 'Write a short answer',
     move: 'Your turn',
     clue: 'Give a clue out loud, then lock it in',
     guess: 'Guess the secret spot',
@@ -430,7 +413,7 @@ function updateTurn(old) {
   $('#turnAnnounce').textContent = message
 }
 function pauseView() {
-  const host = r.me === 0 || r.sharedWheel
+  const host = r.me === 0
   const action = host
     ? btn('Resume game', act('resume', r.pausedAt), 'primary resumeGame')
     : `<p>Waiting for ${esc(r.names[0])} to resume.</p>`
@@ -455,7 +438,7 @@ function render() {
     ? waitingRoom()
     : r.g < 0
       ? lobby()
-      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, wheel, roulette, brain, wavelength, follow, agent][r.g]()}${r.end ? finish() : ''}</section>`
+      : `<section class="game mode-${r.g}${r.end ? ' ended' : ''}">${[spy, majority, null, roulette, brain, wavelength, null, agent][r.g]()}${r.end ? finish() : ''}</section>`
   const log = $('#sideLog')
   const scroll =
     log?.dataset.session === r.session ? $('#sideFeed')?.scrollTop : 0
@@ -475,10 +458,11 @@ function render() {
   if (retryCode) connectionStatus(true)
 }
 function finish() {
-  if (r.g === 2 && landedSpin) return ''
-  const host = r.sharedWheel || r.me === 0
+  if (r.g === 7 && r.practice)
+    return `<div class="finish">${primary(r.crewRounds === 1 ? 'Retry' : 'Play again', "send('next')")}${btn('Pick a race', 'leaveCrew()')}</div>`
+  const host = r.me === 0
   if (display)
-    return [2, 3].includes(r.g)
+    return r.g === 3
       ? '<div class="finish"><small>Check your phones</small></div>'
       : ''
   if (r.g === 0 && !r.result.side)
@@ -519,11 +503,7 @@ function joinPair() {
   send('pair', { g: pairGame }, 'p' + url.get('pair'))
 }
 async function copyPair(button) {
-  const link =
-    location.origin +
-    '/?pair=' +
-    r.code.slice(1) +
-    (r.pairGame === 2 ? '&game=wheel' : '')
+  const link = location.origin + '/?pair=' + r.code.slice(1)
   return copyRoomLink(button, link)
 }
 async function copyRoomLink(
@@ -612,14 +592,10 @@ const tips = [
     'The smaller side wins. The majority gets a sip prompt.',
     'A tie, a unanimous vote or a missed vote means you’re safe.',
   ],
-  [
-    'Tap any slice to preview it. Spin or use one of your passes.',
-    'All eight slices stay. Land on a dare and it gets a new prompt for the next spin. Dares are optional.',
-    'Play eight spins. If an extra pass comes too late to use, you’re safe.',
-  ],
+  null,
   [
     'Two chambers are loaded. Keep yours clear. With contracts on, try to get your target hit.',
-    'Make one move per turn. No skipping. Reveal one chamber to everyone, peek privately, swap two players’ chambers or rotate right by one or two seats.',
+    'Make one move per turn. No skipping. Reveal one chamber to everyone, peek privately, secretly swap two chambers or rotate right by one or two seats.',
     'The center counts players out of action points. At 3/3 the chambers are revealed and the round ends.',
   ],
   [
@@ -632,15 +608,11 @@ const tips = [
     'Everyone else has 30 seconds to lock in a guess. The target appears when everyone guesses or time runs out.',
     'Land within 3 of the target to stay safe. If everyone who guessed misses, the clue giver also gets a sip prompt.',
   ],
+  null,
   [
-    'The host picks the first leader or chooses Random. The crown moves to the next player every round.',
-    'The leader takes as long as they need to pick A or B in secret. That starts the timer for everyone else to guess.',
-    'Match the leader to stay safe. If nobody matches, the leader gets a sip prompt too.',
-  ],
-  [
-    'Six jobs. Drill farther than the other crew to win. If you’re the mole, make your crew lose without getting caught.',
-    'Captains choose a Driller whose work counts extra. Everyone plays. Speed and accuracy earn depth. A mole can secretly delay one race.',
-    'Lose a job and you get an optional sip prompt. After the last job, a majority of active loyal players can catch their mole.',
+    'Two teams race together. Everyone plays and every teammate counts equally.',
+    'Check the demo, then tap Ready. The team with the higher result wins one flag. Ties give no flags.',
+    'Most flags wins the match. The losing team gets an optional sip prompt after each race if enabled.',
   ],
 ]
 
@@ -651,7 +623,7 @@ let queue = Promise.resolve(),
   retryAt = 0,
   retryCode = ''
 
-// Reconnect with a read only. A spin, vote or message might have succeeded
+// Reconnect with a read only. A move, vote or message might have succeeded
 // before the phone lost reception, so never repeat the command itself.
 function connectionStatus(retrying) {
   const title = $('.title')
@@ -738,8 +710,8 @@ async function request(payload) {
       if (
         !r ||
         r.session !== s.session ||
-        r.voteDeadline !== s.voteDeadline ||
-        (s.g === 2 && s.spin?.id !== r.spin?.id)
+        s.g === 3 ||
+        r.voteDeadline !== s.voteDeadline
       )
         serverOffset = s.serverTime - (Date.now() + sentAt) / 2
       delete s.serverTime
@@ -748,10 +720,13 @@ async function request(payload) {
     retryAt = 0
     retryCode = ''
     connectionStatus(false)
-    if (s.left) {
-      history.replaceState(null, '', '/')
-      sessionStorage.removeItem('room')
+    // An old room can still be open in another tab after a game retires.
+    if (s.left || (s.g >= 0 && !availableGames.includes(s.g))) {
+      history.replaceState(null, '', soloTest ? '/?play=solo' : '/')
+      if (!soloTest) sessionStorage.removeItem('room')
       r = undefined
+      display = false
+      chatClose()
       closeM()
       home()
       return true
@@ -760,7 +735,6 @@ async function request(payload) {
       if (s.removed) {
         sessionStorage.removeItem('room')
         r = undefined
-        landedSpin = null
         chatClose()
         closeM()
         messenger.replaceChildren()
@@ -799,11 +773,10 @@ async function request(payload) {
       notice(s.error)
       return false
     }
-    if (['create', 'join', 'duo', 'pair'].includes(a)) {
+    if (['create', 'join', 'pair'].includes(a)) {
       closeM()
       // Copying the browser address works just like sharing the room QR.
-      if (a !== 'pair')
-        history.replaceState(null, '', a === 'duo' ? '/' : '/?join=' + s.code)
+      if (a !== 'pair') history.replaceState(null, '', '/?join=' + s.code)
       sessionStorage.room = s.code
     }
     let old = r,
@@ -829,19 +802,7 @@ async function request(payload) {
       closeM()
     // Chat is closed while everyone writes, so bring the cue back into view.
     if ([4, 7].includes(s.g) && newRound && messenger.open) chatClose()
-    // A live Wheel spin belongs to the room. Other moves animate locally.
-    const liveWheel = s.g === 2 && !s.waiting && !s.practice && !s.sharedWheel
-    const watchSpin =
-      liveWheel &&
-      s.pausedAt == null &&
-      (newRound ||
-        old?.pausedAt != null ||
-        s.spin?.id !== old?.spin?.id ||
-        s.spin?.at !== old?.spin?.at) &&
-      isLiveSpin(s)
     const animatedMove = [
-      'spin',
-      'pass',
       'show',
       'peek',
       'swap',
@@ -851,31 +812,18 @@ async function request(payload) {
     ].includes(a)
     if (changed || s.pausedAt != null) {
       if (s.pausedAt != null) {
-        agentPeek = false
         openRole = false
       }
       chatClose()
       closeM()
     } else if (
       newUI &&
-      !liveWheel &&
       (animatedMove || a === 'vote') &&
       !messenger.open &&
       !modal.open
     )
       await animate(old, s)
     if (visit !== practiceVisit) return false
-    if (newRound || s.spin?.id !== old?.spin?.id || s.lastPass)
-      landedSpin = null
-    if (
-      watchSpin ||
-      (s.g === 2 &&
-        (a === 'spin' || a === 'pass') &&
-        s.spin &&
-        s.spin.id !== old?.spin?.id &&
-        (s.sharedWheel || s.practice))
-    )
-      landedSpin = s.spin
     if (newRound || old.turn !== s.turn || old.log?.length !== s.log?.length) {
       selected = []
       moveMode = ''
@@ -890,30 +838,8 @@ async function request(payload) {
       $('.spotCount').textContent = spotCount()
     if (newUI) {
       render()
-      if (watchSpin) watchWheelSpin(s)
-      else syncPrompt()
-      if (
-        s.g === 6 &&
-        !s.waiting &&
-        !s.end &&
-        s.voteDeadline &&
-        (newRound || !old?.voteDeadline)
-      ) {
-        respond(
-          $('.pickReady h3'),
-          [
-            { transform: 'scale(.92)', opacity: 0.35 },
-            { transform: 'scale(1.04)', offset: 0.6 },
-            { transform: 'scale(1)', opacity: 1 },
-          ],
-          350,
-        )
-      }
-      if (
-        [1, 6].includes(s.g) &&
-        newRound &&
-        ['start', 'practice', 'next'].includes(a)
-      )
+      syncPrompt()
+      if (s.g === 1 && newRound && ['start', 'practice', 'next'].includes(a))
         dealChoices()
       if (a === 'vote' && s.g === 1 && s.end && !old.end) {
         respond(
@@ -953,14 +879,13 @@ async function request(payload) {
 function tick() {
   agentTick()
   updateVoteClock()
-  if (!document.hidden && r?.pausedAt == null) advanceWheel()
   if (pending || document.hidden) return
   if (retryCode) {
     if (Date.now() >= retryAt) send(display ? 'tv' : 'poll', null, retryCode)
     return
   }
   if (r?.pausedAt != null) {
-    if (!r.practice && !r.sharedWheel && Date.now() - lastPoll >= 500)
+    if (!r.practice && Date.now() - lastPoll >= 500)
       send(display ? 'tv' : 'poll')
     return
   }
@@ -969,7 +894,7 @@ function tick() {
     return
   }
   if (
-    [1, 4, 5, 6, 7].includes(r?.g) &&
+    [1, 4, 5, 7].includes(r?.g) &&
     !r.end &&
     r.voteDeadline &&
     gameNow() >= r.voteDeadline
@@ -977,17 +902,10 @@ function tick() {
     send(display ? 'tv' : 'poll')
     return
   }
-  const waitingForSpin = r?.g === 2 && !r.end && !landedSpin && r.turn !== r.me
-  const interval =
-    waitingForSpin || (r?.g === 7 && !r.waiting && !r.end) ? 450 : 850
+  const interval = r?.g === 7 && !r.waiting && !r.end ? 450 : 850
   const practicingRace =
     r?.practice && r.g === 7 && r.phase === 'play' && isRace(r.k)
-  if (
-    r &&
-    (!r.practice || practicingRace) &&
-    !r.sharedWheel &&
-    Date.now() - lastPoll >= interval
-  )
+  if (r && (!r.practice || practicingRace) && Date.now() - lastPoll >= interval)
     send(display ? 'tv' : 'poll')
 }
 window.addEventListener('online', () => {
@@ -1007,39 +925,47 @@ document.addEventListener('visibilitychange', () => {
     return
   }
   if (thread && messenger.open) refreshThread()
-  if (!pending && r && !r.sharedWheel) send(display ? 'tv' : 'poll')
+  if (!pending && r) send(display ? 'tv' : 'poll')
   else tick()
 })
 app.insertAdjacentHTML('beforebegin', tableArt())
 trackChatSize()
 const url = new URLSearchParams(location.search),
-  pairGame = url.get('game') === 'wheel' ? 2 : 3,
+  pairGame = 3,
   soloTest = url.get('play') === 'solo' && !url.has('join') && !url.has('tv'),
   requestedMascot = url.get('mascot'),
   previewMascot = Object.hasOwn(titleArt, requestedMascot)
     ? requestedMascot
     : null,
+  retiredLink = [url.get('game'), url.get('play')].some((slug) =>
+    ['wheel', 'follow', 'duo'].includes(slug),
+  ),
   target = [
     'imposter',
     'majority',
-    'wheel',
+    null,
     'roulette',
     'brain',
     'wavelength',
-    'follow',
+    null,
     'agent',
-  ].indexOf(soloTest ? url.get('game') : url.get('play'))
+  ].indexOf(
+    (soloTest ? url.get('game') : url.get('play'))?.replace(
+      /^(?:crew(-rush)?|minigames)$/,
+      'agent',
+    ),
+  )
 home()
 if (url.has('tv')) {
   display = true
   send('tv', null, url.get('tv'))
-} else if (/^[a-f0-9]{32}$/.test(url.get('pair') || '')) pairEntry()
-else if (url.has('join')) openInvitation(url.get('join'))
-else if (url.get('play') === 'duo') send('duo')
+} else if (url.has('join')) openInvitation(url.get('join'))
+else if (retiredLink)
+  history.replaceState(null, '', soloTest ? '/?play=solo' : '/')
+else if (/^[a-f0-9]{32}$/.test(url.get('pair') || '')) pairEntry()
 else if (url.get('play') === 'friends') entry(false)
-else if (soloTest && target === 7 && raceLinks.includes(url.get('race')))
-  demoIntro(raceLinks.indexOf(url.get('race')) + 4)
-else if (target >= 0) pickGame(target)
+else if (soloTest && target === 7) crewPicker(url.get('race'))
+else if (availableGames.includes(target)) pickGame(target)
 // Preview links show the title even when a game is saved in this tab.
 else if (sessionStorage.room && !previewMascot && !soloTest)
   send('poll', null, sessionStorage.room)
