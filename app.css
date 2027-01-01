@@ -1560,12 +1560,27 @@ dialog > .bar + .stack {
   transform: rotate(-9deg);
 }
 #roundPrompt .shotReaction {
+  display: grid;
+  place-items: center;
+  width: clamp(68px, 24vw, 100px);
+  aspect-ratio: 220 / 153;
+  flex: none;
+}
+#roundPrompt .shotReaction svg {
   width: 68px;
   height: 42px;
-  object-fit: cover;
-  border-radius: 8px;
-  flex: none;
   transform: none;
+}
+#roundPrompt .shotReaction img,
+#roundPrompt .shotReaction img.ready + svg {
+  display: none;
+}
+#roundPrompt .shotReaction img.ready {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .shotGlass {

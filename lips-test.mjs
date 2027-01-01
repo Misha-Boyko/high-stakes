@@ -420,6 +420,28 @@ assert.match(guesser.$('#roundPrompt').textContent, /3 sips/)
 assert.match(guesser.$('.drinkLabel').textContent, /3 sips/)
 assert(guesser.$('.lipBoard.small'))
 assert(!guesser.$('.lipForm'))
+assert(!guesser.$('#roundPrompt .shotReaction'))
+// On the next board enable the bomb shot. Only the losing crew sees the GIF.
+patch((state) => {
+  state.rules.lipsBombShot = true
+})
+now += 13000
+await Promise.all(devices.map((d) => d.sync()))
+const nextGiver = devices[load().giver[0]]
+const nextGuesser = devices[crew(0)[0]]
+nextGiver.$('#lipsWord').value = 'Cactus'
+await nextGiver.w.lipsSend(1)
+await nextGuesser.sync()
+nextGuesser.w.document.querySelectorAll('.lipCard')[hidden(3)[0]].click()
+await nextGuesser.wait()
+now += 2000
+await Promise.all([...devices, tv].map((d) => d.sync()))
+for (const [i, phone] of devices.entries())
+  assert.equal(
+    !!phone.$('#roundPrompt .shotReaction img'),
+    load().team[i] === 0,
+  )
+assert(!tv.$('#roundPrompt .shotReaction'))
 const solo = phone('?play=solo&game=lips')
 await solo.wait()
 assert(solo.$('.mode-8') && solo.w.eval('r.practice'))

@@ -124,15 +124,18 @@ function grid() {
     '</div>'
   )
 }
-// Optional, silent local reaction supplied with the game.
-const shotGif = '__SHOT_GIF__'
+// Existing silent Tenor GIF (6711643371572864912). A bundled GIF takes precedence.
+// Fetch only for the recipient. Keep the glass visible if the image is blocked.
+const shotGif =
+  '__SHOT_GIF__' || 'https://media.tenor.com/XSSMFi20p5AAAAAM/drake-iceman.gif'
 function shotReaction() {
-  if (
-    shotGif &&
-    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  )
-    return `<img class="shotReaction" src="${shotGif}" alt="">`
-  return `<svg class="shotReaction" viewBox="0 0 68 44" aria-hidden="true">
+  const reduced = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)',
+  ).matches
+  const gif = reduced
+    ? ''
+    : `<img alt="" referrerpolicy="no-referrer" src="${shotGif}" onload="this.classList.add('ready')">`
+  return `<span class="shotReaction" aria-hidden="true">${gif}<svg viewBox="0 0 68 44">
   <g stroke="#151326" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
     <ellipse cx="34" cy="39" rx="14" ry="2.5" opacity=".4" fill="#151326" stroke="none"/>
     <g class="shotGlass">
@@ -144,7 +147,7 @@ function shotReaction() {
     </g>
     <path class="shotSpark" d="m8 8 1.7 4.3L14 14l-4.3 1.7L8 20l-1.7-4.3L2 14l4.3-1.7Zm48 14 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff4ce" stroke-width="1.5"/>
   </g>
- </svg>`
+ </svg></span>`
 }
 // Remember just the latest event ID in this tab. Never count or store drinks.
 let promptTimer

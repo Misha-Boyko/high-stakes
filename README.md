@@ -72,7 +72,7 @@ The host can switch off the optional sip prompts and collectible mugs. Live matc
 
 [Try Same Brain solo](http://127.0.0.1:5173/?play=solo&game=brain). Play 3, 5 or 8 rounds. The writing timer defaults to 30 seconds. Drafts stay private. Matching ignores capitalization and periods. Exact pairs are safe. Other submitted answers get an optional sip prompt, which the host can change to a shot. The host can tap two answers to merge them or undo merges.
 
-When the host enables shot prompts for Same Brain or Loose Lips, the affected phone shows a short animated glass. To substitute a supplied silent clip, use a compact GIF at `media/shot.gif` before building. Reduced-motion mode keeps a static glass. The room display never shows the reaction.
+Enable **Suggest a shot instead of a sip** in Same Brain or **Bomb replaces sips with 1 shot** in Loose Lips. Only phones receiving an optional shot prompt load the [silent Tenor reaction](https://tenor.com/view/drake-iceman-taking-a-shot-drinking-cheers-gif-6711643371572864912). Requests omit the room link. The glass stays visible if the image cannot load or the player prefers reduced motion. A local GIF at `media/shot.gif` overrides the hosted image at build time.
 
 [Try Follow the Leader solo](http://127.0.0.1:5173/?play=solo&game=follow). The host chooses 5, 10 or 15 rounds and can pick the first leader. The leader has unlimited time to choose. The others get 30 seconds by default, starting when the leader locks in. Wrong guesses get a one-sip prompt. The leader gets one too if nobody matches. Players who miss the timer are skipped. The reveal lists the same names on phones and TV and highlights your own name on your phone.
 
